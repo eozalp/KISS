@@ -1,0 +1,75 @@
+package fr.neamar.kiss.command;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Collections;
+import java.util.List;
+
+public class CommandParserTest {
+    private static final List<CommandDefinition> COMMANDS = CommandDefinition.BUILT_IN_COMMANDS;
+
+    @Test
+    public void testNormalQueriesAreNotDotCommands() {
+        assertThat(CommandParser.isDotCommand(null), is(false));
+        assertThat(CommandParser.isDotCommand(""), is(false));
+        assertThat(CommandParser.isDotCommand("camera"), is(false));
+        assertThat(CommandParser.isDotCommand("example.com"), is(false));
+        assertThat(CommandParser.isDotCommand(".5"), is(false));
+        assertThat(CommandParser.isDotCommand(".5 * 2"), is(false));
+        assertThat(CommandParser.isDotCommand(".."), is(false));
+
+        CommandParser.ParsedQuery parsed = CommandParser.parse(".5 * 2", COMMANDS);
+        assertThat(parsed.mode, is(CommandParser.Mode.NORMAL));
+    }
+
+    @Test
+    public void testDotAloneShowsHelpList() {
+        CommandParser.ParsedQuery parsed = CommandParser.parse(".", COMMANDS);
+        assertThat(parsed.mode, is(CommandParser.Mode.HELP_LIST));
+        assertThat(parsed.prefixFilter, is(""));
+    }
+
+    @Test
+    public void testBuiltinShortAndFullAliases() {
+        CommandParser.ParsedQuery shortCmd = CommandParser.parse(".f invoice pdf", COMMANDS);
+        assertThat(shortCmd.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(shortCmd.command, is(notNullValue()));
+        assertThat(shortCmd.command.shortAlias, is("f"));
+        assertThat(shortCmd.subQuery, is("invoice pdf"));
+
+        CommandParser.ParsedQuery fullCmd = CommandParser.parse(".FILE Downloads/", COMMANDS);
+        assertThat(fullCmd.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(fullCmd.command, is(notNullValue()));
+        assertThat(fullCmd.command.shortAlias, is("f"));
+        assertThat(fullCmd.subQuery, is("Downloads/"));
+
+        CommandParser.ParsedQuery emptySub = CommandParser.parse(".h", COMMANDS);
+        assertThat(emptySub.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(emptySub.command, is(notNullValue()));
+        assertThat(emptySub.command.shortAlias, is("h"));
+        assertThat(emptySub.subQuery, is(""));
+    }
+
+    @Test
+    public void testPartialPrefixShowsFilteredHelpList() {
+        CommandParser.ParsedQuery parsed = CommandParser.parse(".fi", COMMANDS);
+        assertThat(parsed.mode, is(CommandParser.Mode.HELP_LIST));
+        assertThat(parsed.prefixFilter, is("fi"));
+        assertThat(parsed.command, is(nullValue()));
+    }
+
+    @Test
+    public void testCustomVerbRouting() {
+        CustomVerb mapVerb = new CustomVerb("map", "Maps", CustomVerb.Mode.URI_TEMPLATE, "geo:0,0?q={q}", null, null);
+        CommandParser.ParsedQuery parsed = CommandParser.parse(".map airport", COMMANDS, Collections.singletonList(mapVerb));
+
+        assertThat(parsed.mode, is(CommandParser.Mode.SCOPED_CUSTOM_VERB));
+        assertThat(parsed.customVerb, is(mapVerb));
+        assertThat(parsed.subQuery, is("airport"));
+    }
+}

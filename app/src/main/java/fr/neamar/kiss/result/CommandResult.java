@@ -1,0 +1,94 @@
+package fr.neamar.kiss.result;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+
+import fr.neamar.kiss.MainActivity;
+import fr.neamar.kiss.R;
+import fr.neamar.kiss.SettingsActivity;
+import fr.neamar.kiss.pojo.CommandPojo;
+import fr.neamar.kiss.searcher.QueryInterface;
+import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
+
+public class CommandResult extends Result<CommandPojo> {
+    CommandResult(@NonNull CommandPojo pojo) {
+        super(pojo);
+    }
+
+    @NonNull
+    @Override
+    public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
+        if (view == null) {
+            view = inflateFromId(context, R.layout.item_command_row, parent);
+        }
+
+        TextView titleView = view.findViewById(R.id.item_command_title);
+        TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
+        ImageView iconView = view.findViewById(R.id.item_command_icon);
+
+        titleView.setText(pojo.getName());
+        if (pojo.subtitle.isEmpty()) {
+            subtitleView.setVisibility(View.GONE);
+        } else {
+            subtitleView.setVisibility(View.VISIBLE);
+            subtitleView.setText(pojo.subtitle);
+        }
+
+        if (!isHideIcons(context)) {
+            Drawable drawable = ContextCompat.getDrawable(context, pojo.iconRes);
+            if (drawable != null) {
+                drawable = drawable.mutate();
+                drawable.setColorFilter(getThemeFillColor(context), PorterDuff.Mode.SRC_IN);
+                iconView.setImageDrawable(drawable);
+            }
+            iconView.setVisibility(View.VISIBLE);
+        } else {
+            iconView.setImageDrawable(null);
+            iconView.setVisibility(View.GONE);
+        }
+
+        return view;
+    }
+
+    @Override
+    public void launch(Context context, View v, QueryInterface parent) {
+        doLaunch(context, v);
+    }
+
+    @Override
+    protected void doLaunch(Context context, View v) {
+        if (pojo.settingsTarget != null) {
+            Intent intent = new Intent(context, SettingsActivity.class);
+            intent.putExtra("open_section", pojo.settingsTarget);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return;
+        }
+
+        if (!pojo.fillQuery.isEmpty() && context instanceof MainActivity) {
+            MainActivity activity = (MainActivity) context;
+            activity.searchEditText.setText(pojo.fillQuery);
+            activity.searchEditText.setSelection(pojo.fillQuery.length());
+            activity.showKeyboard();
+        }
+    }
+
+    @Override
+    protected boolean isAllowedAsFavorite() {
+        return false;
+    }
+
+    @Override
+    protected boolean canRemoveFromHistory(Context context) {
+        return false;
+    }
+}

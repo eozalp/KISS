@@ -88,6 +88,20 @@ public abstract class Result<T extends Pojo> {
             return new ShortcutsResult((ShortcutPojo) pojo);
         else if (pojo instanceof TagDummyPojo)
             return new TagDummyResult((TagDummyPojo) pojo);
+        else if (pojo instanceof CommandPojo)
+            return new CommandResult((CommandPojo) pojo);
+        else if (pojo instanceof FilePojo)
+            return new FileResult((FilePojo) pojo);
+        else if (pojo instanceof NotificationPojo)
+            return new NotificationResult((NotificationPojo) pojo);
+        else if (pojo instanceof CalendarPojo)
+            return new CalendarResult((CalendarPojo) pojo);
+        else if (pojo instanceof ClipboardActionPojo)
+            return new ClipboardActionResult((ClipboardActionPojo) pojo);
+        else if (pojo instanceof MediaActionPojo)
+            return new MediaActionResult((MediaActionPojo) pojo);
+        else if (pojo instanceof CustomVerbPojo)
+            return new CustomVerbResult((CustomVerbPojo) pojo);
 
         throw new UnsupportedOperationException("Unable to create a result from POJO");
     }
@@ -107,6 +121,20 @@ public abstract class Result<T extends Pojo> {
             return 5;
         else if (result instanceof TagDummyResult)
             return 6;
+        else if (result instanceof CommandResult)
+            return 7;
+        else if (result instanceof FileResult)
+            return 8;
+        else if (result instanceof NotificationResult)
+            return 9;
+        else if (result instanceof CalendarResult)
+            return 10;
+        else if (result instanceof ClipboardActionResult)
+            return 11;
+        else if (result instanceof MediaActionResult)
+            return 12;
+        else if (result instanceof CustomVerbResult)
+            return 13;
         else
             return -1;
     }

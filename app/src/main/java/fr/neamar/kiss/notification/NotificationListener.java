@@ -2,18 +2,27 @@ package fr.neamar.kiss.notification;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.PreferenceManager;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import fr.neamar.kiss.KissApplication;
 import fr.neamar.kiss.utils.Log;
@@ -22,6 +31,94 @@ import fr.neamar.kiss.utils.UserHandle;
 public class NotificationListener extends NotificationListenerService {
     public static final String TAG = NotificationListener.class.getSimpleName();
     public static final String NOTIFICATION_PREFERENCES_NAME = "notifications";
+
+    public static final class ActiveNotification {
+        @NonNull
+        public final String key;
+        @NonNull
+        public final String packageName;
+        @NonNull
+        public final String title;
+        @NonNull
+        public final String text;
+        public final long postTime;
+        @Nullable
+        public final PendingIntent contentIntent;
+        public final boolean clearable;
+
+        public ActiveNotification(
+                @NonNull String key,
+                @NonNull String packageName,
+                @NonNull String title,
+                @NonNull String text,
+                long postTime,
+                @Nullable PendingIntent contentIntent,
+                boolean clearable) {
+            this.key = key;
+            this.packageName = packageName;
+            this.title = title;
+            this.text = text;
+            this.postTime = postTime;
+            this.contentIntent = contentIntent;
+            this.clearable = clearable;
+        }
+    }
+
+    private static final ConcurrentHashMap<String, ActiveNotification> activeNotifications = new ConcurrentHashMap<>();
+    private static volatile WeakReference<NotificationListener> activeInstance = new WeakReference<>(null);
+
+    @NonNull
+    public static List<ActiveNotification> getActiveNotificationsSnapshot() {
+        return new ArrayList<>(activeNotifications.values());
+    }
+
+    public static boolean isNotificationAccessEnabled(@NonNull Context context) {
+        Set<String> enabled = NotificationManagerCompat.getEnabledListenerPackages(context);
+        return enabled.contains(context.getPackageName());
+    }
+
+    public static boolean dismissNotification(@NonNull String key) {
+        NotificationListener listener = activeInstance.get();
+        if (listener == null) {
+            return false;
+        }
+        try {
+            listener.cancelNotification(key);
+            activeNotifications.remove(key);
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to dismiss notification: " + key, e);
+            return false;
+        }
+    }
+
+    @NonNull
+    public static ActiveNotification extractActiveNotification(@NonNull StatusBarNotification sbn) {
+        Notification notification = sbn.getNotification();
+        Bundle extras = notification.extras;
+        String title = "";
+        String text = "";
+        if (extras != null) {
+            CharSequence titleCs = extras.getCharSequence(Notification.EXTRA_TITLE);
+            if (titleCs != null) {
+                title = titleCs.toString().trim();
+            }
+            CharSequence bigTextCs = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+            CharSequence textCs = bigTextCs != null ? bigTextCs : extras.getCharSequence(Notification.EXTRA_TEXT);
+            if (textCs != null) {
+                text = textCs.toString().trim();
+            }
+        }
+        return new ActiveNotification(
+                sbn.getKey(),
+                sbn.getPackageName(),
+                title,
+                text,
+                sbn.getPostTime(),
+                notification.contentIntent,
+                sbn.isClearable()
+        );
+    }
 
     private SharedPreferences prefs;
 
@@ -34,6 +131,7 @@ public class NotificationListener extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        activeInstance = new WeakReference<>(this);
         Log.i(TAG, "Notification listener connected");
 
         refreshAllNotifications();
@@ -54,10 +152,13 @@ public class NotificationListener extends NotificationListenerService {
             return;
         }
         Map<String, Set<String>> notificationsByPackage = new HashMap<>();
+        activeNotifications.clear();
         for (StatusBarNotification sbn : sbns) {
             if (isNotificationTrivial(sbn)) {
                 continue;
             }
+
+            activeNotifications.put(sbn.getKey(), extractActiveNotification(sbn));
 
             String packageKey = getPackageKey(sbn);
             if (!notificationsByPackage.containsKey(packageKey)) {
@@ -90,6 +191,8 @@ public class NotificationListener extends NotificationListenerService {
     @Override
     public void onListenerDisconnected() {
         Log.i(TAG, "Notification listener disconnected");
+        activeInstance = new WeakReference<>(null);
+        activeNotifications.clear();
 
         // Clean up everything we have in memory to ensure we don't keep displaying trailing dots.
         // We don't use .clear() to ensure listeners are properly called.
@@ -119,6 +222,8 @@ public class NotificationListener extends NotificationListenerService {
         if (isNotificationTrivial(sbn)) {
             return;
         }
+
+        activeNotifications.put(sbn.getKey(), extractActiveNotification(sbn));
 
         String packageKey = getPackageKey(sbn);
         Set<String> currentNotifications = getCurrentNotificationsForPackage(packageKey);
@@ -150,6 +255,8 @@ public class NotificationListener extends NotificationListenerService {
         if (sbn == null) {
             return;
         }
+
+        activeNotifications.remove(sbn.getKey());
 
         String packageKey = getPackageKey(sbn);
 

@@ -9,7 +9,14 @@ public enum ProviderName {
     PHONE(false, "phone"),
     SEARCH(false, "search"),
     SETTINGS(false, "settings"),
-    TAGS(false, "tags");
+    TAGS(false, "tags"),
+    HELP(false, "help"),
+    FILES(false, "files"),
+    NOTIFICATIONS(false, "notifications-search"),
+    CALENDAR(false, "calendar"),
+    CLIPBOARD(false, "clipboard-actions"),
+    MEDIA(false, "media-control"),
+    CUSTOM_VERBS(false, "custom-verbs");
 
     final boolean isService;
     final String settingName;

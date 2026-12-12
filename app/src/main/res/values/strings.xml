@@ -397,4 +397,131 @@
     <string name="gestures_hint">Gestures only work with Minimalistic UI, on empty areas of the home screen. Turn on Minimalistic UI in Home screen settings to configure them.</string>
     <string name="backup_restore_summary">Export or import your settings and tags</string>
     <string name="system_summary">Default launcher, root mode, restart KISS</string>
+
+    <!-- Dot-command system & Help (.h) -->
+    <string name="cmd_files_title">Files</string>
+    <string name="cmd_files_desc">Search recent files or browse folders (.f Downloads/)</string>
+    <string name="cmd_notifications_title">Notifications</string>
+    <string name="cmd_notifications_desc">Search, open, copy, or dismiss active notifications</string>
+    <string name="cmd_calendar_title">Calendar</string>
+    <string name="cmd_calendar_desc">Search upcoming events or create a new event</string>
+    <string name="cmd_clipboard_title">Clipboard</string>
+    <string name="cmd_clipboard_desc">Quick actions on copied text (open URL, call, share, clear)</string>
+    <string name="cmd_media_title">Media</string>
+    <string name="cmd_media_desc">Control active playback (play, pause, next, previous)</string>
+    <string name="cmd_help_title">Help</string>
+    <string name="cmd_help_desc">Interactive guide to dot commands and custom verbs</string>
+    <string name="cmd_custom_verb_desc">Custom verb</string>
+
+    <string name="help_intro_title">Dot Commands (.) — Interactive Guide</string>
+    <string name="help_intro_subtitle">Type . + letter, then press Enter to run top result. Tap any item below to try it.</string>
+    <string name="help_files_example">Tap to show 20 most recent files; long-press to share or copy path</string>
+    <string name="help_files_browse_title">Browse folders</string>
+    <string name="help_files_browse_subtitle">Add a slash (/) to browse directories directly</string>
+    <string name="help_files_search_title">Search by name or extension</string>
+    <string name="help_files_search_subtitle">Fuzzy-matches file names, extensions, and parent folders</string>
+    <string name="help_notif_example">Tap to view active notifications; long-press to dismiss or copy OTPs</string>
+    <string name="help_cal_example">Tap to see next 14 days; type a title to search or create an event</string>
+    <string name="help_clip_example">Tap to act on clipboard text (paste, open URL, share, clear)</string>
+    <string name="help_media_example">Tap to control currently playing audio or video</string>
+    <string name="help_verbs_title">Build Custom Verbs (Vocabulary)</string>
+    <string name="help_verbs_subtitle">Tap to wire your own .word commands to any installed app or URI</string>
+    <string name="help_custom_verb_try">Tap to try %1$s</string>
+
+    <!-- Preferences for new providers -->
+    <string name="pref_files_title">Local files (.f)</string>
+    <string name="pref_notifications_title">Active notifications (.n)</string>
+    <string name="pref_calendar_title">Calendar events (.c)</string>
+    <string name="pref_clipboard_title">Clipboard actions (.v)</string>
+    <string name="pref_media_title">Media control (.m)</string>
+
+    <!-- Local Files (.f) -->
+    <string name="files_permission_title">Grant storage access for Files</string>
+    <string name="files_permission_subtitle">Tap to allow KISS to search and browse your files</string>
+    <string name="files_folder_subtitle">Folder • %1$s</string>
+    <string name="files_not_found">File no longer exists</string>
+    <string name="files_no_app">No app found to open this file</string>
+    <string name="files_menu_open_with">Open with…</string>
+    <string name="files_menu_share">Share</string>
+    <string name="files_menu_copy_path">Copy path</string>
+    <string name="files_path_copied">File path copied</string>
+
+    <!-- Notifications (.n) -->
+    <string name="notif_permission_title">Enable notification access</string>
+    <string name="notif_permission_subtitle">Tap to allow KISS to read and dismiss active notifications</string>
+    <string name="notif_empty">No active notifications</string>
+    <string name="notif_menu_dismiss">Dismiss</string>
+    <string name="notif_menu_copy">Copy text</string>
+    <string name="notif_menu_open_app">Open app</string>
+    <string name="notif_copied">Notification text copied</string>
+
+    <!-- Calendar (.c) -->
+    <string name="cal_permission_title">Grant calendar access</string>
+    <string name="cal_permission_subtitle">Tap to allow KISS to read upcoming calendar events</string>
+    <string name="cal_empty">No upcoming events in the next 14 days</string>
+    <string name="cal_all_day">All day</string>
+    <string name="cal_create_event">+ New event: %1$s</string>
+    <string name="cal_create_event_subtitle">Open calendar app to create this event</string>
+    <string name="cal_menu_copy">Copy details</string>
+    <string name="cal_menu_maps">Open location in Maps</string>
+    <string name="cal_copied">Event details copied</string>
+
+    <!-- Clipboard (.v) -->
+    <string name="clip_empty">Clipboard is empty</string>
+    <string name="clip_action_paste">Paste into search</string>
+    <string name="clip_action_open_url">Open link</string>
+    <string name="clip_action_call">Call number</string>
+    <string name="clip_action_sms">Send SMS</string>
+    <string name="clip_action_email">Send email</string>
+    <string name="clip_action_web_search">Web search</string>
+    <string name="clip_action_share">Share text</string>
+    <string name="clip_action_clear">Clear clipboard</string>
+    <string name="clip_cleared">Clipboard cleared</string>
+
+    <!-- Media (.m) -->
+    <string name="media_permission_title">Enable notification access for Media</string>
+    <string name="media_permission_subtitle">Android requires notification access to control media sessions</string>
+    <string name="media_none_playing">No active media playback</string>
+    <string name="media_state_playing">Playing</string>
+    <string name="media_state_paused">Paused</string>
+    <string name="media_action_play">Play</string>
+    <string name="media_action_pause">Pause</string>
+    <string name="media_action_next">Next track</string>
+    <string name="media_action_previous">Previous track</string>
+
+    <!-- Custom Verbs & Tap-to-Build Builder -->
+    <string name="custom_verbs_title">Custom verbs (vocabulary)</string>
+    <string name="custom_verbs_summary">Wire your own .word commands to any installed app or URI</string>
+    <string name="custom_verbs_list_title">Your verbs</string>
+    <string name="custom_verbs_empty">No custom verbs yet</string>
+    <string name="custom_verbs_empty_summary">Tap above to wire your first .word command</string>
+    <string name="verb_builder_add">Add custom verb</string>
+    <string name="verb_builder_add_summary">Tap-to-build a .word command for any app or intent</string>
+    <string name="verb_builder_edit">Edit custom verb</string>
+    <string name="verb_builder_delete">Delete</string>
+    <string name="verb_builder_trigger_label">Verb trigger (used as .word)</string>
+    <string name="verb_builder_trigger_hint">e.g. map, note, tr, sms</string>
+    <string name="verb_builder_label_label">Label</string>
+    <string name="verb_builder_label_hint">e.g. Open in Maps</string>
+    <string name="verb_builder_mode_label">Action type</string>
+    <string name="verb_builder_presets_label">1-tap URI presets</string>
+    <string name="verb_builder_template_label">URI template</string>
+    <string name="verb_builder_template_hint">e.g. geo:0,0?q={q}</string>
+    <string name="verb_builder_app_label">Target app (discovered on device)</string>
+    <string name="verb_builder_any_app">Any compatible app (system default)</string>
+    <string name="verb_builder_pick_app_title">Choose an installed app</string>
+    <string name="verb_builder_test">Test with sample text</string>
+    <string name="verb_mode_send_text">Share / Send text (ACTION_SEND)</string>
+    <string name="verb_mode_process_text">Process text (ACTION_PROCESS_TEXT)</string>
+    <string name="verb_mode_search">In-app search (ACTION_SEARCH)</string>
+    <string name="verb_mode_uri">Open URI / Deep link (ACTION_VIEW)</string>
+    <string name="verb_no_handler">No installed app handles this intent</string>
+    <string name="verb_handled_by_one">Handled by: %1$s</string>
+    <string name="verb_handled_by_many">Handled by %1$d installed apps</string>
+    <string name="verb_multiple_handlers">%1$d compatible apps</string>
+    <string name="verb_menu_copy_uri">Copy expanded URI</string>
+    <string name="verb_uri_copied">URI copied</string>
+    <string name="verb_builder_invalid_trigger">Trigger must start with a letter and contain only a–z, 0–9, _ or -</string>
+    <string name="verb_builder_reserved_trigger">That trigger is reserved by a built-in command</string>
+    <string name="verb_builder_empty_template">Please enter or pick a URI template</string>
 </resources>

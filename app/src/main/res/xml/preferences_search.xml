@@ -32,6 +32,31 @@
             app:key="enable-phone"
             app:summary="@string/phone_description"
             app:title="@string/phone_name" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-files"
+            app:summary="@string/cmd_files_desc"
+            app:title="@string/pref_files_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-notifications-search"
+            app:summary="@string/cmd_notifications_desc"
+            app:title="@string/pref_notifications_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-calendar"
+            app:summary="@string/cmd_calendar_desc"
+            app:title="@string/pref_calendar_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-clipboard-actions"
+            app:summary="@string/cmd_clipboard_desc"
+            app:title="@string/pref_clipboard_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-media-control"
+            app:summary="@string/cmd_media_desc"
+            app:title="@string/pref_media_title" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/search_results_options">
         <fr.neamar.kiss.preference.RangeEditTextPreference
@@ -93,6 +118,11 @@
             app:fragment="fr.neamar.kiss.settings.WebSearchSettingsFragment"
             app:key="search-web"
             app:title="@string/search_name" />
+        <Preference
+            app:fragment="fr.neamar.kiss.settings.CustomVerbsSettingsFragment"
+            app:key="custom-verbs"
+            app:summary="@string/custom_verbs_summary"
+            app:title="@string/custom_verbs_title" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/search_launch">
         <SwitchPreference

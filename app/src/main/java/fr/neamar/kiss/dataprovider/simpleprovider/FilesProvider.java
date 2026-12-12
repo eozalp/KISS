@@ -1,0 +1,346 @@
+package fr.neamar.kiss.dataprovider.simpleprovider;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Environment;
+import android.webkit.MimeTypeMap;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.preference.PreferenceManager;
+
+import java.io.File;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import fr.neamar.kiss.R;
+import fr.neamar.kiss.dataprovider.ReloadFilter;
+import fr.neamar.kiss.normalizer.StringNormalizer;
+import fr.neamar.kiss.pojo.FilePojo;
+import fr.neamar.kiss.searcher.Searcher;
+import fr.neamar.kiss.utils.Permission;
+import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
+import fr.neamar.kiss.utils.fuzzy.MatchInfo;
+
+public class FilesProvider extends SimpleProvider<FilePojo> {
+    private static final int MAX_INDEXED_FILES = 10_000;
+    private static final int MAX_DEPTH = 8;
+    private static final int RECENT_LIMIT = 20;
+    private static final long CACHE_TTL_MS = 60_000L;
+
+    private static final Set<String> EXCLUDED_DIRS = new HashSet<>(Arrays.asList(
+            "android", ".thumbnails", "lost+found", ".trash", ".trashed"
+    ));
+
+    private final WeakReference<Context> contextReference;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean indexing = new AtomicBoolean(false);
+
+    private volatile List<FilePojo> cachedFiles = Collections.emptyList();
+    private volatile long lastIndexedAt = 0L;
+
+    public FilesProvider(@NonNull Context context) {
+        this.contextReference = new WeakReference<>(context.getApplicationContext());
+        triggerBackgroundIndexIfPermitted();
+    }
+
+    @Override
+    public void reload(ReloadFilter filter) {
+        lastIndexedAt = 0L;
+        triggerBackgroundIndexIfPermitted();
+    }
+
+    private void triggerBackgroundIndexIfPermitted() {
+        Context context = contextReference.get();
+        if (context == null || !Permission.hasStorageAccess(context)) {
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (!prefs.getBoolean("enable-files", true)) {
+            return;
+        }
+        if (!indexing.compareAndSet(false, true)) {
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                File root = Environment.getExternalStorageDirectory();
+                List<FilePojo> collected = indexDirectory(root);
+                collected.sort((a, b) -> Long.compare(b.lastModified, a.lastModified));
+                cachedFiles = Collections.unmodifiableList(collected);
+                lastIndexedAt = System.currentTimeMillis();
+            } finally {
+                indexing.set(false);
+            }
+        });
+    }
+
+    @Override
+    public void requestResults(String query, Searcher searcher) {
+        Context context = contextReference.get();
+        if (context == null) {
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (!prefs.getBoolean("enable-files", true)) {
+            return;
+        }
+
+        if (!Permission.hasStorageAccess(context)) {
+            FilePojo prompt = FilePojo.permissionPrompt(
+                    context.getString(R.string.files_permission_title),
+                    context.getString(R.string.files_permission_subtitle)
+            );
+            prompt.relevance = 1000;
+            searcher.addResult(prompt);
+            return;
+        }
+
+        String trimmed = query == null ? "" : query.trim();
+        File root = Environment.getExternalStorageDirectory();
+
+        // Path-browsing mode when query contains '/'
+        if (trimmed.contains("/")) {
+            handleBrowseQuery(root, trimmed, searcher);
+            return;
+        }
+
+        // Ensure index is populated (synchronously on first run since Searcher runs on a background thread)
+        if (cachedFiles.isEmpty() || (System.currentTimeMillis() - lastIndexedAt) > CACHE_TTL_MS) {
+            if (cachedFiles.isEmpty()) {
+                List<FilePojo> collected = indexDirectory(root);
+                collected.sort((a, b) -> Long.compare(b.lastModified, a.lastModified));
+                cachedFiles = Collections.unmodifiableList(collected);
+                lastIndexedAt = System.currentTimeMillis();
+            } else {
+                triggerBackgroundIndexIfPermitted();
+            }
+        }
+
+        // Empty query -> recent files
+        if (trimmed.isEmpty()) {
+            int count = Math.min(RECENT_LIMIT, cachedFiles.size());
+            int relevance = 1000;
+            for (int i = 0; i < count; i++) {
+                FilePojo pojo = cachedFiles.get(i);
+                pojo.relevance = relevance--;
+                if (!searcher.addResult(pojo)) {
+                    return;
+                }
+            }
+            return;
+        }
+
+        // Fuzzy search across indexed files
+        StringNormalizer.Result queryNormalized = StringNormalizer.normalizeWithResult(trimmed, false);
+        if (queryNormalized.codePoints.length == 0) {
+            return;
+        }
+        FuzzyScore fuzzyScore = new FuzzyScore(queryNormalized.codePoints, false);
+
+        for (FilePojo pojo : cachedFiles) {
+            if (searcher.isCancelled()) {
+                return;
+            }
+            MatchInfo nameMatch = fuzzyScore.match(pojo.normalizedName.codePoints);
+            boolean matched = pojo.updateMatchingRelevance(nameMatch, false);
+
+            MatchInfo parentMatch = fuzzyScore.match(pojo.normalizedParent.codePoints);
+            if (parentMatch.match) {
+                // Slightly lower weight for parent folder matches vs filename matches
+                parentMatch.score = Math.max(1, parentMatch.score - 15);
+                matched = pojo.updateMatchingRelevance(parentMatch, matched);
+            }
+
+            if (matched && !searcher.addResult(pojo)) {
+                return;
+            }
+        }
+    }
+
+    private void handleBrowseQuery(@NonNull File root, @NonNull String query, @NonNull Searcher searcher) {
+        String clean = query.startsWith("/") ? query.substring(1) : query;
+        int lastSlash = clean.lastIndexOf('/');
+        String dirPart = lastSlash >= 0 ? clean.substring(0, lastSlash) : "";
+        String nameFilter = lastSlash >= 0 ? clean.substring(lastSlash + 1).toLowerCase(Locale.ROOT) : "";
+
+        File targetDir = dirPart.isEmpty() ? root : new File(root, dirPart);
+        if (!targetDir.exists() || !targetDir.isDirectory()) {
+            return;
+        }
+
+        File[] children = targetDir.listFiles();
+        if (children == null) {
+            return;
+        }
+
+        boolean showHidden = nameFilter.startsWith(".");
+        List<File> filtered = new ArrayList<>();
+        for (File child : children) {
+            String childName = child.getName();
+            if (!showHidden && childName.startsWith(".")) {
+                continue;
+            }
+            if (nameFilter.isEmpty() || childName.toLowerCase(Locale.ROOT).contains(nameFilter)) {
+                filtered.add(child);
+            }
+        }
+
+        // Folders first, then files, both alphabetical
+        filtered.sort(Comparator
+                .comparing((File f) -> !f.isDirectory())
+                .thenComparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+
+        int relevance = 1000;
+        String rootPath = root.getAbsolutePath();
+        for (File child : filtered) {
+            if (searcher.isCancelled()) {
+                return;
+            }
+            FilePojo pojo = toFilePojo(child, rootPath);
+            pojo.relevance = relevance--;
+            if (!searcher.addResult(pojo)) {
+                return;
+            }
+        }
+    }
+
+    @NonNull
+    public static List<FilePojo> indexDirectory(@Nullable File root) {
+        List<FilePojo> result = new ArrayList<>();
+        if (root == null || !root.exists() || !root.isDirectory()) {
+            return result;
+        }
+        String rootPath = root.getAbsolutePath();
+        walk(root, rootPath, 0, result);
+        return result;
+    }
+
+    private static void walk(@NonNull File dir, @NonNull String rootPath, int depth, @NonNull List<FilePojo> out) {
+        if (depth > MAX_DEPTH || out.size() >= MAX_INDEXED_FILES) {
+            return;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            if (out.size() >= MAX_INDEXED_FILES) {
+                return;
+            }
+            String name = child.getName();
+            if (child.isDirectory()) {
+                if (shouldExcludeDirectory(name)) {
+                    continue;
+                }
+                walk(child, rootPath, depth + 1, out);
+            } else if (child.isFile()) {
+                if (name.startsWith(".")) {
+                    continue;
+                }
+                out.add(toFilePojo(child, rootPath));
+            }
+        }
+    }
+
+    public static boolean shouldExcludeDirectory(@NonNull String dirName) {
+        if (dirName.isEmpty() || dirName.startsWith(".")) {
+            return true;
+        }
+        return EXCLUDED_DIRS.contains(dirName.toLowerCase(Locale.ROOT));
+    }
+
+    @NonNull
+    private static FilePojo toFilePojo(@NonNull File file, @NonNull String rootPath) {
+        String absPath = file.getAbsolutePath();
+        String relPath = absPath.startsWith(rootPath) ? absPath.substring(rootPath.length()) : absPath;
+        if (relPath.startsWith("/")) {
+            relPath = relPath.substring(1);
+        }
+        File parent = file.getParentFile();
+        String parentName = (parent != null && !parent.getAbsolutePath().equals(rootPath))
+                ? parent.getName()
+                : "/";
+        String name = file.getName();
+        String ext = getExtension(name);
+        String mime = file.isDirectory() ? "resource/folder" : resolveMimeType(ext);
+        return new FilePojo(
+                FilePojo.SCHEME + absPath,
+                name,
+                absPath,
+                relPath,
+                parentName,
+                ext,
+                mime,
+                file.isDirectory() ? 0L : file.length(),
+                file.lastModified(),
+                file.isDirectory(),
+                false
+        );
+    }
+
+    @NonNull
+    public static String getExtension(@NonNull String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        if (dot > 0 && dot < fileName.length() - 1) {
+            return fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+        }
+        return "";
+    }
+
+    @NonNull
+    private static String resolveMimeType(@NonNull String extension) {
+        if (extension.isEmpty()) {
+            return "*/*";
+        }
+        String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        return mime != null ? mime : "*/*";
+    }
+
+    @NonNull
+    public static String formatFileSize(long bytes) {
+        if (bytes < 1024L) {
+            return bytes + " B";
+        }
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0) {
+            return String.format(Locale.ROOT, "%.1f KB", kb);
+        }
+        double mb = kb / 1024.0;
+        if (mb < 1024.0) {
+            return String.format(Locale.ROOT, "%.1f MB", mb);
+        }
+        double gb = mb / 1024.0;
+        return String.format(Locale.ROOT, "%.2f GB", gb);
+    }
+
+    @Override
+    public boolean mayFindById(String id) {
+        return id != null && id.startsWith(FilePojo.SCHEME);
+    }
+
+    @Override
+    @Nullable
+    public FilePojo findById(String id) {
+        if (!mayFindById(id)) {
+            return null;
+        }
+        String path = id.substring(FilePojo.SCHEME.length());
+        File file = new File(path);
+        if (!file.exists()) {
+            return null;
+        }
+        File root = Environment.getExternalStorageDirectory();
+        return toFilePojo(file, root.getAbsolutePath());
+    }
+}

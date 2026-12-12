@@ -2,9 +2,14 @@ package fr.neamar.kiss.utils;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -17,11 +22,15 @@ public class Permission {
     public static final int PERMISSION_READ_CONTACTS = 0;
     public static final int PERMISSION_CALL_PHONE = 1;
     public static final int PERMISSION_READ_PHONE_STATE = 2;
+    public static final int PERMISSION_READ_EXTERNAL_STORAGE = 3;
+    public static final int PERMISSION_READ_CALENDAR = 4;
 
     private static final String[] permissions = {
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_PHONE_STATE
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.READ_CALENDAR
     };
 
     // Static weak reference to the linked activity, this is sadly required
@@ -32,6 +41,30 @@ public class Permission {
 
     public static boolean checkPermission(Context context, int permission) {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || ContextCompat.checkSelfPermission(context, permissions[permission]) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean hasStorageAccess(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return Environment.isExternalStorageManager();
+        }
+        return checkPermission(context, PERMISSION_READ_EXTERNAL_STORAGE);
+    }
+
+    public static void requestStorageAccess(@NonNull Context context, PermissionResultListener listener) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            intent.setData(Uri.parse("package:" + context.getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(fallback);
+            }
+        } else {
+            askPermission(PERMISSION_READ_EXTERNAL_STORAGE, listener);
+        }
     }
 
     public static void askPermission(int permission, PermissionResultListener listener) {

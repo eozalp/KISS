@@ -331,8 +331,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 return true;
             }
 
-            if (prefs.getBoolean("always-default-web-search-on-enter", false)) {
-                SearchPojo pojo = SearchProvider.getDefaultSearch(v.getText().toString(), MainActivity.this, prefs);
+            String currentText = v.getText().toString();
+            if (prefs.getBoolean("always-default-web-search-on-enter", false)
+                    && !fr.neamar.kiss.command.CommandParser.isDotCommand(currentText)) {
+                SearchPojo pojo = SearchProvider.getDefaultSearch(currentText, MainActivity.this, prefs);
                 if (pojo != null) {
                     Result.fromPojo(MainActivity.this, pojo).fastLaunch(MainActivity.this, null);
                 }

@@ -29,6 +29,10 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import fr.neamar.kiss.broadcast.ProfileChangedHandler;
+import fr.neamar.kiss.command.CommandDefinition;
+import fr.neamar.kiss.command.CommandParser;
+import fr.neamar.kiss.command.CustomVerb;
+import fr.neamar.kiss.command.CustomVerbsStore;
 import fr.neamar.kiss.dataprovider.*;
 import fr.neamar.kiss.dataprovider.simpleprovider.*;
 import fr.neamar.kiss.db.DBHelper;
@@ -37,6 +41,7 @@ import fr.neamar.kiss.db.ShortcutRecord;
 import fr.neamar.kiss.db.ValuedHistoryRecord;
 import fr.neamar.kiss.loader.PackageNameFilter;
 import fr.neamar.kiss.pojo.AppPojo;
+import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.pojo.NameComparator;
 import fr.neamar.kiss.pojo.Pojo;
 import fr.neamar.kiss.pojo.ShortcutPojo;
@@ -171,6 +176,20 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 return new SettingsProvider(context);
             case TAGS:
                 return new TagsProvider();
+            case HELP:
+                return new HelpProvider(context);
+            case FILES:
+                return new FilesProvider(context);
+            case NOTIFICATIONS:
+                return new NotificationsProvider(context);
+            case CALENDAR:
+                return new CalendarProvider(context);
+            case CLIPBOARD:
+                return new ClipboardProvider(context);
+            case MEDIA:
+                return new MediaProvider(context);
+            case CUSTOM_VERBS:
+                return new CustomVerbsProvider(context);
             default:
                 throw new UnsupportedOperationException("Provider for " + providerName + " is not implemented.");
         }
@@ -341,13 +360,106 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
      * @param searcher the searcher currently running
      */
     public void requestResults(String query, Searcher searcher) {
-        for (ProviderEntry entry : this.providers.values()) {
+        if (CommandParser.isDotCommand(query)) {
+            handleDotCommand(query, searcher);
+            return;
+        }
+
+        for (Map.Entry<ProviderName, ProviderEntry> mapEntry : this.providers.entrySet()) {
             if (searcher.isCancelled())
                 break;
+            if (isDotCommandOnlyProvider(mapEntry.getKey()))
+                continue;
+            ProviderEntry entry = mapEntry.getValue();
             if (entry.provider == null)
                 continue;
             // Retrieve results for query:
             entry.provider.requestResults(query, searcher);
+        }
+    }
+
+    private static boolean isDotCommandOnlyProvider(@NonNull ProviderName name) {
+        switch (name) {
+            case HELP:
+            case FILES:
+            case NOTIFICATIONS:
+            case CALENDAR:
+            case CLIPBOARD:
+            case MEDIA:
+            case CUSTOM_VERBS:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void handleDotCommand(@NonNull String query, @NonNull Searcher searcher) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        List<CommandDefinition> enabledCommands = new ArrayList<>();
+        for (CommandDefinition def : CommandDefinition.BUILT_IN_COMMANDS) {
+            if (def.isEnabled(prefs)) {
+                enabledCommands.add(def);
+            }
+        }
+        List<CustomVerb> customVerbs = CustomVerbsStore.load(context);
+
+        CommandParser.ParsedQuery parsed = CommandParser.parse(query, enabledCommands, customVerbs);
+        switch (parsed.mode) {
+            case SCOPED_BUILTIN:
+                if (parsed.command != null) {
+                    ProviderEntry entry = this.providers.get(parsed.command.providerName);
+                    if (entry != null && entry.provider != null) {
+                        entry.provider.requestResults(parsed.subQuery, searcher);
+                    }
+                }
+                return;
+            case SCOPED_CUSTOM_VERB:
+                if (parsed.customVerb != null) {
+                    ProviderEntry entry = this.providers.get(ProviderName.CUSTOM_VERBS);
+                    if (entry != null && entry.provider instanceof CustomVerbsProvider) {
+                        ((CustomVerbsProvider) entry.provider).requestVerbResult(parsed.customVerb, parsed.subQuery, searcher);
+                    }
+                }
+                return;
+            case HELP_LIST: {
+                int relevance = 1000;
+                for (CommandDefinition def : enabledCommands) {
+                    if (def.matchesPrefix(parsed.prefixFilter)) {
+                        String title = "." + def.shortAlias + " — " + context.getString(def.titleRes);
+                        String subtitle = context.getString(def.descriptionRes);
+                        CommandPojo pojo = new CommandPojo(
+                                CommandPojo.SCHEME + "builtin/" + def.shortAlias,
+                                title,
+                                subtitle,
+                                def.exampleQuery,
+                                def.iconRes
+                        );
+                        pojo.relevance = relevance--;
+                        if (!searcher.addResult(pojo)) {
+                            return;
+                        }
+                    }
+                }
+                for (CustomVerb verb : customVerbs) {
+                    if (verb.matchesPrefix(parsed.prefixFilter)) {
+                        CommandPojo pojo = new CommandPojo(
+                                CommandPojo.SCHEME + "verb/" + verb.trigger,
+                                "." + verb.trigger + " — " + verb.label,
+                                context.getString(R.string.cmd_custom_verb_desc),
+                                "." + verb.trigger + " ",
+                                R.drawable.ic_public
+                        );
+                        pojo.relevance = relevance--;
+                        if (!searcher.addResult(pojo)) {
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
+            case NORMAL:
+            default:
+                break;
         }
     }
 

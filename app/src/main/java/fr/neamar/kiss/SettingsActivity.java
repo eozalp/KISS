@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 
 import fr.neamar.kiss.broadcast.IncomingCallHandler;
+import fr.neamar.kiss.dataprovider.simpleprovider.HelpProvider;
 import fr.neamar.kiss.dataprovider.simpleprovider.TagsProvider;
 import fr.neamar.kiss.forwarder.ExperienceTweaks;
 import fr.neamar.kiss.forwarder.InterfaceTweaks;
@@ -47,6 +48,7 @@ import fr.neamar.kiss.pojo.TagDummyPojo;
 import fr.neamar.kiss.result.TagDummyResult;
 import fr.neamar.kiss.searcher.QuerySearcher;
 import fr.neamar.kiss.settings.BaseSettingsFragment;
+import fr.neamar.kiss.settings.CustomVerbsSettingsFragment;
 import fr.neamar.kiss.settings.SettingsFragment;
 import fr.neamar.kiss.settings.SettingsSearchFragment;
 import fr.neamar.kiss.utils.SystemUiVisibilityHelper;
@@ -106,9 +108,14 @@ public class SettingsActivity extends AppCompatActivity implements SharedPrefere
 
         // When recreated, the fragment manager restores the screens itself
         if (savedInstanceState == null) {
+            Fragment initialFragment = new SettingsFragment();
+            String openSection = getIntent() != null ? getIntent().getStringExtra("open_section") : null;
+            if (HelpProvider.SETTINGS_CUSTOM_VERBS.equals(openSection)) {
+                initialFragment = new CustomVerbsSettingsFragment();
+            }
             getSupportFragmentManager()
                     .beginTransaction()
-                    .replace(R.id.content_container, new SettingsFragment())
+                    .replace(R.id.content_container, initialFragment)
                     .commit();
         } else {
             // The search field is collapsed when recreated

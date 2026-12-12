@@ -1,0 +1,214 @@
+package fr.neamar.kiss.result;
+
+import android.app.ActivityOptions;
+import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.provider.Settings;
+import android.text.format.DateUtils;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+
+import fr.neamar.kiss.R;
+import fr.neamar.kiss.adapter.RecordAdapter;
+import fr.neamar.kiss.notification.NotificationListener;
+import fr.neamar.kiss.pojo.NotificationPojo;
+import fr.neamar.kiss.searcher.QueryInterface;
+import fr.neamar.kiss.ui.ListPopup;
+import fr.neamar.kiss.utils.ClipboardUtils;
+import fr.neamar.kiss.utils.Log;
+import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
+
+public class NotificationResult extends Result<NotificationPojo> {
+    private static final String TAG = NotificationResult.class.getSimpleName();
+
+    NotificationResult(@NonNull NotificationPojo pojo) {
+        super(pojo);
+    }
+
+    @NonNull
+    @Override
+    public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
+        if (view == null) {
+            view = inflateFromId(context, R.layout.item_command_row, parent);
+        }
+
+        TextView titleView = view.findViewById(R.id.item_command_title);
+        TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
+        ImageView iconView = view.findViewById(R.id.item_command_icon);
+
+        if (pojo.isPermissionPrompt || pojo.isEmptyNotice) {
+            titleView.setText(pojo.getName());
+            if (pojo.text.isEmpty()) {
+                subtitleView.setVisibility(View.GONE);
+            } else {
+                subtitleView.setText(pojo.text);
+                subtitleView.setVisibility(View.VISIBLE);
+            }
+        } else {
+            displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
+            subtitleView.setText(buildSubtitle());
+            subtitleView.setVisibility(View.VISIBLE);
+        }
+
+        if (!isHideIcons(context)) {
+            Drawable icon = loadIcon(context);
+            iconView.setImageDrawable(icon);
+            iconView.setVisibility(View.VISIBLE);
+        } else {
+            iconView.setImageDrawable(null);
+            iconView.setVisibility(View.GONE);
+        }
+
+        return view;
+    }
+
+    @NonNull
+    private String buildSubtitle() {
+        CharSequence relTime = DateUtils.getRelativeTimeSpanString(
+                pojo.postTime,
+                System.currentTimeMillis(),
+                DateUtils.MINUTE_IN_MILLIS,
+                DateUtils.FORMAT_ABBREV_RELATIVE
+        );
+        StringBuilder sb = new StringBuilder();
+        if (!pojo.appName.isEmpty()) {
+            sb.append(pojo.appName);
+        }
+        if (!pojo.text.isEmpty()) {
+            if (sb.length() > 0) {
+                sb.append(" • ");
+            }
+            sb.append(pojo.text);
+        }
+        if (sb.length() > 0) {
+            sb.append(" • ");
+        }
+        sb.append(relTime);
+        return sb.toString();
+    }
+
+    private Drawable loadIcon(@NonNull Context context) {
+        if (!pojo.packageName.isEmpty()) {
+            try {
+                return context.getPackageManager().getApplicationIcon(pojo.packageName);
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // fallback below
+            }
+        }
+        Drawable fallback = ContextCompat.getDrawable(context, R.drawable.ic_message);
+        if (fallback != null) {
+            fallback = fallback.mutate();
+            fallback.setColorFilter(getThemeFillColor(context), PorterDuff.Mode.SRC_IN);
+        }
+        return fallback;
+    }
+
+    @Override
+    public void launch(Context context, View v, QueryInterface parent) {
+        if (pojo.isEmptyNotice || pojo.isPermissionPrompt) {
+            doLaunch(context, v);
+            return;
+        }
+        super.launch(context, v, parent);
+    }
+
+    @Override
+    protected void doLaunch(Context context, View v) {
+        if (pojo.isEmptyNotice) {
+            return;
+        }
+        if (pojo.isPermissionPrompt) {
+            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                Log.w(TAG, "Unable to open notification listener settings", e);
+            }
+            return;
+        }
+
+        if (pojo.contentIntent != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ActivityOptions options = ActivityOptions.makeBasic();
+                    options.setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                    pojo.contentIntent.send(context, 0, null, null, null, null, options.toBundle());
+                } else {
+                    pojo.contentIntent.send();
+                }
+                return;
+            } catch (PendingIntent.CanceledException e) {
+                Log.w(TAG, "Notification PendingIntent canceled, falling back to app launch", e);
+            }
+        }
+
+        openApp(context);
+    }
+
+    private void openApp(@NonNull Context context) {
+        if (pojo.packageName.isEmpty()) {
+            return;
+        }
+        Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(pojo.packageName);
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(launchIntent);
+        }
+    }
+
+    @Override
+    protected ListPopup buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, RecordAdapter parent, View parentView) {
+        if (!pojo.isPermissionPrompt && !pojo.isEmptyNotice) {
+            if (pojo.clearable) {
+                adapter.add(new ListPopup.Item(context, R.string.notif_menu_dismiss));
+            }
+            adapter.add(new ListPopup.Item(context, R.string.notif_menu_copy));
+            adapter.add(new ListPopup.Item(context, R.string.notif_menu_open_app));
+        }
+        return super.buildPopupMenu(context, adapter, parent, parentView);
+    }
+
+    @Override
+    protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
+        if (stringId == R.string.notif_menu_dismiss) {
+            if (NotificationListener.dismissNotification(pojo.notificationKey)) {
+                parent.removeResult(this);
+            }
+            return true;
+        } else if (stringId == R.string.notif_menu_copy) {
+            String copyText = pojo.text.isEmpty() ? pojo.getName() : (pojo.getName() + "\n" + pojo.text);
+            ClipboardUtils.setClipboard(context, copyText);
+            Toast.makeText(context, R.string.notif_copied, Toast.LENGTH_SHORT).show();
+            return true;
+        } else if (stringId == R.string.notif_menu_open_app) {
+            openApp(context);
+            return true;
+        }
+        return super.popupMenuClickHandler(context, parent, stringId, parentView);
+    }
+
+    @Override
+    protected boolean isAllowedAsFavorite() {
+        return false;
+    }
+
+    @Override
+    protected boolean canRemoveFromHistory(Context context) {
+        return false;
+    }
+}
