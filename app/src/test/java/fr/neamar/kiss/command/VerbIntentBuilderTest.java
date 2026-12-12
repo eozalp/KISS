@@ -41,6 +41,7 @@ public class VerbIntentBuilderTest {
         assertThat(CustomVerbsStore.isReservedTrigger("h"), is(true));
         assertThat(CustomVerbsStore.isReservedTrigger("help"), is(true));
         assertThat(CustomVerbsStore.isReservedTrigger("map"), is(false));
-        assertThat(CustomVerbsStore.isReservedTrigger("note"), is(false));
+        assertThat(CustomVerbsStore.isReservedTrigger("note"), is(true));
+        assertThat(CustomVerbsStore.isReservedTrigger("tr"), is(false));
     }
 }

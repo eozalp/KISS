@@ -15,7 +15,7 @@ public final class OtpExtractor {
             "(?:code|otp|pin|passcode|verification|verify|confirm|2fa|token|kod|şifre|sifre|doğrulama|dogrulama)",
             Pattern.CASE_INSENSITIVE
     );
-    private static final Pattern DIGIT_CODE_PATTERN = Pattern.compile("(?<![\\d+.-])(\\d{4,8})(?![\\d.-])");
+    private static final Pattern DIGIT_CODE_PATTERN = Pattern.compile("(?<![\\d+])(\\d{4,8})(?!\\d)");
 
     private OtpExtractor() {
     }
