@@ -190,6 +190,10 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 return new ClipboardProvider(context);
             case MEDIA:
                 return new MediaProvider(context);
+            case NOTES:
+                return new NotesProvider(context);
+            case APP_CONTROL:
+                return new PackageControlProvider(context);
             case CUSTOM_VERBS:
                 return new CustomVerbsProvider(context);
             default:
@@ -380,6 +384,15 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
         }
     }
 
+    @Nullable
+    public FilesProvider getFilesProvider() {
+        ProviderEntry entry = this.providers.get(ProviderName.FILES);
+        if (entry != null && entry.provider instanceof FilesProvider) {
+            return (FilesProvider) entry.provider;
+        }
+        return null;
+    }
+
     private static boolean isDotCommandOnlyProvider(@NonNull ProviderName name) {
         switch (name) {
             case HELP:
@@ -388,6 +401,8 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
             case CALENDAR:
             case CLIPBOARD:
             case MEDIA:
+            case NOTES:
+            case APP_CONTROL:
             case CUSTOM_VERBS:
                 return true;
             default:

@@ -10,7 +10,9 @@ public final class CustomVerb {
         SEND_TEXT,
         PROCESS_TEXT,
         SEARCH,
-        URI_TEMPLATE
+        URI_TEMPLATE,
+        CUSTOM_INTENT,
+        MACRO
     }
 
     @NonNull
@@ -25,6 +27,14 @@ public final class CustomVerb {
     public final String targetPackage;
     @Nullable
     public final String targetActivity;
+    @NonNull
+    public final String customAction;
+    @NonNull
+    public final String mimeType;
+    @NonNull
+    public final String extrasSpec;
+    @NonNull
+    public final String macroSteps;
 
     public CustomVerb(
             @NonNull String trigger,
@@ -33,12 +43,30 @@ public final class CustomVerb {
             @NonNull String template,
             @Nullable String targetPackage,
             @Nullable String targetActivity) {
+        this(trigger, label, mode, template, targetPackage, targetActivity, "", "", "", "");
+    }
+
+    public CustomVerb(
+            @NonNull String trigger,
+            @NonNull String label,
+            @NonNull Mode mode,
+            @NonNull String template,
+            @Nullable String targetPackage,
+            @Nullable String targetActivity,
+            @NonNull String customAction,
+            @NonNull String mimeType,
+            @NonNull String extrasSpec,
+            @NonNull String macroSteps) {
         this.trigger = trigger.trim().toLowerCase(Locale.ROOT);
         this.label = label.trim().isEmpty() ? this.trigger : label.trim();
         this.mode = mode;
         this.template = template.trim();
         this.targetPackage = (targetPackage != null && !targetPackage.trim().isEmpty()) ? targetPackage.trim() : null;
         this.targetActivity = (targetActivity != null && !targetActivity.trim().isEmpty()) ? targetActivity.trim() : null;
+        this.customAction = customAction.trim();
+        this.mimeType = mimeType.trim();
+        this.extrasSpec = extrasSpec.trim();
+        this.macroSteps = macroSteps.trim();
     }
 
     public boolean matchesPrefix(@NonNull String prefix) {

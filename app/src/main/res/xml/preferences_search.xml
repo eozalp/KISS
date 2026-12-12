@@ -57,6 +57,21 @@
             app:key="enable-media-control"
             app:summary="@string/cmd_media_desc"
             app:title="@string/pref_media_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-notes"
+            app:summary="@string/cmd_notes_desc"
+            app:title="@string/pref_notes_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-app-control"
+            app:summary="@string/cmd_pkg_desc"
+            app:title="@string/pref_pkg_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="enable-proactive-bar"
+            app:summary="@string/pref_proactive_summary"
+            app:title="@string/pref_proactive_title" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/search_results_options">
         <fr.neamar.kiss.preference.RangeEditTextPreference

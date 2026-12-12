@@ -103,6 +103,20 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
                     R.drawable.setting_volume
             ));
             items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/notes",
+                    ".i — " + context.getString(R.string.cmd_notes_title),
+                    context.getString(R.string.help_notes_example),
+                    ".i ",
+                    R.drawable.ic_functions
+            ));
+            items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/pkg",
+                    ".p — " + context.getString(R.string.cmd_pkg_title),
+                    context.getString(R.string.help_pkg_example),
+                    ".p ",
+                    R.drawable.setting_apps
+            ));
+            items.add(new CommandPojo(
                     CommandPojo.SCHEME + "help/custom_verbs",
                     context.getString(R.string.help_verbs_title),
                     context.getString(R.string.help_verbs_subtitle),

@@ -38,5 +38,8 @@
     <color name="theme_semi_transparent_list_background_color">@color/kiss_background_light_transparent</color>
     <color name="theme_semi_transparent_search_background_color">@color/kiss_background_light_transparent</color>
 
-    <color name="setting_theme_window_background">#F6F7F9</color>
+    <color name="setting_theme_window_background">#F3F5F8</color>
+    <color name="settings_card_surface">#FFFFFF</color>
+    <color name="settings_card_stroke">#E4E8EE</color>
+    <color name="settings_toolbar_text">#191C20</color>
 </resources>

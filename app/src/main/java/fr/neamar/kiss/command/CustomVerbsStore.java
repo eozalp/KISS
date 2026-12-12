@@ -62,7 +62,12 @@ public final class CustomVerbsStore {
                 String template = obj.optString("template", "");
                 String targetPackage = obj.optString("targetPackage", "");
                 String targetActivity = obj.optString("targetActivity", "");
-                result.add(new CustomVerb(trigger, label, mode, template, targetPackage, targetActivity));
+                String customAction = obj.optString("customAction", "");
+                String mimeType = obj.optString("mimeType", "");
+                String extrasSpec = obj.optString("extrasSpec", "");
+                String macroSteps = obj.optString("macroSteps", "");
+                result.add(new CustomVerb(trigger, label, mode, template, targetPackage, targetActivity,
+                        customAction, mimeType, extrasSpec, macroSteps));
             }
         } catch (JSONException e) {
             Log.w(TAG, "Failed to parse custom verbs JSON", e);
@@ -85,6 +90,18 @@ public final class CustomVerbsStore {
                 }
                 if (verb.targetActivity != null) {
                     obj.put("targetActivity", verb.targetActivity);
+                }
+                if (!verb.customAction.isEmpty()) {
+                    obj.put("customAction", verb.customAction);
+                }
+                if (!verb.mimeType.isEmpty()) {
+                    obj.put("mimeType", verb.mimeType);
+                }
+                if (!verb.extrasSpec.isEmpty()) {
+                    obj.put("extrasSpec", verb.extrasSpec);
+                }
+                if (!verb.macroSteps.isEmpty()) {
+                    obj.put("macroSteps", verb.macroSteps);
                 }
                 array.put(obj);
             } catch (JSONException e) {

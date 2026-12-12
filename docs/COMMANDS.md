@@ -55,6 +55,25 @@ Everything starts with a **dot (`.`)**—right on the main mobile keyboard layer
 - **`.m`** → Shows what's currently playing (Spotify, YouTube, Podcasts, VLC, etc.) with 1-tap rows for **Play / Pause**, **Next track**, **Previous track**, and opening the player app.
 - Reuses KISS's existing Notification Access permission.
 
+### `.i` / `.note` — Plain-Text Quick Capture
+- **`.i buy milk` + Enter** → Appends a timestamped Markdown bullet to `Documents/kiss-notes.md` with zero app launch.
+- **`.i`** → Lists recent notes; `.i <words>` searches existing notes (multi-word AND) while keeping `+ Save note` at the top.
+- Tap copies a note; long-press shares, opens `kiss-notes.md`, or deletes.
+
+### `.p` / `.pkg` — Deep App Control
+- **`.p whatsapp`** → Fuzzy-matches app names and package IDs.
+- **Tap** opens Android App Info (Force Stop / Clear Cache / Storage / Permissions).
+- **Long-press** opens Notification Settings, Store page, Copies package name, or Uninstalls.
+
+### Proactive Context Bar (Zero-Tap Home Intelligence)
+- Appears quietly above the favorites bar *only* when something live is happening:
+  1. **2FA / OTP codes** auto-extracted from recent notifications → 1-tap Copy
+  2. **Imminent calendar events** (< 20 min) → 1-tap Open
+  3. **Active media** → 1-tap Pause
+  4. **Fresh files/screenshots** (< 3 min) → 1-tap Open
+  5. **Clipboard URL** → 1-tap Open link
+  6. **Learned `A → B` chain prediction** → 1-tap next command
+
 ### `.h` / `.help` — Interactive Help
 - **`.h`** → Lists live, tappable examples for every command and your custom verbs.
 - **`.h files`**, **`.h verb`**, etc. → Focused tips for a specific topic.

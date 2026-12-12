@@ -102,6 +102,10 @@ public abstract class Result<T extends Pojo> {
             return new MediaActionResult((MediaActionPojo) pojo);
         else if (pojo instanceof CustomVerbPojo)
             return new CustomVerbResult((CustomVerbPojo) pojo);
+        else if (pojo instanceof NotePojo)
+            return new NoteResult((NotePojo) pojo);
+        else if (pojo instanceof PackageControlPojo)
+            return new PackageControlResult((PackageControlPojo) pojo);
 
         throw new UnsupportedOperationException("Unable to create a result from POJO");
     }
@@ -135,6 +139,10 @@ public abstract class Result<T extends Pojo> {
             return 12;
         else if (result instanceof CustomVerbResult)
             return 13;
+        else if (result instanceof NoteResult)
+            return 14;
+        else if (result instanceof PackageControlResult)
+            return 15;
         else
             return -1;
     }

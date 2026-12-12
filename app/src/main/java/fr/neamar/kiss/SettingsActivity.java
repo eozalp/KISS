@@ -85,9 +85,10 @@ public class SettingsActivity extends AppCompatActivity implements SharedPrefere
 
         super.onCreate(savedInstanceState);
 
-        // Theme the toolbar for the primary color, so views it creates later (search field, collapse button) match too
-        toolbarTextColor = UIColors.getTextColorOnPrimary(this);
-        getTheme().applyStyle(toolbarTextColor == Color.BLACK ? R.style.OverlayToolbarDarkText : R.style.OverlayToolbarLightText, true);
+        // Material 3 Expressive surface-toned toolbar
+        toolbarTextColor = androidx.core.content.ContextCompat.getColor(this, R.color.settings_toolbar_text);
+        getTheme().applyStyle(toolbarTextColor == Color.BLACK || androidx.core.graphics.ColorUtils.calculateLuminance(toolbarTextColor) < 0.5
+                ? R.style.OverlayToolbarDarkText : R.style.OverlayToolbarLightText, true);
 
         setContentView(R.layout.activity_toolbar_content);
 

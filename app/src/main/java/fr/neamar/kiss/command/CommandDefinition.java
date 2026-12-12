@@ -95,6 +95,18 @@ public final class CommandDefinition {
                     ProviderName.MEDIA, "enable-media-control"
             ),
             new CommandDefinition(
+                    "i", "note",
+                    R.string.cmd_notes_title, R.string.cmd_notes_desc,
+                    ".i ", R.drawable.ic_functions,
+                    ProviderName.NOTES, "enable-notes"
+            ),
+            new CommandDefinition(
+                    "p", "pkg",
+                    R.string.cmd_pkg_title, R.string.cmd_pkg_desc,
+                    ".p ", R.drawable.setting_apps,
+                    ProviderName.APP_CONTROL, "enable-app-control"
+            ),
+            new CommandDefinition(
                     "h", "help",
                     R.string.cmd_help_title, R.string.cmd_help_desc,
                     ".h", R.drawable.setting_info,

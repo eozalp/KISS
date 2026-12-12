@@ -127,6 +127,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
      * Progress bar displayed when loading
      */
     private View loaderSpinner;
+    private View proactiveContextBar;
+    private ImageView proactiveIcon;
+    private TextView proactiveTitle;
+    private TextView proactiveAction;
+    private View proactiveDismiss;
+    private String dismissedProactiveId = null;
 
     /**
      * The ViewGroup that wraps the buttons at the left hand side of the searchEditText
@@ -244,6 +250,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.menuButton = findViewById(R.id.menuButton);
         this.searchEditText = findViewById(R.id.searchEditText);
         this.loaderSpinner = findViewById(R.id.loaderBar);
+        this.proactiveContextBar = findViewById(R.id.proactiveContextBar);
+        this.proactiveIcon = findViewById(R.id.proactiveIcon);
+        this.proactiveTitle = findViewById(R.id.proactiveTitle);
+        this.proactiveAction = findViewById(R.id.proactiveAction);
+        this.proactiveDismiss = findViewById(R.id.proactiveDismiss);
         this.leftHandSideButtonsWrapper = findViewById(R.id.leftHandSideButtonsWrapper);
         this.launcherButton = findViewById(R.id.launcherButton);
         this.whiteLauncherButton = findViewById(R.id.whiteLauncherButton);
@@ -900,9 +911,45 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (TextUtils.isEmpty(query)) {
             systemUiVisibilityHelper.resetScroll();
             displayClearOnInput();
+            refreshProactiveBar();
         } else {
+            hideProactiveBar();
             search(Searcher.Type.QUERY, query, false);
         }
+    }
+
+    public void hideProactiveBar() {
+        if (proactiveContextBar != null) {
+            proactiveContextBar.setVisibility(View.GONE);
+        }
+    }
+
+    public void refreshProactiveBar() {
+        if (proactiveContextBar == null || !TextUtils.isEmpty(searchEditText.getText()) || isViewingAllApps()) {
+            hideProactiveBar();
+            return;
+        }
+        fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider filesProvider =
+                KissApplication.getApplication(this).getDataHandler().getFilesProvider();
+        fr.neamar.kiss.command.ProactiveContextEngine.Suggestion suggestion =
+                fr.neamar.kiss.command.ProactiveContextEngine.getTopSuggestion(this, filesProvider, dismissedProactiveId);
+        if (suggestion == null) {
+            proactiveContextBar.setVisibility(View.GONE);
+            return;
+        }
+        proactiveIcon.setImageResource(suggestion.iconRes);
+        proactiveTitle.setText(suggestion.title);
+        proactiveAction.setText(suggestion.actionLabel);
+        proactiveContextBar.setOnClickListener(v -> {
+            suggestion.onAction.run();
+            dismissedProactiveId = suggestion.id;
+            proactiveContextBar.setVisibility(View.GONE);
+        });
+        proactiveDismiss.setOnClickListener(v -> {
+            dismissedProactiveId = suggestion.id;
+            proactiveContextBar.setVisibility(View.GONE);
+        });
+        proactiveContextBar.setVisibility(View.VISIBLE);
     }
 
     public void search(@NonNull Searcher.Type type, String query, boolean isRefresh) {

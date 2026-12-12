@@ -70,6 +70,75 @@
 
     </FrameLayout>
 
+    <LinearLayout
+        android:id="@+id/proactiveContextBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_above="@id/externalFavoriteBar"
+        android:layout_alignWithParentIfMissing="true"
+        android:layout_marginStart="12dp"
+        android:layout_marginLeft="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/rounded_search_bar"
+        android:elevation="3dp"
+        android:gravity="center_vertical"
+        android:minHeight="44dp"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/proactiveIcon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="centerInside"
+            app:tint="?attr/colorPrimary"
+            tools:src="@drawable/ic_message" />
+
+        <TextView
+            android:id="@+id/proactiveTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/searchColor"
+            android:textSize="14sp"
+            tools:text="Code 482910" />
+
+        <TextView
+            android:id="@+id/proactiveAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="4dp"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="Copy" />
+
+        <ImageView
+            android:id="@+id/proactiveDismiss"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/appSelectableItemBackground"
+            android:contentDescription="@string/ui_clear_search_hint"
+            android:padding="5dp"
+            android:src="@drawable/ic_close"
+            app:tint="?android:attr/textColorSecondary" />
+    </LinearLayout>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/externalFavoriteBar"
         android:layout_width="match_parent"

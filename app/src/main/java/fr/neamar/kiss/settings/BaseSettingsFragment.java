@@ -1,6 +1,7 @@
 package fr.neamar.kiss.settings;
 
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -13,6 +14,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
+import androidx.recyclerview.widget.RecyclerView;
 
 import fr.neamar.kiss.DataHandler;
 import fr.neamar.kiss.KissApplication;
@@ -45,6 +47,7 @@ public abstract class BaseSettingsFragment extends PreferenceFragmentCompat impl
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        applyExpressiveSettingsListStyle();
         Bundle args = getArguments();
         String key = args == null ? null : args.getString(ARG_SCROLL_TO_KEY);
         if (key != null) {
@@ -52,6 +55,48 @@ public abstract class BaseSettingsFragment extends PreferenceFragmentCompat impl
             args.remove(ARG_SCROLL_TO_KEY);
             scrollToPreference(key);
         }
+    }
+
+    private void applyExpressiveSettingsListStyle() {
+        setDivider(null);
+        setDividerHeight(0);
+        RecyclerView listView = getListView();
+        if (listView == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int sidePad = Math.round(14 * density);
+        int topPad = Math.round(6 * density);
+        int bottomPad = Math.round(28 * density);
+        int cardGap = Math.round(8 * density);
+
+        listView.setPadding(sidePad, topPad, sidePad, bottomPad);
+        listView.setClipToPadding(false);
+        listView.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View itemView, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                if (itemView.isClickable()) {
+                    outRect.bottom = cardGap;
+                } else {
+                    outRect.top = cardGap;
+                    outRect.bottom = Math.round(4 * density);
+                }
+            }
+        });
+        listView.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
+            @Override
+            public void onChildViewAttachedToWindow(@NonNull View child) {
+                if (child.isClickable()) {
+                    child.setBackgroundResource(R.drawable.settings_card_bg);
+                } else {
+                    child.setBackground(null);
+                }
+            }
+
+            @Override
+            public void onChildViewDetachedFromWindow(@NonNull View child) {
+            }
+        });
     }
 
     @Override

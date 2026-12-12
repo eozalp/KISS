@@ -16,6 +16,8 @@ public enum ProviderName {
     CALENDAR(false, "calendar"),
     CLIPBOARD(false, "clipboard-actions"),
     MEDIA(false, "media-control"),
+    NOTES(false, "notes"),
+    APP_CONTROL(false, "app-control"),
     CUSTOM_VERBS(false, "custom-verbs");
 
     final boolean isService;

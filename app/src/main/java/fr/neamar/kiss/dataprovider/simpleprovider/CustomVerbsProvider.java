@@ -33,9 +33,16 @@ public class CustomVerbsProvider extends SimpleProvider<CustomVerbPojo> {
         if (context == null) {
             return;
         }
-        Intent intent = VerbIntentBuilder.buildIntent(verb, subQuery);
-        List<ResolveInfo> handlers = VerbIntentBuilder.queryHandlers(context, intent);
-        String subtitle = buildHandlerSummary(context, verb, handlers);
+        String subtitle;
+        if (verb.mode == CustomVerb.Mode.MACRO) {
+            int stepCount = verb.macroSteps.isEmpty() ? 0 : verb.macroSteps.split(",").length;
+            subtitle = verb.label + " • " + context.getString(R.string.verb_macro_steps_count, stepCount);
+        } else {
+            String clip = fr.neamar.kiss.utils.ClipboardUtils.getClipboardText(context);
+            Intent intent = VerbIntentBuilder.buildIntent(verb, subQuery, clip != null ? clip : "");
+            List<ResolveInfo> handlers = VerbIntentBuilder.queryHandlers(context, intent);
+            subtitle = buildHandlerSummary(context, verb, handlers);
+        }
 
         CustomVerbPojo pojo = new CustomVerbPojo(verb, subQuery, subtitle);
         pojo.relevance = 1000;

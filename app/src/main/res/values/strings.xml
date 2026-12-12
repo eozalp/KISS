@@ -548,4 +548,60 @@
     <string name="ctx_clipboard_preview">Clipboard • %1$s</string>
     <string name="ctx_now_playing">Playing • %1$s</string>
     <string name="ctx_predicted_next">Predicted next after %1$s</string>
+
+    <!-- v3: Proactive Context Bar -->
+    <string name="pref_proactive_title">Proactive context bar</string>
+    <string name="pref_proactive_summary">Auto-surface 2FA codes, imminent meetings, playing media, &amp; next predicted action</string>
+    <string name="proactive_otp_title">Code %1$s</string>
+    <string name="proactive_otp_copied">Copied code %1$s</string>
+    <string name="proactive_action_copy">Copy</string>
+    <string name="proactive_action_open">Open</string>
+    <string name="proactive_action_run">Try</string>
+    <string name="proactive_event_title">%1$s • in %2$dm</string>
+    <string name="proactive_chain_title">Next: %1$s — %2$s</string>
+
+    <!-- v3: Plain-Text Quick Notes (.i) -->
+    <string name="cmd_notes_title">Quick Notes</string>
+    <string name="cmd_notes_desc">Capture or search plain-text notes in kiss-notes.md</string>
+    <string name="pref_notes_title">Quick notes (.i)</string>
+    <string name="help_notes_example">Tap to view notes; type .i buy milk + Enter to save instantly</string>
+    <string name="notes_empty_title">No notes yet</string>
+    <string name="notes_empty_subtitle">Type .i followed by a note and press Enter to save</string>
+    <string name="notes_capture_label">+ Save note: %1$s</string>
+    <string name="notes_capture_subtitle">Appends to Documents/kiss-notes.md</string>
+    <string name="notes_saved_toast">Note saved</string>
+    <string name="notes_copied_toast">Note copied</string>
+    <string name="notes_deleted_toast">Note deleted</string>
+    <string name="notes_menu_open_file">Open kiss-notes.md</string>
+    <string name="notes_menu_delete">Delete note</string>
+
+    <!-- v3: Deep App Control (.p) -->
+    <string name="cmd_pkg_title">App Control</string>
+    <string name="cmd_pkg_desc">Open App Info, Notification settings, Store, or copy package ID</string>
+    <string name="pref_pkg_title">Deep app control (.p)</string>
+    <string name="help_pkg_example">Tap to inspect apps (App Info, Force Stop, Notification settings)</string>
+    <string name="pkg_menu_notifications">Notification settings</string>
+    <string name="pkg_menu_store">Open in Store</string>
+    <string name="pkg_menu_copy_pkg">Copy package name</string>
+    <string name="pkg_menu_uninstall">Uninstall</string>
+    <string name="pkg_copied_toast">Package name copied</string>
+
+    <!-- v3: Supercharged Verb Builder -->
+    <string name="verb_gallery_title">Starter verb gallery</string>
+    <string name="verb_gallery_summary">1-tap install ready-made verbs and macros (.map, .save, .clean, .focus)</string>
+    <string name="verb_gallery_installed">Installed %1$s</string>
+    <string name="verb_mode_custom_intent">Custom Android Intent (action + MIME + extras)</string>
+    <string name="verb_mode_macro">Multi-step Macro (chain built-in actions)</string>
+    <string name="verb_builder_macro_label">Macro steps (tap to toggle)</string>
+    <string name="verb_builder_action_label">Intent Action</string>
+    <string name="verb_builder_action_hint">e.g. android.intent.action.SENDTO</string>
+    <string name="verb_builder_mime_label">MIME type (optional)</string>
+    <string name="verb_builder_mime_hint">e.g. text/plain</string>
+    <string name="verb_builder_extras_label">Intent Extras (key=value per line, optional)</string>
+    <string name="verb_builder_extras_hint">android.intent.extra.SUBJECT={raw}</string>
+    <string name="verb_builder_browse_activities">Browse any app\'s exported activities…</string>
+    <string name="verb_no_exported_activities">No exported activities found in this app</string>
+    <string name="verb_builder_empty_macro">Select at least one macro step</string>
+    <string name="verb_macro_steps_count">%1$d macro steps</string>
+    <string name="verb_macro_ran">Ran %1$s (%2$d steps)</string>
 </resources>

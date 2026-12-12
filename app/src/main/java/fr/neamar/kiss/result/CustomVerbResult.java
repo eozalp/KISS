@@ -88,7 +88,13 @@ public class CustomVerbResult extends Result<CustomVerbPojo> {
 
     @Override
     protected void doLaunch(Context context, View v) {
-        Intent intent = VerbIntentBuilder.buildIntent(pojo.verb, pojo.query);
+        if (pojo.verb.mode == CustomVerb.Mode.MACRO) {
+            int count = VerbIntentBuilder.executeMacro(context, pojo.verb, pojo.query);
+            Toast.makeText(context, context.getString(R.string.verb_macro_ran, pojo.verb.label, count), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String clip = ClipboardUtils.getClipboardText(context);
+        Intent intent = VerbIntentBuilder.buildIntent(pojo.verb, pojo.query, clip != null ? clip : "");
         if (intent == null) {
             Toast.makeText(context, R.string.verb_no_handler, Toast.LENGTH_SHORT).show();
             return;

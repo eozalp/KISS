@@ -59,6 +59,72 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp" />
 
+        <!-- Macro section -->
+        <LinearLayout
+            android:id="@+id/verb_macro_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/verb_builder_macro_label"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/verb_macro_chips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                app:chipSpacingHorizontal="6dp"
+                app:chipSpacingVertical="4dp" />
+        </LinearLayout>
+
+        <!-- Custom Intent Action & MIME -->
+        <LinearLayout
+            android:id="@+id/verb_custom_intent_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/verb_builder_action_label"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <EditText
+                android:id="@+id/verb_action_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/verb_builder_action_hint"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/verb_builder_mime_label"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <EditText
+                android:id="@+id/verb_mime_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/verb_builder_mime_hint"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <!-- URI Template & Presets -->
         <LinearLayout
             android:id="@+id/verb_uri_section"
             android:layout_width="match_parent"
@@ -106,21 +172,60 @@
                 app:chipSpacingVertical="4dp" />
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/verb_builder_app_label"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/verb_pick_app_button"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+        <!-- Extras (for all non-macro intents) -->
+        <LinearLayout
+            android:id="@+id/verb_extras_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="start|center_vertical"
-            android:text="@string/verb_builder_any_app" />
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/verb_builder_extras_label"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <EditText
+                android:id="@+id/verb_extras_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/verb_builder_extras_hint"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:minLines="2" />
+        </LinearLayout>
+
+        <!-- Target App & Exported Activity Browser -->
+        <LinearLayout
+            android:id="@+id/verb_target_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/verb_builder_app_label"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/verb_pick_app_button"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="start|center_vertical"
+                android:text="@string/verb_builder_any_app" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/verb_browse_activities_button"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/verb_builder_browse_activities" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/verb_handler_status"

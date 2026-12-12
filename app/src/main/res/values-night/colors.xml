@@ -19,5 +19,8 @@
     <color name="theme_semi_transparent_list_background_color">@color/kiss_background_dark_transparent</color>
     <color name="theme_semi_transparent_search_background_color">@color/kiss_background_dark_transparent</color>
 
-    <color name="setting_theme_window_background">#14171A</color>
+    <color name="setting_theme_window_background">#101317</color>
+    <color name="settings_card_surface">#1B2026</color>
+    <color name="settings_card_stroke">#272D35</color>
+    <color name="settings_toolbar_text">#ECF0F4</color>
 </resources>
