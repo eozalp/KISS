@@ -133,7 +133,7 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:background="?attr/appSelectableItemBackground"
-            android:contentDescription="@string/ui_clear_search_hint"
+            android:contentDescription="@string/notif_menu_dismiss"
             android:padding="5dp"
             android:src="@drawable/ic_close"
             app:tint="?android:attr/textColorSecondary" />
