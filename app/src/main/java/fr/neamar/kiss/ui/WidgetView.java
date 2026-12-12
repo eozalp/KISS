@@ -95,10 +95,16 @@ public class WidgetView extends AppWidgetHostView {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
 
+        int contentW = w - getPaddingLeft() - getPaddingRight();
+        int contentH = h - getPaddingTop() - getPaddingBottom();
+        if (contentW <= 0 || contentH <= 0) {
+            return;
+        }
+
         // calculate size in dips
         float density = getResources().getDisplayMetrics().density;
-        int widthDips = (int) (w / density);
-        int heightDips = (int) (h / density);
+        int widthDips = Math.max(1, Math.round(contentW / density));
+        int heightDips = Math.max(1, Math.round(contentH / density));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             updateAppWidgetSize(Bundle.EMPTY, Collections.singletonList(new SizeF(widthDips, heightDips)));
         } else {

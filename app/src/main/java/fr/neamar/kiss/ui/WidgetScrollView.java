@@ -5,6 +5,8 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.ScrollView;
 
 import androidx.annotation.Nullable;
@@ -12,44 +14,30 @@ import androidx.annotation.Nullable;
 /**
  * Vertical scroller hosting the widget area.
  *
- * The area scrolls only through a two-finger gesture; a single finger always
- * belongs to the widget underneath or is forwarded verbatim to the launcher's
- * gesture pipeline through {@link #setEmptyAreaTouchListener(View.OnTouchListener)}.
- *
- * When the widgets fit the viewport, this view behaves as a static container.
+ * Supports smooth single-finger vertical scrolling when widgets overflow the viewport,
+ * while letting internally scrollable widgets (e.g. agenda/list widgets) scroll first
+ * and forwarding empty-area gestures to the launcher's gesture pipeline.
  */
 public class WidgetScrollView extends ScrollView {
-    /**
-     * Whether the current gesture is an active two-finger scroll
-     */
     private boolean twoFingerScrolling;
-
-    /**
-     * Whether the current single-finger gesture is being forwarded
-     */
+    private boolean singleFingerScrolling;
     private boolean forwardingGesture;
+    private float downX;
+    private float downY;
+    private final int touchSlop;
 
-    /**
-     * Listener receiving empty-area gestures, handled as if performed on a non-widget area
-     */
     @Nullable
     private View.OnTouchListener emptyAreaTouchListener;
 
     public WidgetScrollView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
-    /**
-     * Set the listener receiving empty-area gestures. Events are forwarded
-     * verbatim, so they run through the launcher's standard gesture pipeline.
-     */
     public void setEmptyAreaTouchListener(@Nullable View.OnTouchListener listener) {
         emptyAreaTouchListener = listener;
     }
 
-    /**
-     * Whether the widgets overflow the viewport
-     */
     private boolean canScroll() {
         return canScrollVertically(1) || canScrollVertically(-1);
     }
@@ -57,37 +45,48 @@ public class WidgetScrollView extends ScrollView {
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         if (!canScroll()) {
-            // never intercept: widgets (including internal lists) keep full gestures
             return false;
         }
 
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            // any touch stops in-flight momentum (standard Android fling behavior):
-            // a fling without velocity replaces the current one
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
             fling(0);
+            downX = ev.getX();
+            downY = ev.getY();
+            singleFingerScrolling = false;
+            twoFingerScrolling = false;
+            // Let ScrollView record the initial touch position without intercepting yet
+            super.onInterceptTouchEvent(ev);
+            return false;
         }
 
-        if (ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
-            // two-finger scroll: steal the gesture from the widget underneath
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
             startTwoFingerScroll(ev);
             return true;
         }
 
-        // never steal single-finger gestures from widgets
+        if (action == MotionEvent.ACTION_MOVE) {
+            float dx = Math.abs(ev.getX() - downX);
+            float dy = ev.getY() - downY;
+            if (Math.abs(dy) > touchSlop && Math.abs(dy) > dx) {
+                int scrollDirection = dy < 0 ? 1 : -1;
+                // Only intercept if no child widget under the finger can scroll in this direction
+                if (!canChildScrollVertically(this, scrollDirection, (int) ev.getX(), (int) ev.getY())) {
+                    singleFingerScrolling = true;
+                    return super.onInterceptTouchEvent(ev);
+                }
+            }
+        }
+
         return false;
     }
 
-    /**
-     * No click semantics of its own: clicks belong to the widgets underneath.
-     */
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         int action = ev.getActionMasked();
         if (twoFingerScrolling) {
             if (action == MotionEvent.ACTION_POINTER_UP) {
-                // the scroll ends as soon as a finger is lifted, to fling with the velocity of both fingers:
-                // ScrollView forgets it when the finger it tracks is lifted before the other one
                 twoFingerScrolling = false;
                 return superOnTouchEvent(ev, MotionEvent.ACTION_UP);
             } else if (action == MotionEvent.ACTION_CANCEL) {
@@ -96,11 +95,17 @@ public class WidgetScrollView extends ScrollView {
             return super.onTouchEvent(ev);
         }
 
+        if (singleFingerScrolling) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                singleFingerScrolling = false;
+            }
+            return super.onTouchEvent(ev);
+        }
+
         if (action == MotionEvent.ACTION_DOWN) {
             if (!canScroll()) {
                 return false;
             }
-            // consume so a possible second finger can still be observed
             forwardingGesture = true;
         } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
             startTwoFingerScroll(ev);
@@ -116,39 +121,46 @@ public class WidgetScrollView extends ScrollView {
         return true;
     }
 
+    private boolean canChildScrollVertically(View view, int direction, int x, int y) {
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            int scrollX = view.getScrollX();
+            int scrollY = view.getScrollY();
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                if (x + scrollX >= child.getLeft() && x + scrollX < child.getRight()
+                        && y + scrollY >= child.getTop() && y + scrollY < child.getBottom()) {
+                    if (canChildScrollVertically(child, direction,
+                            x + scrollX - child.getLeft(), y + scrollY - child.getTop())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return view != this && view.canScrollVertically(direction);
+    }
+
     private void startTwoFingerScroll(MotionEvent ev) {
         twoFingerScrolling = true;
-
-        // end the delegated gesture cleanly (stolen streams get their
-        // ACTION_CANCEL from the ViewGroup automatically)
+        singleFingerScrolling = false;
         if (forwardingGesture && emptyAreaTouchListener != null) {
+            forwardingGesture = false;
             MotionEvent cancel = MotionEvent.obtain(ev);
             cancel.setAction(MotionEvent.ACTION_CANCEL);
             emptyAreaTouchListener.onTouch(this, cancel);
             cancel.recycle();
         }
-        forwardingGesture = false;
-
-        // ScrollView only scrolls gestures it has seen from their beginning:
-        // start one here, the rest of the gesture is then handled by super.onTouchEvent()
         superOnTouchEvent(ev, MotionEvent.ACTION_DOWN);
     }
 
-    /**
-     * Have ScrollView handle the given event as if it was of the given action
-     */
     private boolean superOnTouchEvent(MotionEvent ev, int action) {
-        MotionEvent event = MotionEvent.obtain(ev);
-        event.setAction(action);
-        boolean handled = super.onTouchEvent(event);
-        event.recycle();
-        return handled;
-    }
-
-    @Override
-    public boolean onStartNestedScroll(View child, View target, int nestedScrollAxes) {
-        // all scrolling of this area goes through the two-finger gesture:
-        // never accept nested scroll handoffs from widgets' internal lists
-        return false;
+        MotionEvent synthetic = MotionEvent.obtain(ev);
+        synthetic.setAction(action);
+        boolean result = super.onTouchEvent(synthetic);
+        synthetic.recycle();
+        return result;
     }
 }

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <!--    colors-->
-    <color name="kiss_green">#4caf50</color>
-    <color name="kiss_green_dark">#3b893e</color>
+    <color name="kiss_green">#2E7D6B</color>
+    <color name="kiss_green_dark">#236153</color>
     <color name="kiss_text_on_light">#f8f8f8</color>
     <color name="kiss_text_on_semi_light">#525252</color>
     <color name="kiss_text_on_dark">#c3c3c3</color>
     <color name="kiss_text_on_semi_dark">#dbdbdb</color>
-    <color name="kiss_background">#fefefe</color>
-    <color name="kiss_background_inverse">#303030</color>
+    <color name="kiss_background">#F8F9FA</color>
+    <color name="kiss_background_inverse">#181B1F</color>
     <color name="kiss_background_light_transparent">#77FFFFFF</color>
     <color name="kiss_background_dark_transparent">#88222222</color>
     <color name="kiss_icon_background">#F0F0F0</color>
@@ -38,5 +38,5 @@
     <color name="theme_semi_transparent_list_background_color">@color/kiss_background_light_transparent</color>
     <color name="theme_semi_transparent_search_background_color">@color/kiss_background_light_transparent</color>
 
-    <color name="setting_theme_window_background">@color/kiss_background</color>
+    <color name="setting_theme_window_background">#F6F7F9</color>
 </resources>

@@ -47,10 +47,24 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
                     R.drawable.setting_info
             ));
             items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/everything",
+                    ".. — " + context.getString(R.string.cmd_everything_title),
+                    context.getString(R.string.help_everything_example),
+                    ".. ",
+                    R.drawable.ic_search
+            ));
+            items.add(new CommandPojo(
                     CommandPojo.SCHEME + "help/files_recent",
                     ".f — " + context.getString(R.string.cmd_files_title),
                     context.getString(R.string.help_files_example),
                     ".f",
+                    R.drawable.setting_storage
+            ));
+            items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/files_filters",
+                    ".f. — " + context.getString(R.string.help_file_filters_title),
+                    context.getString(R.string.help_file_filters_subtitle),
+                    ".f.",
                     R.drawable.setting_storage
             ));
             items.add(new CommandPojo(

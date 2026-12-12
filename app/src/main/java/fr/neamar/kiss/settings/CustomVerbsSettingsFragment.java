@@ -21,10 +21,13 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
+
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -126,9 +129,9 @@ public class CustomVerbsSettingsFragment extends BaseSettingsFragment {
         EditText labelInput = view.findViewById(R.id.verb_label_input);
         Spinner modeSpinner = view.findViewById(R.id.verb_mode_spinner);
         LinearLayout uriSection = view.findViewById(R.id.verb_uri_section);
-        LinearLayout presetsContainer = view.findViewById(R.id.verb_presets_container);
+        ChipGroup presetsContainer = view.findViewById(R.id.verb_presets_container);
         EditText templateInput = view.findViewById(R.id.verb_template_input);
-        LinearLayout placeholdersContainer = view.findViewById(R.id.verb_placeholders_container);
+        ChipGroup placeholdersContainer = view.findViewById(R.id.verb_placeholders_container);
         Button pickAppButton = view.findViewById(R.id.verb_pick_app_button);
         TextView handlerStatus = view.findViewById(R.id.verb_handler_status);
         Button testButton = view.findViewById(R.id.verb_test_button);
@@ -191,9 +194,9 @@ public class CustomVerbsSettingsFragment extends BaseSettingsFragment {
 
         // Tap-to-insert URI presets
         for (String[] preset : URI_PRESETS) {
-            Button btn = new Button(context, null, android.R.attr.buttonStyleSmall);
-            btn.setText(preset[0]);
-            btn.setOnClickListener(v -> {
+            Chip chip = new Chip(context);
+            chip.setText(preset[0]);
+            chip.setOnClickListener(v -> {
                 templateInput.setText(preset[1]);
                 if (labelInput.getText().toString().trim().isEmpty()) {
                     labelInput.setText(preset[0]);
@@ -205,12 +208,12 @@ public class CustomVerbsSettingsFragment extends BaseSettingsFragment {
                 selectedAct[0] = null;
                 updateStatus.run();
             });
-            presetsContainer.addView(btn);
+            presetsContainer.addView(chip);
         }
 
         // Tap-to-insert placeholder chips
         for (String placeholder : PLACEHOLDERS) {
-            Button chip = new Button(context, null, android.R.attr.buttonStyleSmall);
+            Chip chip = new Chip(context);
             chip.setText(placeholder);
             chip.setOnClickListener(v -> {
                 int start = Math.max(0, templateInput.getSelectionStart());
@@ -273,7 +276,7 @@ public class CustomVerbsSettingsFragment extends BaseSettingsFragment {
                 acts.add(info.activityInfo.name);
             }
 
-            new AlertDialog.Builder(context)
+            new MaterialAlertDialogBuilder(context)
                     .setTitle(R.string.verb_builder_pick_app_title)
                     .setItems(names.toArray(new String[0]), (d, which) -> {
                         selectedPkg[0] = pkgs.get(which);
@@ -313,7 +316,7 @@ public class CustomVerbsSettingsFragment extends BaseSettingsFragment {
 
         updateStatus.run();
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
                 .setTitle(existing == null ? R.string.verb_builder_add : R.string.verb_builder_edit)
                 .setView(view)
                 .setPositiveButton(android.R.string.ok, (d, which) -> {

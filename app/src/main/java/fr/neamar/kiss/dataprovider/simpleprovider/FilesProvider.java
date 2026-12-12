@@ -24,19 +24,26 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import fr.neamar.kiss.R;
+import fr.neamar.kiss.command.MultiTokenMatcher;
 import fr.neamar.kiss.dataprovider.ReloadFilter;
-import fr.neamar.kiss.normalizer.StringNormalizer;
+import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.pojo.FilePojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Permission;
-import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
-import fr.neamar.kiss.utils.fuzzy.MatchInfo;
 
 public class FilesProvider extends SimpleProvider<FilePojo> {
     private static final int MAX_INDEXED_FILES = 10_000;
     private static final int MAX_DEPTH = 8;
     private static final int RECENT_LIMIT = 20;
     private static final long CACHE_TTL_MS = 60_000L;
+    private static final long LARGE_FILE_BYTES = 10L * 1024L * 1024L;
+    private static final long DAY_MS = 24L * 60L * 60L * 1000L;
+    private static final Set<String> DOC_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "pdf", "doc", "docx", "txt", "md", "xls", "xlsx", "ppt", "pptx", "odt", "rtf", "csv", "epub"
+    ));
+    private static final Set<String> IMAGE_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp", "svg"
+    ));
 
     private static final Set<String> EXCLUDED_DIRS = new HashSet<>(Arrays.asList(
             "android", ".thumbnails", "lost+found", ".trash", ".trashed"
@@ -85,6 +92,12 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
         });
     }
 
+    @Nullable
+    public FilePojo getMostRecentFile() {
+        List<FilePojo> files = cachedFiles;
+        return files.isEmpty() ? null : files.get(0);
+    }
+
     @Override
     public void requestResults(String query, Searcher searcher) {
         Context context = contextReference.get();
@@ -107,11 +120,32 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
         }
 
         String trimmed = query == null ? "" : query.trim();
+
+        // Dot-chained file filter discovery (".f.")
+        if (trimmed.equals(".")) {
+            emitFileFilterHelp(context, searcher);
+            return;
+        }
+
+        // Parse optional dot-chained facet (".t", ".w", ".l", ".i", ".d")
+        String facet = "";
+        String searchPart = trimmed;
+        if (trimmed.startsWith(".") && trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(1))) {
+            int sp = trimmed.indexOf(' ');
+            if (sp < 0) {
+                facet = trimmed.substring(1).toLowerCase(Locale.ROOT);
+                searchPart = "";
+            } else {
+                facet = trimmed.substring(1, sp).toLowerCase(Locale.ROOT);
+                searchPart = trimmed.substring(sp + 1).trim();
+            }
+        }
+
         File root = Environment.getExternalStorageDirectory();
 
         // Path-browsing mode when query contains '/'
-        if (trimmed.contains("/")) {
-            handleBrowseQuery(root, trimmed, searcher);
+        if (facet.isEmpty() && searchPart.contains("/")) {
+            handleBrowseQuery(root, searchPart, searcher);
             return;
         }
 
@@ -127,44 +161,97 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             }
         }
 
-        // Empty query -> recent files
-        if (trimmed.isEmpty()) {
-            int count = Math.min(RECENT_LIMIT, cachedFiles.size());
+        long now = System.currentTimeMillis();
+
+        // Empty searchPart -> recent files (filtered by facet if present)
+        if (searchPart.isEmpty()) {
+            int added = 0;
             int relevance = 1000;
-            for (int i = 0; i < count; i++) {
-                FilePojo pojo = cachedFiles.get(i);
+            for (FilePojo pojo : cachedFiles) {
+                if (searcher.isCancelled()) {
+                    return;
+                }
+                if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
+                    continue;
+                }
                 pojo.relevance = relevance--;
                 if (!searcher.addResult(pojo)) {
+                    return;
+                }
+                added++;
+                if (added >= RECENT_LIMIT) {
                     return;
                 }
             }
             return;
         }
 
-        // Fuzzy search across indexed files
-        StringNormalizer.Result queryNormalized = StringNormalizer.normalizeWithResult(trimmed, false);
-        if (queryNormalized.codePoints.length == 0) {
+        // Order-independent multi-word AND fuzzy search across indexed files
+        MultiTokenMatcher matcher = new MultiTokenMatcher(searchPart);
+        if (matcher.isEmpty()) {
             return;
         }
-        FuzzyScore fuzzyScore = new FuzzyScore(queryNormalized.codePoints, false);
 
         for (FilePojo pojo : cachedFiles) {
             if (searcher.isCancelled()) {
                 return;
             }
-            MatchInfo nameMatch = fuzzyScore.match(pojo.normalizedName.codePoints);
-            boolean matched = pojo.updateMatchingRelevance(nameMatch, false);
-
-            MatchInfo parentMatch = fuzzyScore.match(pojo.normalizedParent.codePoints);
-            if (parentMatch.match) {
-                // Slightly lower weight for parent folder matches vs filename matches
-                parentMatch.score = Math.max(1, parentMatch.score - 15);
-                matched = pojo.updateMatchingRelevance(parentMatch, matched);
+            if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
+                continue;
             }
+            int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedParent);
+            if (score > 0) {
+                pojo.relevance = score;
+                if (!searcher.addResult(pojo)) {
+                    return;
+                }
+            }
+        }
+    }
 
-            if (matched && !searcher.addResult(pojo)) {
+    private void emitFileFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
+        CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "f/t", ".f.t — " + context.getString(R.string.file_filter_today),
+                        context.getString(R.string.file_filter_today_desc), ".f.t ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "f/w", ".f.w — " + context.getString(R.string.file_filter_week),
+                        context.getString(R.string.file_filter_week_desc), ".f.w ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "f/l", ".f.l — " + context.getString(R.string.file_filter_large),
+                        context.getString(R.string.file_filter_large_desc), ".f.l ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "f/i", ".f.i — " + context.getString(R.string.file_filter_images),
+                        context.getString(R.string.file_filter_images_desc), ".f.i ", R.drawable.setting_display),
+                new CommandPojo(CommandPojo.SCHEME + "f/d", ".f.d — " + context.getString(R.string.file_filter_docs),
+                        context.getString(R.string.file_filter_docs_desc), ".f.d ", R.drawable.setting_storage)
+        };
+        int relevance = 1000;
+        for (CommandPojo pojo : filters) {
+            pojo.relevance = relevance--;
+            if (!searcher.addResult(pojo)) {
                 return;
             }
+        }
+    }
+
+    public static boolean matchesFacet(@NonNull FilePojo pojo, @NonNull String facet, long nowMillis) {
+        switch (facet) {
+            case "t":
+            case "today":
+                return (nowMillis - pojo.lastModified) <= DAY_MS;
+            case "w":
+            case "week":
+                return (nowMillis - pojo.lastModified) <= (7L * DAY_MS);
+            case "l":
+            case "large":
+                return pojo.sizeBytes >= LARGE_FILE_BYTES;
+            case "i":
+            case "img":
+            case "images":
+                return IMAGE_EXTENSIONS.contains(pojo.extension) || pojo.mimeType.startsWith("image/");
+            case "d":
+            case "doc":
+            case "docs":
+                return DOC_EXTENSIONS.contains(pojo.extension);
+            default:
+                return true;
         }
     }
 

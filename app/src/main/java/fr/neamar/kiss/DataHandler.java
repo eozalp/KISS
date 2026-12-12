@@ -29,8 +29,10 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import fr.neamar.kiss.broadcast.ProfileChangedHandler;
+import fr.neamar.kiss.command.ChainMemory;
 import fr.neamar.kiss.command.CommandDefinition;
 import fr.neamar.kiss.command.CommandParser;
+import fr.neamar.kiss.command.ContextPredictor;
 import fr.neamar.kiss.command.CustomVerb;
 import fr.neamar.kiss.command.CustomVerbsStore;
 import fr.neamar.kiss.dataprovider.*;
@@ -405,8 +407,44 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
 
         CommandParser.ParsedQuery parsed = CommandParser.parse(query, enabledCommands, customVerbs);
         switch (parsed.mode) {
+            case SEARCH_EVERYTHING: {
+                if (parsed.subQuery.isEmpty()) {
+                    CommandPojo hint = new CommandPojo(
+                            CommandPojo.SCHEME + "everything/hint",
+                            ".. — " + context.getString(R.string.cmd_everything_title),
+                            context.getString(R.string.cmd_everything_desc),
+                            ".. ",
+                            R.drawable.ic_search
+                    );
+                    hint.relevance = 1000;
+                    searcher.addResult(hint);
+                    return;
+                }
+                ProviderName[] universalSources = new ProviderName[]{
+                        ProviderName.APPS,
+                        ProviderName.CONTACTS,
+                        ProviderName.SHORTCUTS,
+                        ProviderName.SETTINGS,
+                        ProviderName.FILES,
+                        ProviderName.NOTIFICATIONS,
+                        ProviderName.CALENDAR
+                };
+                for (ProviderName name : universalSources) {
+                    if (searcher.isCancelled()) {
+                        return;
+                    }
+                    ProviderEntry entry = this.providers.get(name);
+                    if (entry != null && entry.provider != null) {
+                        entry.provider.requestResults(parsed.subQuery, searcher);
+                    }
+                }
+                return;
+            }
             case SCOPED_BUILTIN:
                 if (parsed.command != null) {
+                    if (!parsed.command.shortAlias.equals("h")) {
+                        ChainMemory.recordAction(context, parsed.command.shortAlias);
+                    }
                     ProviderEntry entry = this.providers.get(parsed.command.providerName);
                     if (entry != null && entry.provider != null) {
                         entry.provider.requestResults(parsed.subQuery, searcher);
@@ -415,6 +453,7 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 return;
             case SCOPED_CUSTOM_VERB:
                 if (parsed.customVerb != null) {
+                    ChainMemory.recordAction(context, parsed.customVerb.trigger);
                     ProviderEntry entry = this.providers.get(ProviderName.CUSTOM_VERBS);
                     if (entry != null && entry.provider instanceof CustomVerbsProvider) {
                         ((CustomVerbsProvider) entry.provider).requestVerbResult(parsed.customVerb, parsed.subQuery, searcher);
@@ -422,11 +461,34 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 }
                 return;
             case HELP_LIST: {
-                int relevance = 1000;
+                FilesProvider filesProvider = null;
+                ProviderEntry filesEntry = this.providers.get(ProviderName.FILES);
+                if (filesEntry != null && filesEntry.provider instanceof FilesProvider) {
+                    filesProvider = (FilesProvider) filesEntry.provider;
+                }
+
+                int baseRelevance = 1000;
+                if (parsed.prefixFilter.isEmpty()) {
+                    CommandPojo everythingPojo = new CommandPojo(
+                            CommandPojo.SCHEME + "builtin/everything",
+                            ".. — " + context.getString(R.string.cmd_everything_title),
+                            context.getString(R.string.cmd_everything_desc),
+                            ".. ",
+                            R.drawable.ic_search
+                    );
+                    everythingPojo.relevance = baseRelevance - 5;
+                    if (!searcher.addResult(everythingPojo)) {
+                        return;
+                    }
+                }
+
                 for (CommandDefinition def : enabledCommands) {
                     if (def.matchesPrefix(parsed.prefixFilter)) {
+                        ContextPredictor.Prediction pred = ContextPredictor.evaluateBuiltin(context, def, filesProvider);
                         String title = "." + def.shortAlias + " — " + context.getString(def.titleRes);
-                        String subtitle = context.getString(def.descriptionRes);
+                        String subtitle = pred.contextSubtitle != null
+                                ? pred.contextSubtitle
+                                : context.getString(def.descriptionRes);
                         CommandPojo pojo = new CommandPojo(
                                 CommandPojo.SCHEME + "builtin/" + def.shortAlias,
                                 title,
@@ -434,7 +496,8 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                                 def.exampleQuery,
                                 def.iconRes
                         );
-                        pojo.relevance = relevance--;
+                        pojo.relevance = baseRelevance + pred.scoreBoost;
+                        baseRelevance--;
                         if (!searcher.addResult(pojo)) {
                             return;
                         }
@@ -442,14 +505,19 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 }
                 for (CustomVerb verb : customVerbs) {
                     if (verb.matchesPrefix(parsed.prefixFilter)) {
+                        ContextPredictor.Prediction pred = ContextPredictor.evaluateCustomVerb(context, verb);
+                        String subtitle = pred.contextSubtitle != null
+                                ? pred.contextSubtitle
+                                : context.getString(R.string.cmd_custom_verb_desc);
                         CommandPojo pojo = new CommandPojo(
                                 CommandPojo.SCHEME + "verb/" + verb.trigger,
                                 "." + verb.trigger + " — " + verb.label,
-                                context.getString(R.string.cmd_custom_verb_desc),
+                                subtitle,
                                 "." + verb.trigger + " ",
                                 R.drawable.ic_public
                         );
-                        pojo.relevance = relevance--;
+                        pojo.relevance = baseRelevance + pred.scoreBoost;
+                        baseRelevance--;
                         if (!searcher.addResult(pojo)) {
                             return;
                         }

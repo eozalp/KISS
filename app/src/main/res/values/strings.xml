@@ -524,4 +524,28 @@
     <string name="verb_builder_invalid_trigger">Trigger must start with a letter and contain only a–z, 0–9, _ or -</string>
     <string name="verb_builder_reserved_trigger">That trigger is reserved by a built-in command</string>
     <string name="verb_builder_empty_template">Please enter or pick a URI template</string>
+
+    <!-- v2: Universal Search, Dot-Chained File Filters, & Context Predictor -->
+    <string name="cmd_everything_title">Search Everything</string>
+    <string name="cmd_everything_desc">Search apps, contacts, files, notifications &amp; calendar together</string>
+    <string name="help_everything_example">Tap to try .. — searches every source on your phone at once</string>
+    <string name="help_file_filters_title">Quick file filters</string>
+    <string name="help_file_filters_subtitle">Type .f. for today, week, large, images, or docs — zero symbol taps</string>
+
+    <string name="file_filter_today">Today</string>
+    <string name="file_filter_today_desc">Files modified in the last 24 hours</string>
+    <string name="file_filter_week">This week</string>
+    <string name="file_filter_week_desc">Files modified in the last 7 days</string>
+    <string name="file_filter_large">Large files</string>
+    <string name="file_filter_large_desc">Files larger than 10 MB</string>
+    <string name="file_filter_images">Images</string>
+    <string name="file_filter_images_desc">Photos, screenshots, and graphics</string>
+    <string name="file_filter_docs">Documents &amp; PDFs</string>
+    <string name="file_filter_docs_desc">PDFs, text, office docs, and ebooks</string>
+
+    <string name="ctx_recent_notif">Just arrived • %1$s</string>
+    <string name="ctx_recent_file">New file • %1$s</string>
+    <string name="ctx_clipboard_preview">Clipboard • %1$s</string>
+    <string name="ctx_now_playing">Playing • %1$s</string>
+    <string name="ctx_predicted_next">Predicted next after %1$s</string>
 </resources>

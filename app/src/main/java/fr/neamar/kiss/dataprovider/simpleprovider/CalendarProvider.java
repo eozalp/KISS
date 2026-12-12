@@ -16,13 +16,11 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import fr.neamar.kiss.R;
-import fr.neamar.kiss.normalizer.StringNormalizer;
+import fr.neamar.kiss.command.MultiTokenMatcher;
 import fr.neamar.kiss.pojo.CalendarPojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Log;
 import fr.neamar.kiss.utils.Permission;
-import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
-import fr.neamar.kiss.utils.fuzzy.MatchInfo;
 
 public class CalendarProvider extends SimpleProvider<CalendarPojo> {
     private static final String TAG = CalendarProvider.class.getSimpleName();
@@ -76,30 +74,18 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
             return;
         }
 
-        StringNormalizer.Result queryNormalized = StringNormalizer.normalizeWithResult(trimmed, false);
-        if (queryNormalized.codePoints.length > 0) {
-            FuzzyScore fuzzyScore = new FuzzyScore(queryNormalized.codePoints, false);
+        MultiTokenMatcher matcher = new MultiTokenMatcher(trimmed);
+        if (!matcher.isEmpty()) {
             for (CalendarPojo pojo : upcoming) {
                 if (searcher.isCancelled()) {
                     return;
                 }
-                MatchInfo titleMatch = fuzzyScore.match(pojo.normalizedName.codePoints);
-                boolean matched = pojo.updateMatchingRelevance(titleMatch, false);
-
-                MatchInfo locMatch = fuzzyScore.match(pojo.normalizedLocation.codePoints);
-                if (locMatch.match) {
-                    locMatch.score = Math.max(1, locMatch.score - 10);
-                    matched = pojo.updateMatchingRelevance(locMatch, matched);
-                }
-
-                MatchInfo descMatch = fuzzyScore.match(pojo.normalizedDescription.codePoints);
-                if (descMatch.match) {
-                    descMatch.score = Math.max(1, descMatch.score - 20);
-                    matched = pojo.updateMatchingRelevance(descMatch, matched);
-                }
-
-                if (matched && !searcher.addResult(pojo)) {
-                    return;
+                int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedLocation, pojo.normalizedDescription);
+                if (score > 0) {
+                    pojo.relevance = score;
+                    if (!searcher.addResult(pojo)) {
+                        return;
+                    }
                 }
             }
         }

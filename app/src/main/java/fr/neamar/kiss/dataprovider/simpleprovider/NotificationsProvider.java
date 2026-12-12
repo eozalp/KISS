@@ -12,12 +12,10 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 
 import fr.neamar.kiss.R;
-import fr.neamar.kiss.normalizer.StringNormalizer;
+import fr.neamar.kiss.command.MultiTokenMatcher;
 import fr.neamar.kiss.notification.NotificationListener;
 import fr.neamar.kiss.pojo.NotificationPojo;
 import fr.neamar.kiss.searcher.Searcher;
-import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
-import fr.neamar.kiss.utils.fuzzy.MatchInfo;
 
 public class NotificationsProvider extends SimpleProvider<NotificationPojo> {
     private final WeakReference<Context> contextReference;
@@ -75,11 +73,10 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> {
             return;
         }
 
-        StringNormalizer.Result queryNormalized = StringNormalizer.normalizeWithResult(trimmed, false);
-        if (queryNormalized.codePoints.length == 0) {
+        MultiTokenMatcher matcher = new MultiTokenMatcher(trimmed);
+        if (matcher.isEmpty()) {
             return;
         }
-        FuzzyScore fuzzyScore = new FuzzyScore(queryNormalized.codePoints, false);
 
         for (NotificationListener.ActiveNotification item : snapshot) {
             if (searcher.isCancelled()) {
@@ -88,20 +85,12 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> {
             String appName = resolveAppName(pm, item.packageName);
             NotificationPojo pojo = toPojo(item, appName);
 
-            MatchInfo titleMatch = fuzzyScore.match(pojo.normalizedName.codePoints);
-            boolean matched = pojo.updateMatchingRelevance(titleMatch, false);
-
-            MatchInfo appMatch = fuzzyScore.match(pojo.normalizedAppName.codePoints);
-            matched = pojo.updateMatchingRelevance(appMatch, matched);
-
-            MatchInfo textMatch = fuzzyScore.match(pojo.normalizedText.codePoints);
-            if (textMatch.match) {
-                textMatch.score = Math.max(1, textMatch.score - 10);
-                matched = pojo.updateMatchingRelevance(textMatch, matched);
-            }
-
-            if (matched && !searcher.addResult(pojo)) {
-                return;
+            int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedAppName, pojo.normalizedText);
+            if (score > 0) {
+                pojo.relevance = score;
+                if (!searcher.addResult(pojo)) {
+                    return;
+                }
             }
         }
     }

@@ -10,10 +10,12 @@ Everything starts with a **dot (`.`)**—right on the main mobile keyboard layer
 
 | Input | What it does |
 | :--- | :--- |
-| **`.`** | Lists all enabled commands and your custom verbs |
+| **`.`** | Smart predictive command list — floats live context & your next predicted action |
+| **`.. <query>`** | **Search Everything** — apps, contacts, files, notifications & calendar at once |
 | **`.h`** (or `.help`) | Opens the **interactive help guide**—tap any example to try it live |
 | **`.<cmd>`** | Shows the default view for that command (recent files, live notifications, upcoming events, etc.) |
-| **`.<cmd> <query>`** | Searches or runs an action strictly inside that scope |
+| **`.<cmd> <word1> <word2>`** | Order-independent multi-word AND search strictly inside that scope |
+| **`.f.`** | Dot-chained file filters (`.f.t` today, `.f.w` week, `.f.l` large, `.f.i` images, `.f.d` docs) |
 | **Enter** | Executes the top result immediately—your thumb never needs to leave the keyboard |
 
 > **Note:** Decimals like `.5 * 2` still go straight to the calculator—dot commands only trigger on `.` alone or `.` followed by a letter.

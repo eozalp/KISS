@@ -122,9 +122,9 @@ class Widgets extends Forwarder {
      */
     private int getWidgetSpacingPx() {
         try {
-            return DrawableUtils.dpToPx(mainActivity, Integer.parseInt(prefs.getString(PREF_WIDGET_SPACING, "0")));
+            return DrawableUtils.dpToPx(mainActivity, Integer.parseInt(prefs.getString(PREF_WIDGET_SPACING, "8")));
         } catch (NumberFormatException e) {
-            return 0;
+            return DrawableUtils.dpToPx(mainActivity, 8);
         }
     }
 
@@ -373,6 +373,7 @@ class Widgets extends Forwarder {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height);
         params.bottomMargin = getWidgetSpacingPx();
         hostView.setLayoutParams(params);
+        hostView.requestLayout();
     }
 
     /**

@@ -21,10 +21,39 @@ public class CommandParserTest {
         assertThat(CommandParser.isDotCommand("example.com"), is(false));
         assertThat(CommandParser.isDotCommand(".5"), is(false));
         assertThat(CommandParser.isDotCommand(".5 * 2"), is(false));
-        assertThat(CommandParser.isDotCommand(".."), is(false));
+        assertThat(CommandParser.isDotCommand("..."), is(false));
 
         CommandParser.ParsedQuery parsed = CommandParser.parse(".5 * 2", COMMANDS);
         assertThat(parsed.mode, is(CommandParser.Mode.NORMAL));
+    }
+
+    @Test
+    public void testDoubleDotSearchEverything() {
+        assertThat(CommandParser.isDotCommand(".."), is(true));
+        assertThat(CommandParser.isDotCommand(".. flight"), is(true));
+
+        CommandParser.ParsedQuery empty = CommandParser.parse("..", COMMANDS);
+        assertThat(empty.mode, is(CommandParser.Mode.SEARCH_EVERYTHING));
+        assertThat(empty.subQuery, is(""));
+
+        CommandParser.ParsedQuery query = CommandParser.parse(".. flight 2026", COMMANDS);
+        assertThat(query.mode, is(CommandParser.Mode.SEARCH_EVERYTHING));
+        assertThat(query.subQuery, is("flight 2026"));
+    }
+
+    @Test
+    public void testDotChainedFileFilters() {
+        CommandParser.ParsedQuery list = CommandParser.parse(".f.", COMMANDS);
+        assertThat(list.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(list.command, is(notNullValue()));
+        assertThat(list.command.shortAlias, is("f"));
+        assertThat(list.subQuery, is("."));
+
+        CommandParser.ParsedQuery docs = CommandParser.parse(".f.d tax 2026", COMMANDS);
+        assertThat(docs.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(docs.command, is(notNullValue()));
+        assertThat(docs.command.shortAlias, is("f"));
+        assertThat(docs.subQuery, is(".d tax 2026"));
     }
 
     @Test

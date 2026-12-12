@@ -12,7 +12,8 @@ public final class CommandParser {
         NORMAL,
         HELP_LIST,
         SCOPED_BUILTIN,
-        SCOPED_CUSTOM_VERB
+        SCOPED_CUSTOM_VERB,
+        SEARCH_EVERYTHING
     }
 
     public static final class ParsedQuery {
@@ -55,6 +56,10 @@ public final class CommandParser {
         public static ParsedQuery scopedCustomVerb(@NonNull CustomVerb customVerb, @NonNull String subQuery) {
             return new ParsedQuery(Mode.SCOPED_CUSTOM_VERB, null, customVerb, "", subQuery);
         }
+
+        public static ParsedQuery searchEverything(@NonNull String subQuery) {
+            return new ParsedQuery(Mode.SEARCH_EVERYTHING, null, null, "", subQuery);
+        }
     }
 
     private CommandParser() {
@@ -70,6 +75,10 @@ public final class CommandParser {
         }
         if (trimmed.length() == 1) {
             return true;
+        }
+        // Double-dot ".." triggers Universal Search Everything
+        if (trimmed.charAt(1) == '.') {
+            return trimmed.length() == 2 || Character.isWhitespace(trimmed.charAt(2));
         }
         return isAsciiLetter(trimmed.charAt(1));
     }
@@ -88,6 +97,12 @@ public final class CommandParser {
             return ParsedQuery.helpList("");
         }
 
+        // Universal Search Everything: ".." or ".. <query>"
+        if (trimmed.startsWith("..")) {
+            String rest = trimmed.length() > 2 ? trimmed.substring(2).trim() : "";
+            return ParsedQuery.searchEverything(rest);
+        }
+
         String withoutDot = trimmed.substring(1);
         int spaceIdx = indexOfWhitespace(withoutDot);
         String token;
@@ -98,6 +113,17 @@ public final class CommandParser {
         } else {
             token = withoutDot.substring(0, spaceIdx).toLowerCase(Locale.ROOT);
             rest = withoutDot.substring(spaceIdx + 1).trim();
+        }
+
+        // Dot-chained file sub-filters: ".f.", ".f.t", ".f.w", ".f.l", ".f.i", ".f.d"
+        if (token.startsWith("f.") || token.startsWith("file.")) {
+            for (CommandDefinition cmd : enabledCommands) {
+                if (cmd.shortAlias.equals("f")) {
+                    String facetPart = token.substring(token.indexOf('.'));
+                    String combined = rest.isEmpty() ? facetPart : (facetPart + " " + rest);
+                    return ParsedQuery.scopedBuiltin(cmd, combined);
+                }
+            }
         }
 
         for (CommandDefinition cmd : enabledCommands) {
