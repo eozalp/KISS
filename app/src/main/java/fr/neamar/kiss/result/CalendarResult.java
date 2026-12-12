@@ -22,8 +22,8 @@ import androidx.core.content.ContextCompat;
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.adapter.RecordAdapter;
 import fr.neamar.kiss.dataprovider.simpleprovider.CalendarProvider;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.CalendarPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.ui.ListPopup;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
@@ -110,12 +110,18 @@ public class CalendarResult extends Result<CalendarPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        if (pojo.isEmptyNotice || pojo.isPermissionPrompt) {
-            doLaunch(context, v);
-            return;
-        }
-        super.launch(context, v, parent);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return !pojo.isEmptyNotice && !pojo.isPermissionPrompt;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override
@@ -155,14 +161,14 @@ public class CalendarResult extends Result<CalendarPojo> {
     }
 
     @Override
-    protected ListPopup buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, RecordAdapter parent, View parentView) {
+    protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isCreateEvent && !pojo.isEmptyNotice) {
             adapter.add(new ListPopup.Item(context, R.string.cal_menu_copy));
             if (!pojo.location.isEmpty()) {
                 adapter.add(new ListPopup.Item(context, R.string.cal_menu_maps));
             }
         }
-        return super.buildPopupMenu(context, adapter, parent, parentView);
+        super.buildPopupMenu(context, adapter);
     }
 
     @Override

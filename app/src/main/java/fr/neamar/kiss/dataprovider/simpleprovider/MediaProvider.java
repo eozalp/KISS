@@ -57,7 +57,7 @@ public class MediaProvider extends SimpleProvider<MediaActionPojo> {
                 }
             }
             return controllers.get(0);
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Log.w(TAG, "Unable to query active media sessions", e);
             return null;
         }

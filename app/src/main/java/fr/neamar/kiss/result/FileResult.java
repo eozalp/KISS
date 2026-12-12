@@ -26,8 +26,8 @@ import fr.neamar.kiss.R;
 import fr.neamar.kiss.adapter.RecordAdapter;
 import fr.neamar.kiss.dataprovider.ProviderName;
 import fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.FilePojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.ui.ListPopup;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
@@ -115,12 +115,18 @@ public class FileResult extends Result<FilePojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        if (pojo.isDirectory || pojo.isPermissionPrompt) {
-            doLaunch(context, v);
-            return;
-        }
-        super.launch(context, v, parent);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return !pojo.isDirectory && !pojo.isPermissionPrompt;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return !pojo.isDirectory && !pojo.isPermissionPrompt;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override
@@ -195,7 +201,7 @@ public class FileResult extends Result<FilePojo> {
     }
 
     @Override
-    protected ListPopup buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, RecordAdapter parent, View parentView) {
+    protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isDirectory) {
             adapter.add(new ListPopup.Item(context, R.string.files_menu_open_with));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_share));
@@ -203,7 +209,7 @@ public class FileResult extends Result<FilePojo> {
         } else if (pojo.isDirectory) {
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
         }
-        return super.buildPopupMenu(context, adapter, parent, parentView);
+        super.buildPopupMenu(context, adapter);
     }
 
     @Override

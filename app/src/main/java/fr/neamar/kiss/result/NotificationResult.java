@@ -23,9 +23,9 @@ import androidx.core.content.ContextCompat;
 
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.adapter.RecordAdapter;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.notification.NotificationListener;
 import fr.neamar.kiss.pojo.NotificationPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.ui.ListPopup;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
@@ -117,12 +117,18 @@ public class NotificationResult extends Result<NotificationPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        if (pojo.isEmptyNotice || pojo.isPermissionPrompt) {
-            doLaunch(context, v);
-            return;
-        }
-        super.launch(context, v, parent);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return !pojo.isEmptyNotice && !pojo.isPermissionPrompt;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override
@@ -172,7 +178,7 @@ public class NotificationResult extends Result<NotificationPojo> {
     }
 
     @Override
-    protected ListPopup buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, RecordAdapter parent, View parentView) {
+    protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isEmptyNotice) {
             if (pojo.clearable) {
                 adapter.add(new ListPopup.Item(context, R.string.notif_menu_dismiss));
@@ -180,7 +186,7 @@ public class NotificationResult extends Result<NotificationPojo> {
             adapter.add(new ListPopup.Item(context, R.string.notif_menu_copy));
             adapter.add(new ListPopup.Item(context, R.string.notif_menu_open_app));
         }
-        return super.buildPopupMenu(context, adapter, parent, parentView);
+        super.buildPopupMenu(context, adapter);
     }
 
     @Override

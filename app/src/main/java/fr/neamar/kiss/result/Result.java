@@ -410,6 +410,9 @@ public abstract class Result<T extends Pojo> {
             Pojo recordLaunchPojo = getPojoForRecordLaunch(context);
             KissApplication.getApplication(context).getDataHandler().addToHistory(recordLaunchPojo.getHistoryId());
         }
+        if (!shouldNotifyLaunchOccurred()) {
+            return;
+        }
         // Record the launch after some period,
         // * to ensure the animation runs smoothly
         // * to avoid a flickering -- launchOccurred will refresh the list
@@ -420,6 +423,10 @@ public abstract class Result<T extends Pojo> {
                 queryInterface.launchOccurred();
             }
         }, KissApplication.TOUCH_DELAY * 3);
+    }
+
+    protected boolean shouldNotifyLaunchOccurred() {
+        return true;
     }
 
     @NonNull

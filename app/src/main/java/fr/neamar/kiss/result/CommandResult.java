@@ -15,8 +15,8 @@ import androidx.core.content.ContextCompat;
 import fr.neamar.kiss.MainActivity;
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.SettingsActivity;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.CommandPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
 
 public class CommandResult extends Result<CommandPojo> {
@@ -60,8 +60,18 @@ public class CommandResult extends Result<CommandPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        doLaunch(context, v);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return pojo.settingsTarget != null;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override

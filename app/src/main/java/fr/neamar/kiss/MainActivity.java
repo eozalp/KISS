@@ -883,7 +883,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
      * @param isRefresh whether the query is refreshing the existing result, or is a completely new query
      * @param query     the query on which to search
      */
-    protected void updateSearchRecords(boolean isRefresh, String query) {
+    public void updateSearchRecords(boolean isRefresh, String query) {
         cancelSearch();
 
         if (isRefresh) {

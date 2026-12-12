@@ -20,9 +20,9 @@ import androidx.preference.PreferenceManager;
 import fr.neamar.kiss.MainActivity;
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.dataprovider.simpleprovider.SearchProvider;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.ClipboardActionPojo;
 import fr.neamar.kiss.pojo.SearchPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
 import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
@@ -70,8 +70,20 @@ public class ClipboardActionResult extends Result<ClipboardActionPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        doLaunch(context, v);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return pojo.actionType != ClipboardActionPojo.ActionType.PASTE_TO_SEARCH
+                && pojo.actionType != ClipboardActionPojo.ActionType.CLEAR
+                && pojo.actionType != ClipboardActionPojo.ActionType.EMPTY;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override

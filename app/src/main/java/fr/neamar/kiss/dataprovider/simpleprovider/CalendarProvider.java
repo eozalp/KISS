@@ -173,7 +173,7 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
                         ""
                 ));
             }
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Log.w(TAG, "Unable to query calendar instances", e);
         }
 

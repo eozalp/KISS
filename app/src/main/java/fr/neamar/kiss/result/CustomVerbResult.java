@@ -20,8 +20,8 @@ import fr.neamar.kiss.R;
 import fr.neamar.kiss.adapter.RecordAdapter;
 import fr.neamar.kiss.command.CustomVerb;
 import fr.neamar.kiss.command.VerbIntentBuilder;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.CustomVerbPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.ui.ListPopup;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
@@ -77,8 +77,13 @@ public class CustomVerbResult extends Result<CustomVerbPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        doLaunch(context, v);
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override
@@ -103,11 +108,11 @@ public class CustomVerbResult extends Result<CustomVerbPojo> {
     }
 
     @Override
-    protected ListPopup buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, RecordAdapter parent, View parentView) {
+    protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (pojo.verb.mode == CustomVerb.Mode.URI_TEMPLATE && !pojo.verb.template.isEmpty()) {
             adapter.add(new ListPopup.Item(context, R.string.verb_menu_copy_uri));
         }
-        return super.buildPopupMenu(context, adapter, parent, parentView);
+        super.buildPopupMenu(context, adapter);
     }
 
     @Override

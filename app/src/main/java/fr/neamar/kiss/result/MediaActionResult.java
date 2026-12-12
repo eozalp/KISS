@@ -20,8 +20,8 @@ import androidx.core.content.ContextCompat;
 import fr.neamar.kiss.MainActivity;
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.dataprovider.simpleprovider.MediaProvider;
+import fr.neamar.kiss.icons.IconPack;
 import fr.neamar.kiss.pojo.MediaActionPojo;
-import fr.neamar.kiss.searcher.QueryInterface;
 import fr.neamar.kiss.utils.Log;
 import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
 
@@ -80,8 +80,19 @@ public class MediaActionResult extends Result<MediaActionPojo> {
     }
 
     @Override
-    public void launch(Context context, View v, QueryInterface parent) {
-        doLaunch(context, v);
+    protected boolean shouldNotifyLaunchOccurred() {
+        return pojo.actionType == MediaActionPojo.ActionType.NOW_PLAYING
+                || pojo.actionType == MediaActionPojo.ActionType.PERMISSION_PROMPT;
+    }
+
+    @Override
+    protected boolean canAddToHistory() {
+        return false;
+    }
+
+    @Override
+    protected boolean canHaveCustomIcon(Context context, IconPack iconPack) {
+        return false;
     }
 
     @Override
