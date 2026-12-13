@@ -37,6 +37,10 @@ public class CustomVerbsProvider extends SimpleProvider<CustomVerbPojo> {
         if (verb.mode == CustomVerb.Mode.MACRO) {
             int stepCount = verb.macroSteps.isEmpty() ? 0 : verb.macroSteps.split(",").length;
             subtitle = verb.label + " • " + context.getString(R.string.verb_macro_steps_count, stepCount);
+        } else if (verb.mode == CustomVerb.Mode.SYSTEM_NERVE) {
+            subtitle = verb.label + " • " + context.getString(R.string.garden_cat_system);
+        } else if (verb.mode == CustomVerb.Mode.APP_SHORTCUT) {
+            subtitle = verb.label + " • " + context.getString(R.string.garden_cat_shortcuts);
         } else {
             String clip = fr.neamar.kiss.utils.ClipboardUtils.getClipboardText(context);
             Intent intent = VerbIntentBuilder.buildIntent(verb, subQuery, clip != null ? clip : "");

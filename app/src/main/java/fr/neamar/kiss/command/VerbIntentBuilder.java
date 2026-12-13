@@ -77,17 +77,24 @@ public final class VerbIntentBuilder {
 
     @Nullable
     public static Intent buildIntent(@NonNull CustomVerb verb, @NonNull String rawQuery, @NonNull String clipboardText) {
-        if (verb.mode == CustomVerb.Mode.MACRO) {
+        if (verb.mode == CustomVerb.Mode.MACRO
+                || verb.mode == CustomVerb.Mode.SYSTEM_NERVE
+                || verb.mode == CustomVerb.Mode.APP_SHORTCUT) {
             return null;
         }
         String trimmed = rawQuery.trim();
         Intent intent;
         switch (verb.mode) {
-            case SEND_TEXT:
+            case SEND_TEXT: {
+                String text = trimmed.isEmpty() ? clipboardText : trimmed;
                 intent = new Intent(Intent.ACTION_SEND);
                 intent.setType(verb.mimeType.isEmpty() ? "text/plain" : verb.mimeType);
-                intent.putExtra(Intent.EXTRA_TEXT, trimmed.isEmpty() ? clipboardText : trimmed);
+                intent.putExtra(Intent.EXTRA_TEXT, text);
+                if (!text.isEmpty()) {
+                    intent.putExtra(Intent.EXTRA_SUBJECT, text.length() > 60 ? text.substring(0, 60) : text);
+                }
                 break;
+            }
             case PROCESS_TEXT:
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     intent = new Intent(Intent.ACTION_PROCESS_TEXT);
@@ -133,7 +140,13 @@ public final class VerbIntentBuilder {
         applyExtras(intent, verb.extrasSpec, trimmed, clipboardText);
 
         if (verb.targetPackage != null) {
-            if (verb.targetActivity != null) {
+            // For SEND_TEXT / PROCESS_TEXT / SEARCH, bind by package only so Android picks
+            // the app's proper exported share/search activity (fixes Google Keep & multi-activity apps).
+            boolean useComponent = verb.targetActivity != null
+                    && verb.mode != CustomVerb.Mode.SEND_TEXT
+                    && verb.mode != CustomVerb.Mode.PROCESS_TEXT
+                    && verb.mode != CustomVerb.Mode.SEARCH;
+            if (useComponent) {
                 intent.setComponent(new ComponentName(verb.targetPackage, verb.targetActivity));
             } else {
                 intent.setPackage(verb.targetPackage);

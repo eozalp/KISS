@@ -630,4 +630,16 @@
     <string name="garden_custom_link">+ Custom link</string>
     <string name="garden_custom_link_desc">Add a custom web or app link using {q} where your search text goes.</string>
     <string name="garden_custom_link_url_hint">Link (e.g. https://en.wikipedia.org/wiki/{q})</string>
+
+    <!-- v5: System Nerves & App Deep Shortcuts in Action Garden -->
+    <string name="garden_cat_system">System</string>
+    <string name="garden_cat_shortcuts">App Shortcuts</string>
+    <string name="nerve_torch_on">Flashlight ON</string>
+    <string name="nerve_torch_off">Flashlight OFF</string>
+    <string name="nerve_torch_error">Unable to toggle flashlight</string>
+    <string name="nerve_ringer_silent">Ringer: Silent</string>
+    <string name="nerve_ringer_vibrate">Ringer: Vibrate</string>
+    <string name="nerve_ringer_normal">Ringer: Normal</string>
+    <string name="nerve_dnd_permission">Grant Do Not Disturb access to switch to Silent</string>
+    <string name="nerve_accessibility_prompt">Enable KISS Extended accessibility service for this action</string>
 </resources>

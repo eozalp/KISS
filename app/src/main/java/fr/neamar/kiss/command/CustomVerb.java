@@ -12,7 +12,9 @@ public final class CustomVerb {
         SEARCH,
         URI_TEMPLATE,
         CUSTOM_INTENT,
-        MACRO
+        MACRO,
+        SYSTEM_NERVE,
+        APP_SHORTCUT
     }
 
     @NonNull

@@ -2,9 +2,12 @@ package fr.neamar.kiss.command;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.ShortcutInfo;
 import android.os.Build;
+import android.provider.Settings;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -20,13 +23,16 @@ import java.util.Map;
 import java.util.Set;
 
 import fr.neamar.kiss.R;
+import fr.neamar.kiss.utils.ShortcutUtil;
 
 /**
- * Automatically analyzes installed apps, intents, and built-in capabilities to build
- * a curated, jargon-free Action Garden for the user to browse, search, and enable in 1 tap.
+ * Automatically analyzes installed apps, deep app shortcuts, intents, hardware controls,
+ * and system settings to build a complete, jargon-free Action Garden.
  */
 public final class ActionGardenCatalog {
     public enum Category {
+        SYSTEM,
+        APP_SHORTCUTS,
         MACROS,
         EVERYDAY,
         SEND_TO_APP,
@@ -91,7 +97,10 @@ public final class ActionGardenCatalog {
         List<GardenItem> items = new ArrayList<>();
         List<CustomVerb> savedVerbs = CustomVerbsStore.load(context);
 
-        // 1. Smart Macros (always available, zero setup)
+        // 1. System Nerves (Hardware controls, Quick Panels, Deep Android Settings)
+        discoverSystemNerves(context, items);
+
+        // 2. Smart Macros
         items.add(new GardenItem(
                 "macro:save", Category.MACROS,
                 "Save clipboard to notes",
@@ -120,7 +129,7 @@ public final class ActionGardenCatalog {
                 null, R.drawable.setting_volume
         ));
 
-        // 2. Everyday Quick Actions
+        // 3. Everyday Quick Actions
         addEverydayIfSupported(context, items, "everyday:map", "Open in Maps",
                 "Find any place or address right in your Maps app", "map",
                 "geo:0,0?q={q}", R.drawable.ic_public);
@@ -140,7 +149,10 @@ public final class ActionGardenCatalog {
                 "Translate words or sentences instantly", "tr",
                 "https://translate.google.com/?text={q}", R.drawable.ic_public);
 
-        // 3. Auto-discovered Text Tools (ACTION_PROCESS_TEXT)
+        // 4. Deep App Shortcuts (every app's internal actions: Keep New Note, Chrome Incognito, etc.)
+        discoverAppDeepShortcuts(context, items);
+
+        // 5. Auto-discovered Text Tools (ACTION_PROCESS_TEXT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Intent processIntent = new Intent(Intent.ACTION_PROCESS_TEXT);
             processIntent.setType("text/plain");
@@ -148,12 +160,12 @@ public final class ActionGardenCatalog {
                     "Use %s on text", "Send words straight into %s", items);
         }
 
-        // 4. Auto-discovered In-App Search (ACTION_SEARCH)
+        // 6. Auto-discovered In-App Search (ACTION_SEARCH)
         Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
         discoverAppsForIntent(context, searchIntent, Category.SEARCH_IN_APP, CustomVerb.Mode.SEARCH,
                 "Search in %s", "Jump directly into %s search", items);
 
-        // 5. Auto-discovered Share / Send to App (ACTION_SEND text/plain)
+        // 7. Auto-discovered Share / Send to App (ACTION_SEND text/plain, package-bound for reliability)
         Intent sendIntent = new Intent(Intent.ACTION_SEND);
         sendIntent.setType("text/plain");
         discoverAppsForIntent(context, sendIntent, Category.SEND_TO_APP, CustomVerb.Mode.SEND_TEXT,
@@ -171,7 +183,7 @@ public final class ActionGardenCatalog {
             }
         }
 
-        // Include any extra custom verbs the user created manually so they're always visible & editable
+        // Keep any custom user verbs visible & editable
         for (CustomVerb saved : savedVerbs) {
             if (!matchedSavedTriggers.contains(saved.trigger)) {
                 GardenItem custom = new GardenItem(
@@ -190,6 +202,160 @@ public final class ActionGardenCatalog {
         }
 
         return items;
+    }
+
+    private static void discoverSystemNerves(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+
+        // Hardware & direct controls
+        if (pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) {
+            addSystemNerve(out, SystemNerves.NERVE_TORCH, "Flashlight",
+                    "Turn your phone flashlight on or off immediately", "torch", R.drawable.setting_display);
+        }
+        addSystemNerve(out, SystemNerves.NERVE_SILENT, "Silent mode",
+                "Switch ringer straight to silent", "silent", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_VIBRATE, "Vibrate mode",
+                "Switch ringer straight to vibrate", "vib", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_NORMAL, "Normal ringer",
+                "Restore normal sound & ringer", "ring", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_LOCK, "Lock screen",
+                "Lock your phone screen immediately", "lock", R.drawable.setting_accessibility);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            addSystemNerve(out, SystemNerves.NERVE_SCREENSHOT, "Take screenshot",
+                    "Capture your screen right away", "shot", R.drawable.setting_display);
+        }
+        addSystemNerve(out, SystemNerves.NERVE_NOTIF_SHADE, "Open notifications",
+                "Pull down the notification shade", "shade", R.drawable.ic_message);
+        addSystemNerve(out, SystemNerves.NERVE_QUICK_SETTINGS, "Open Quick Settings",
+                "Pull down Android Quick Settings tiles", "qs", R.drawable.setting_connectivity);
+
+        // Android 10+ Floating Quick Panels (zero leaving the launcher!)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            addSystemActionIfResolvable(context, out, "panel:internet", "Internet & Wi-Fi panel",
+                    "Floating toggle for Wi-Fi and mobile data", "net",
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY, R.drawable.setting_wifi);
+            addSystemActionIfResolvable(context, out, "panel:volume", "Volume sliders panel",
+                    "Floating sliders for media, ring, and alarm volume", "vol",
+                    Settings.Panel.ACTION_VOLUME, R.drawable.setting_volume);
+            if (pm.hasSystemFeature(PackageManager.FEATURE_NFC)) {
+                addSystemActionIfResolvable(context, out, "panel:nfc", "NFC quick panel",
+                        "Floating toggle for NFC", "nfc",
+                        Settings.Panel.ACTION_NFC, R.drawable.setting_nfc);
+            }
+        }
+
+        // Deep Android Settings screens (auto-probed so only available ones show!)
+        addSystemActionIfResolvable(context, out, "sys:wifi", "Wi-Fi settings",
+                "Jump straight to Wi-Fi networks", "wifi", Settings.ACTION_WIFI_SETTINGS, R.drawable.setting_wifi);
+        addSystemActionIfResolvable(context, out, "sys:bt", "Bluetooth settings",
+                "Jump straight to paired Bluetooth devices", "bt", Settings.ACTION_BLUETOOTH_SETTINGS, R.drawable.setting_bluetooth);
+        addSystemActionIfResolvable(context, out, "sys:bat", "Battery usage",
+                "Check battery level and power usage", "bat", Intent.ACTION_POWER_USAGE_SUMMARY, R.drawable.setting_battery);
+        addSystemActionIfResolvable(context, out, "sys:loc", "Location settings",
+                "Toggle GPS and app location access", "loc", Settings.ACTION_LOCATION_SOURCE_SETTINGS, R.drawable.ic_public);
+        addSystemActionIfResolvable(context, out, "sys:dev", "Developer options",
+                "Jump straight into Android Developer options", "dev", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, R.drawable.setting_dev);
+        addSystemActionIfResolvable(context, out, "sys:priv", "Privacy settings",
+                "Manage permissions and privacy controls", "priv", Settings.ACTION_PRIVACY_SETTINGS, R.drawable.setting_info);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            addSystemActionIfResolvable(context, out, "sys:vpn", "VPN settings",
+                    "Manage active VPN connections", "vpn", Settings.ACTION_VPN_SETTINGS, R.drawable.setting_vpn);
+            addSystemActionIfResolvable(context, out, "sys:defapps", "Default apps",
+                    "Change default browser, launcher, and phone apps", "def", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, R.drawable.setting_apps);
+        }
+        addSystemActionIfResolvable(context, out, "sys:display", "Display settings",
+                "Brightness, dark mode, and refresh rate", "disp", Settings.ACTION_DISPLAY_SETTINGS, R.drawable.setting_display);
+        addSystemActionIfResolvable(context, out, "sys:sound", "Sound settings",
+                "Ringtones, vibration, and Do Not Disturb", "snd", Settings.ACTION_SOUND_SETTINGS, R.drawable.setting_volume);
+    }
+
+    private static void addSystemNerve(
+            @NonNull List<GardenItem> out,
+            @NonNull String nerveId,
+            @NonNull String title,
+            @NonNull String desc,
+            @NonNull String trigger,
+            @DrawableRes int iconRes) {
+        CustomVerb verb = new CustomVerb(trigger, title, CustomVerb.Mode.SYSTEM_NERVE, nerveId, null, null);
+        out.add(new GardenItem("nerve:" + nerveId, Category.SYSTEM, title, desc, trigger, verb, null, iconRes));
+    }
+
+    private static void addSystemActionIfResolvable(
+            @NonNull Context context,
+            @NonNull List<GardenItem> out,
+            @NonNull String id,
+            @NonNull String title,
+            @NonNull String desc,
+            @NonNull String trigger,
+            @NonNull String intentAction,
+            @DrawableRes int iconRes) {
+        Intent probe = new Intent(intentAction);
+        if (!VerbIntentBuilder.queryHandlers(context, probe).isEmpty()) {
+            CustomVerb verb = new CustomVerb(trigger, title, CustomVerb.Mode.CUSTOM_INTENT, "", null, null,
+                    intentAction, "", "", "");
+            out.add(new GardenItem(id, Category.SYSTEM, title, desc, trigger, verb, null, iconRes));
+        }
+    }
+
+    private static void discoverAppDeepShortcuts(@NonNull Context context, @NonNull List<GardenItem> out) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        List<ShortcutInfo> shortcuts;
+        try {
+            shortcuts = ShortcutUtil.getAllShortcuts(context);
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (shortcuts == null || shortcuts.isEmpty()) {
+            return;
+        }
+
+        PackageManager pm = context.getPackageManager();
+        Set<String> seen = new HashSet<>();
+        List<GardenItem> discovered = new ArrayList<>();
+
+        for (ShortcutInfo info : shortcuts) {
+            if (!info.isEnabled()) {
+                continue;
+            }
+            String pkg = info.getPackage();
+            String scId = info.getId();
+            String uniqueKey = pkg + "/" + scId;
+            if (seen.contains(uniqueKey)) {
+                continue;
+            }
+            seen.add(uniqueKey);
+
+            CharSequence shortLbl = info.getShortLabel();
+            CharSequence longLbl = info.getLongLabel();
+            String label = shortLbl != null && !shortLbl.toString().trim().isEmpty()
+                    ? shortLbl.toString().trim()
+                    : (longLbl != null ? longLbl.toString().trim() : "");
+            if (label.isEmpty()) {
+                continue;
+            }
+
+            String appName = resolveAppName(pm, pkg);
+            String title = appName + ": " + label;
+            String desc = "Jump directly into \"" + label + "\" inside " + appName;
+            String suggested = suggestTrigger(label);
+
+            CustomVerb verb = new CustomVerb(suggested, title, CustomVerb.Mode.APP_SHORTCUT, scId, pkg, null);
+            discovered.add(new GardenItem(
+                    "shortcut:" + uniqueKey,
+                    Category.APP_SHORTCUTS,
+                    title,
+                    desc,
+                    suggested,
+                    verb,
+                    pkg,
+                    R.drawable.setting_apps
+            ));
+        }
+
+        discovered.sort(Comparator.comparing(item -> item.title.toLowerCase(Locale.ROOT)));
+        out.addAll(discovered);
     }
 
     private static void addEverydayIfSupported(
@@ -234,22 +400,19 @@ public final class ActionGardenCatalog {
 
         List<ResolveInfo> unique = new ArrayList<>(byPackage.values());
         unique.sort(Comparator.comparing(ri -> {
-            CharSequence lbl = ri.loadLabel(pm);
-            return lbl != null ? lbl.toString().toLowerCase(Locale.ROOT) : ri.activityInfo.packageName;
+            String appLabel = resolveAppName(pm, ri.activityInfo.packageName);
+            return appLabel.toLowerCase(Locale.ROOT);
         }));
 
         for (ResolveInfo info : unique) {
             String pkg = info.activityInfo.packageName;
-            String act = info.activityInfo.name;
-            CharSequence rawLabel = info.loadLabel(pm);
-            String appLabel = (rawLabel != null && !rawLabel.toString().trim().isEmpty())
-                    ? rawLabel.toString().trim()
-                    : pkg;
+            String appLabel = resolveAppName(pm, pkg);
 
             String suggested = suggestTrigger(appLabel);
             String title = String.format(Locale.getDefault(), titleFormat, appLabel);
             String desc = String.format(Locale.getDefault(), descFormat, appLabel);
-            CustomVerb verb = new CustomVerb(suggested, title, mode, "", pkg, act);
+            // Pass targetActivity = null so Android routes to the app's primary exported handler (fixes Google Keep!)
+            CustomVerb verb = new CustomVerb(suggested, title, mode, "", pkg, null);
             out.add(new GardenItem(
                     mode.name() + ":" + pkg,
                     category,
@@ -263,17 +426,41 @@ public final class ActionGardenCatalog {
         }
     }
 
+    @NonNull
+    private static String resolveAppName(@NonNull PackageManager pm, @NonNull String packageName) {
+        try {
+            ApplicationInfo appInfo = pm.getApplicationInfo(packageName, 0);
+            CharSequence label = pm.getApplicationLabel(appInfo);
+            if (label != null && !label.toString().trim().isEmpty()) {
+                return label.toString().trim();
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        return packageName;
+    }
+
     private static boolean matchesVerb(@NonNull GardenItem item, @NonNull CustomVerb saved) {
         if (item.templateVerb.mode != saved.mode) {
             return false;
         }
-        if (saved.mode == CustomVerb.Mode.MACRO) {
-            return item.templateVerb.macroSteps.equals(saved.macroSteps);
+        switch (saved.mode) {
+            case MACRO:
+                return item.templateVerb.macroSteps.equals(saved.macroSteps);
+            case SYSTEM_NERVE:
+                return item.templateVerb.template.equals(saved.template);
+            case APP_SHORTCUT:
+                return item.templateVerb.template.equals(saved.template)
+                        && item.templateVerb.targetPackage != null
+                        && item.templateVerb.targetPackage.equals(saved.targetPackage);
+            case CUSTOM_INTENT:
+                return !item.templateVerb.customAction.isEmpty()
+                        && item.templateVerb.customAction.equals(saved.customAction);
+            default:
+                if (item.templateVerb.targetPackage != null) {
+                    return item.templateVerb.targetPackage.equals(saved.targetPackage);
+                }
+                return !item.templateVerb.template.isEmpty() && item.templateVerb.template.equals(saved.template);
         }
-        if (item.templateVerb.targetPackage != null) {
-            return item.templateVerb.targetPackage.equals(saved.targetPackage);
-        }
-        return !item.templateVerb.template.isEmpty() && item.templateVerb.template.equals(saved.template);
     }
 
     @NonNull
@@ -291,6 +478,8 @@ public final class ActionGardenCatalog {
         if (lower.contains("keep")) return "kp";
         if (lower.contains("notion")) return "nt";
         if (lower.contains("signal")) return "sg";
+        if (lower.contains("incognito")) return "inc";
+        if (lower.contains("selfie")) return "self";
 
         StringBuilder cleaned = new StringBuilder();
         for (int i = 0; i < lower.length(); i++) {

@@ -133,6 +133,8 @@ public class ActionGardenActivity extends AppCompatActivity {
         String[][] tabs = new String[][]{
                 {FILTER_ALL, getString(R.string.garden_cat_all)},
                 {FILTER_ACTIVE, getString(R.string.garden_cat_active)},
+                {Category.SYSTEM.name(), getString(R.string.garden_cat_system)},
+                {Category.APP_SHORTCUTS.name(), getString(R.string.garden_cat_shortcuts)},
                 {Category.MACROS.name(), getString(R.string.garden_cat_macros)},
                 {Category.EVERYDAY.name(), getString(R.string.garden_cat_everyday)},
                 {Category.SEND_TO_APP.name(), getString(R.string.garden_cat_send)},
@@ -253,7 +255,11 @@ public class ActionGardenActivity extends AppCompatActivity {
             if (t.isEmpty()) {
                 t = initialTrigger;
             }
-            if (item.templateVerb.mode == CustomVerb.Mode.MACRO) {
+            boolean noArgsNeeded = item.templateVerb.mode == CustomVerb.Mode.MACRO
+                    || item.templateVerb.mode == CustomVerb.Mode.SYSTEM_NERVE
+                    || item.templateVerb.mode == CustomVerb.Mode.APP_SHORTCUT
+                    || item.templateVerb.mode == CustomVerb.Mode.CUSTOM_INTENT;
+            if (noArgsNeeded) {
                 previewView.setText(getString(R.string.garden_preview_macro, "." + t));
             } else {
                 previewView.setText(getString(R.string.garden_preview_query, "." + t + " hello"));
@@ -280,6 +286,14 @@ public class ActionGardenActivity extends AppCompatActivity {
             if (item.templateVerb.mode == CustomVerb.Mode.MACRO) {
                 int count = VerbIntentBuilder.executeMacro(this, item.templateVerb, "hello");
                 Toast.makeText(this, getString(R.string.verb_macro_ran, item.title, count), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (item.templateVerb.mode == CustomVerb.Mode.SYSTEM_NERVE) {
+                fr.neamar.kiss.command.SystemNerves.executeNerve(this, item.templateVerb.template);
+                return;
+            }
+            if (item.templateVerb.mode == CustomVerb.Mode.APP_SHORTCUT && item.templateVerb.targetPackage != null) {
+                fr.neamar.kiss.command.SystemNerves.launchAppShortcut(this, item.templateVerb.targetPackage, item.templateVerb.template);
                 return;
             }
             Intent testIntent = VerbIntentBuilder.buildIntent(item.templateVerb, "hello", "hello");

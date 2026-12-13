@@ -93,6 +93,14 @@ public class CustomVerbResult extends Result<CustomVerbPojo> {
             Toast.makeText(context, context.getString(R.string.verb_macro_ran, pojo.verb.label, count), Toast.LENGTH_SHORT).show();
             return;
         }
+        if (pojo.verb.mode == CustomVerb.Mode.SYSTEM_NERVE) {
+            fr.neamar.kiss.command.SystemNerves.executeNerve(context, pojo.verb.template);
+            return;
+        }
+        if (pojo.verb.mode == CustomVerb.Mode.APP_SHORTCUT && pojo.verb.targetPackage != null) {
+            fr.neamar.kiss.command.SystemNerves.launchAppShortcut(context, pojo.verb.targetPackage, pojo.verb.template);
+            return;
+        }
         String clip = ClipboardUtils.getClipboardText(context);
         Intent intent = VerbIntentBuilder.buildIntent(pojo.verb, pojo.query, clip != null ? clip : "");
         if (intent == null) {
