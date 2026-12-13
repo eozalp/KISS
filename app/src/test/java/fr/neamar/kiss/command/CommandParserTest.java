@@ -85,6 +85,22 @@ public class CommandParserTest {
     }
 
     @Test
+    public void testTurkishAndCapitalizedICommand() {
+        assertThat(CommandParser.isDotCommand(".I buy milk"), is(true));
+        assertThat(CommandParser.isDotCommand(".\u0130 buy milk"), is(true));
+
+        CommandParser.ParsedQuery dottedI = CommandParser.parse(".\u0130 buy milk", COMMANDS);
+        assertThat(dottedI.mode, is(CommandParser.Mode.SCOPED_BUILTIN));
+        assertThat(dottedI.command, is(notNullValue()));
+        assertThat(dottedI.command.shortAlias, is("i"));
+        assertThat(dottedI.subQuery, is("buy milk"));
+
+        assertThat(ActionGardenCatalog.suggestTrigger("WhatsApp"), is("wa"));
+        assertThat(ActionGardenCatalog.suggestTrigger("Telegram"), is("tg"));
+        assertThat(ActionGardenCatalog.suggestTrigger("Obsidian"), is("obs"));
+    }
+
+    @Test
     public void testPartialPrefixShowsFilteredHelpList() {
         CommandParser.ParsedQuery parsed = CommandParser.parse(".fi", COMMANDS);
         assertThat(parsed.mode, is(CommandParser.Mode.HELP_LIST));

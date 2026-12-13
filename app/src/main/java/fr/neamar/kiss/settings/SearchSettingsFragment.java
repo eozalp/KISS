@@ -29,5 +29,12 @@ public class SearchSettingsFragment extends BaseSettingsFragment {
             }
             return TextUtils.join(", ", selected);
         });
+        Preference actionGarden = findPreference("action-garden");
+        if (actionGarden != null) {
+            actionGarden.setOnPreferenceClickListener(preference -> {
+                startActivity(new android.content.Intent(requireContext(), ActionGardenActivity.class));
+                return true;
+            });
+        }
     }
 }

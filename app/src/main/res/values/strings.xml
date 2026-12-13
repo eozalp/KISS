@@ -424,8 +424,8 @@
     <string name="help_cal_example">Tap to see next 14 days; type a title to search or create an event</string>
     <string name="help_clip_example">Tap to act on clipboard text (paste, open URL, share, clear)</string>
     <string name="help_media_example">Tap to control currently playing audio or video</string>
-    <string name="help_verbs_title">Build Custom Verbs (Vocabulary)</string>
-    <string name="help_verbs_subtitle">Tap to wire your own .word commands to any installed app or URI</string>
+    <string name="help_verbs_title">Action Garden — Browse &amp; Enable Actions</string>
+    <string name="help_verbs_subtitle">Tap to explore ready-to-use actions discovered from your installed apps</string>
     <string name="help_custom_verb_try">Tap to try %1$s</string>
 
     <!-- Preferences for new providers -->
@@ -604,4 +604,30 @@
     <string name="verb_builder_empty_macro">Select at least one macro step</string>
     <string name="verb_macro_steps_count">%1$d macro steps</string>
     <string name="verb_macro_ran">Ran %1$s (%2$d steps)</string>
+
+    <!-- v4: Action Garden -->
+    <string name="garden_title">Action Garden</string>
+    <string name="garden_pref_summary">Auto-discovered actions from your apps — search &amp; enable in 1 tap</string>
+    <string name="garden_search_hint">Search apps, macros, or actions…</string>
+    <string name="garden_empty_search">No matching actions found</string>
+    <string name="garden_cat_all">All</string>
+    <string name="garden_cat_active">Active</string>
+    <string name="garden_cat_macros">Macros</string>
+    <string name="garden_cat_everyday">Everyday</string>
+    <string name="garden_cat_send">Send to App</string>
+    <string name="garden_cat_text">Text Tools</string>
+    <string name="garden_cat_search">Search App</string>
+    <string name="garden_add_pill">+ Add</string>
+    <string name="garden_trigger_hint">Short word (e.g. wa, map, clean)</string>
+    <string name="garden_preview_query">Type %1$s in KISS to run this</string>
+    <string name="garden_preview_macro">Type %1$s in KISS to run this macro</string>
+    <string name="garden_try_now">Try it now</string>
+    <string name="garden_enable">Enable</string>
+    <string name="garden_save">Save</string>
+    <string name="garden_disable">Remove</string>
+    <string name="garden_enabled_toast">Enabled %1$s</string>
+    <string name="garden_disabled_toast">Action removed</string>
+    <string name="garden_custom_link">+ Custom link</string>
+    <string name="garden_custom_link_desc">Add a custom web or app link using {q} where your search text goes.</string>
+    <string name="garden_custom_link_url_hint">Link (e.g. https://en.wikipedia.org/wiki/{q})</string>
 </resources>

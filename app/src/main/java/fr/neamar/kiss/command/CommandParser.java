@@ -80,7 +80,8 @@ public final class CommandParser {
         if (trimmed.charAt(1) == '.') {
             return trimmed.length() == 2 || Character.isWhitespace(trimmed.charAt(2));
         }
-        return isAsciiLetter(trimmed.charAt(1));
+        char second = normalizeCommandChar(trimmed.charAt(1));
+        return isAsciiLetter(second);
     }
 
     @NonNull
@@ -108,10 +109,10 @@ public final class CommandParser {
         String token;
         String rest;
         if (spaceIdx < 0) {
-            token = withoutDot.toLowerCase(Locale.ROOT);
+            token = normalizeCommandToken(withoutDot);
             rest = "";
         } else {
-            token = withoutDot.substring(0, spaceIdx).toLowerCase(Locale.ROOT);
+            token = normalizeCommandToken(withoutDot.substring(0, spaceIdx));
             rest = withoutDot.substring(spaceIdx + 1).trim();
         }
 
@@ -146,6 +147,27 @@ public final class CommandParser {
             @Nullable String rawQuery,
             @NonNull List<CommandDefinition> enabledCommands) {
         return parse(rawQuery, enabledCommands, Collections.emptyList());
+    }
+
+    private static char normalizeCommandChar(char c) {
+        if (c == '\u0130' || c == '\u0131') {
+            return 'i';
+        }
+        return c;
+    }
+
+    @NonNull
+    public static String normalizeCommandToken(@NonNull String rawToken) {
+        StringBuilder sb = new StringBuilder(rawToken.length());
+        for (int i = 0; i < rawToken.length(); i++) {
+            char c = rawToken.charAt(i);
+            if (c == '\u0130' || c == '\u0131') {
+                sb.append('i');
+            } else {
+                sb.append(Character.toLowerCase(c));
+            }
+        }
+        return sb.toString();
     }
 
     private static boolean isAsciiLetter(char c) {

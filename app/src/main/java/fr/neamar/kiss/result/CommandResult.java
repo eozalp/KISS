@@ -77,8 +77,13 @@ public class CommandResult extends Result<CommandPojo> {
     @Override
     protected void doLaunch(Context context, View v) {
         if (pojo.settingsTarget != null) {
-            Intent intent = new Intent(context, SettingsActivity.class);
-            intent.putExtra("open_section", pojo.settingsTarget);
+            Intent intent;
+            if (fr.neamar.kiss.dataprovider.simpleprovider.HelpProvider.SETTINGS_CUSTOM_VERBS.equals(pojo.settingsTarget)) {
+                intent = new Intent(context, fr.neamar.kiss.settings.ActionGardenActivity.class);
+            } else {
+                intent = new Intent(context, SettingsActivity.class);
+                intent.putExtra("open_section", pojo.settingsTarget);
+            }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
             return;

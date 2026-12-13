@@ -111,6 +111,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".settings.ActionGardenActivity"
+            android:label="@string/garden_title"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/SettingTheme"
+            android:parentActivityName=".SettingsActivity" />
+        <activity
             android:name=".PickAppWidgetActivity"
             android:excludeFromRecents="true"
             android:exported="false"

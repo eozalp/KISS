@@ -134,10 +134,9 @@
             app:key="search-web"
             app:title="@string/search_name" />
         <Preference
-            app:fragment="fr.neamar.kiss.settings.CustomVerbsSettingsFragment"
-            app:key="custom-verbs"
-            app:summary="@string/custom_verbs_summary"
-            app:title="@string/custom_verbs_title" />
+            app:key="action-garden"
+            app:summary="@string/garden_pref_summary"
+            app:title="@string/garden_title" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/search_launch">
         <SwitchPreference
