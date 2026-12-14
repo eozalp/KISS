@@ -31,6 +31,8 @@ public class ZoomableImageView extends AppCompatImageView {
     private float currentScale = 1.0f;
     private float baseScale = 1.0f;
     private boolean dragging = false;
+    @Nullable
+    private Runnable onSingleTapListener;
 
     public ZoomableImageView(@NonNull Context context) {
         this(context, null);
@@ -60,6 +62,15 @@ public class ZoomableImageView extends AppCompatImageView {
 
         gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                if (onSingleTapListener != null) {
+                    onSingleTapListener.run();
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public boolean onDoubleTap(@NonNull MotionEvent e) {
                 if (currentScale > 1.25f) {
                     fitToView();
@@ -85,6 +96,10 @@ public class ZoomableImageView extends AppCompatImageView {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         fitToView();
+    }
+
+    public void setOnSingleTapListener(@Nullable Runnable listener) {
+        this.onSingleTapListener = listener;
     }
 
     public void fitToView() {

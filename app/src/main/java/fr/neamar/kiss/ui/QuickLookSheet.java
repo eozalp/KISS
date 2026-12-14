@@ -93,13 +93,19 @@ public final class QuickLookSheet {
         public final TextView subtitleView;
         public final FrameLayout body;
         public final LinearLayout actions;
+        private final View handleView;
+        private final View headerView;
+        private final View windowBar;
         private final TextView minimizeBtn;
         private final TextView fullscreenBtn;
         private final Context context;
         private final SharedPreferences prefs;
         private boolean isFullscreen = false;
+        private boolean immersiveChromeHidden = false;
         @Nullable
         private View scalableContentView;
+        @Nullable
+        private View extraChromeView;
         private int compactContentHeightPx;
         private boolean liveMinimizeEnabled = false;
 
@@ -111,10 +117,13 @@ public final class QuickLookSheet {
 
             ViewGroup wrapper = (ViewGroup) LayoutInflater.from(context).inflate(R.layout.sheet_quick_look, null, false);
             this.root = wrapper;
+            this.handleView = wrapper.findViewById(R.id.quickLookHandle);
+            this.headerView = wrapper.findViewById(R.id.quickLookHeader);
             this.titleView = wrapper.findViewById(R.id.quickLookTitle);
             this.subtitleView = wrapper.findViewById(R.id.quickLookSubtitle);
             this.body = wrapper.findViewById(R.id.quickLookBody);
             this.actions = wrapper.findViewById(R.id.quickLookActions);
+            this.windowBar = wrapper.findViewById(R.id.quickLookWindowBar);
             this.minimizeBtn = wrapper.findViewById(R.id.quickLookMinimize);
             this.fullscreenBtn = wrapper.findViewById(R.id.quickLookFullscreen);
             View closeBtn = wrapper.findViewById(R.id.quickLookClose);
@@ -170,8 +179,13 @@ public final class QuickLookSheet {
         }
 
         public void enableFullscreen(@NonNull View targetView, int compactHeightPx) {
+            enableFullscreen(targetView, compactHeightPx, null);
+        }
+
+        public void enableFullscreen(@NonNull View targetView, int compactHeightPx, @Nullable View extraChrome) {
             this.scalableContentView = targetView;
             this.compactContentHeightPx = compactHeightPx;
+            this.extraChromeView = extraChrome;
             this.fullscreenBtn.setVisibility(View.VISIBLE);
         }
 
@@ -182,19 +196,55 @@ public final class QuickLookSheet {
             }
         }
 
+        /**
+         * Single-tap in True Fullscreen toggles all chrome off/on so you get a pure button-free view.
+         */
+        public void onStageSingleTap() {
+            if (!isFullscreen) {
+                return;
+            }
+            immersiveChromeHidden = !immersiveChromeHidden;
+            applyFullscreenChromeState();
+        }
+
         private void toggleFullscreen() {
             if (scalableContentView == null) {
                 return;
             }
             isFullscreen = !isFullscreen;
+            immersiveChromeHidden = isFullscreen; // Entering fullscreen hides all buttons immediately!
+            applyFullscreenChromeState();
+        }
+
+        private void applyFullscreenChromeState() {
+            if (scalableContentView == null) {
+                return;
+            }
             KineticMotion.beginGlassMorph(root, prefs);
+            int chromeVis = (isFullscreen && immersiveChromeHidden) ? View.GONE : View.VISIBLE;
+            if (handleView != null) handleView.setVisibility(chromeVis);
+            if (headerView != null) headerView.setVisibility(chromeVis);
+            actions.setVisibility(chromeVis);
+            if (windowBar != null) windowBar.setVisibility(chromeVis);
+            if (extraChromeView != null) extraChromeView.setVisibility(chromeVis);
+
+            int screenH = context.getResources().getDisplayMetrics().heightPixels;
             ViewGroup.LayoutParams lp = scalableContentView.getLayoutParams();
             if (lp != null) {
-                int screenH = context.getResources().getDisplayMetrics().heightPixels;
-                int fullH = Math.round(screenH * 0.66f);
-                lp.height = isFullscreen ? fullH : compactContentHeightPx;
+                if (isFullscreen && immersiveChromeHidden) {
+                    lp.height = Math.round(screenH * 0.90f);
+                } else if (isFullscreen) {
+                    lp.height = Math.round(screenH * 0.60f);
+                } else {
+                    lp.height = compactContentHeightPx;
+                }
                 scalableContentView.setLayoutParams(lp);
             }
+
+            int padH = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 18);
+            int padV = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 12);
+            root.setPadding(padH, padV, padH, padV);
+
             fullscreenBtn.setText(isFullscreen
                     ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen);
         }
@@ -359,7 +409,7 @@ public final class QuickLookSheet {
         pageView.setBackgroundColor(0xFFF6F6F4);
         clipRounded(pageView, dp(context, 18));
         stage.addView(pageView);
-        sheet.enableFullscreen(pageView, compactH);
+        pageView.setOnSingleTapListener(sheet::onStageSingleTap);
         sheet.enableLiveMinimize();
 
         LinearLayout nav = new LinearLayout(context);
@@ -378,6 +428,7 @@ public final class QuickLookSheet {
         nav.addView(pageLabel);
         nav.addView(nextBtn);
         stage.addView(nav);
+        sheet.enableFullscreen(pageView, compactH, nav);
         sheet.body.addView(stage);
         sheet.enableLiveMinimize();
 
@@ -476,12 +527,14 @@ public final class QuickLookSheet {
                 ViewGroup.LayoutParams.MATCH_PARENT, compactH));
         clipRounded(textureView, dp(context, 18));
         stage.addView(textureView);
-        sheet.enableFullscreen(textureView, compactH);
         sheet.enableLiveMinimize();
+
+        LinearLayout mediaControlsWrap = new LinearLayout(context);
+        mediaControlsWrap.setOrientation(LinearLayout.VERTICAL);
 
         SeekBar scrubber = new SeekBar(context);
         scrubber.setPadding(0, dp(context, 10), 0, dp(context, 4));
-        stage.addView(scrubber);
+        mediaControlsWrap.addView(scrubber);
 
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.HORIZONTAL);
@@ -501,7 +554,9 @@ public final class QuickLookSheet {
         controls.addView(playPause);
         controls.addView(muteBtn);
         controls.addView(timeView);
-        stage.addView(controls);
+        mediaControlsWrap.addView(controls);
+        stage.addView(mediaControlsWrap);
+        sheet.enableFullscreen(textureView, compactH, mediaControlsWrap);
         sheet.body.addView(stage);
         sheet.enableLiveMinimize();
 
@@ -552,6 +607,7 @@ public final class QuickLookSheet {
                             ready.release();
                             return;
                         }
+                        applyVideoAspectFit(textureView, ready.getVideoWidth(), ready.getVideoHeight());
                         scrubber.setMax(Math.max(1, ready.getDuration()));
                         ready.start();
                         MAIN.post(progressTicker[0]);
@@ -562,7 +618,14 @@ public final class QuickLookSheet {
                 }
             }
 
-            @Override public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture st, int w, int h) {}
+            @Override
+            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture st, int w, int h) {
+                if (playerHolder[0] != null) {
+                    try {
+                        applyVideoAspectFit(textureView, playerHolder[0].getVideoWidth(), playerHolder[0].getVideoHeight());
+                    } catch (IllegalStateException ignored) {}
+                }
+            }
             @Override
             public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture st) {
                 // Detach surface cleanly so audio continues smoothly in background while minimized
@@ -593,7 +656,13 @@ public final class QuickLookSheet {
                 }
             } catch (IllegalStateException ignored) {}
         };
-        textureView.setOnClickListener(togglePlay);
+        textureView.setOnClickListener(v -> {
+            if (sheet.isFullscreen) {
+                sheet.onStageSingleTap();
+            } else {
+                togglePlay.onClick(v);
+            }
+        });
         playPause.setOnClickListener(togglePlay);
         muteBtn.setOnClickListener(v -> {
             MediaPlayer mp = playerHolder[0];
@@ -767,6 +836,7 @@ public final class QuickLookSheet {
         clipRounded(imgView, dp(context, 14));
         stage.addView(imgView);
         sheet.body.addView(stage);
+        imgView.setOnSingleTapListener(sheet::onStageSingleTap);
         sheet.enableFullscreen(imgView, compactH);
         sheet.enableLiveMinimize();
 
@@ -1096,6 +1166,26 @@ public final class QuickLookSheet {
         btn.setPadding(dp(context, 16), dp(context, 7), dp(context, 16), dp(context, 7));
         KineticMotion.attachPressCompression(btn, PreferenceManager.getDefaultSharedPreferences(context));
         return btn;
+    }
+
+    private static void applyVideoAspectFit(@NonNull TextureView tv, int videoW, int videoH) {
+        int viewW = tv.getWidth();
+        int viewH = tv.getHeight();
+        if (videoW <= 0 || videoH <= 0 || viewW <= 0 || viewH <= 0) {
+            return;
+        }
+        float videoAspect = (float) videoW / videoH;
+        float viewAspect = (float) viewW / viewH;
+        float scaleX = 1f;
+        float scaleY = 1f;
+        if (videoAspect > viewAspect) {
+            scaleY = viewAspect / videoAspect;
+        } else {
+            scaleX = videoAspect / viewAspect;
+        }
+        android.graphics.Matrix matrix = new android.graphics.Matrix();
+        matrix.setScale(scaleX, scaleY, viewW * 0.5f, viewH * 0.5f);
+        tv.setTransform(matrix);
     }
 
     private static void clipRounded(@NonNull View view, int radiusPx) {

@@ -44,23 +44,49 @@ public class FileResult extends Result<FilePojo> {
     @NonNull
     @Override
     public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
-        if (view == null) {
-            view = inflateFromId(context, R.layout.item_command_row, parent);
+        if (view == null || view.findViewById(R.id.item_file_quick_1) == null) {
+            view = inflateFromId(context, R.layout.item_file_row, parent);
         }
 
         TextView titleView = view.findViewById(R.id.item_command_title);
         TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
         ImageView iconView = view.findViewById(R.id.item_command_icon);
+        ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
+        ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
         if (pojo.isPermissionPrompt) {
             titleView.setText(pojo.getName());
             subtitleView.setText(pojo.parentFolder);
             subtitleView.setVisibility(View.VISIBLE);
+            quick1.setVisibility(View.GONE);
+            quick2.setVisibility(View.GONE);
         } else {
             displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
             String subtitle = buildSubtitle(context);
             subtitleView.setText(subtitle);
             subtitleView.setVisibility(View.VISIBLE);
+
+            int iconTint = getThemeFillColor(context);
+            if (pojo.isDirectory) {
+                quick1.setImageResource(R.drawable.ic_shortcut_pin);
+                quick1.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
+                quick1.setVisibility(View.VISIBLE);
+                quick1.setOnClickListener(v -> togglePinFolder(context));
+                quick2.setVisibility(View.GONE);
+            } else {
+                quick1.setImageResource(R.drawable.ic_action_peek);
+                quick1.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
+                quick1.setVisibility(View.VISIBLE);
+                quick1.setOnClickListener(v -> fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
+                        context, new File(pojo.path), pojo.mimeType,
+                        () -> openFile(context, false),
+                        () -> shareFile(context)));
+
+                quick2.setImageResource(R.drawable.ic_action_share);
+                quick2.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
+                quick2.setVisibility(View.VISIBLE);
+                quick2.setOnClickListener(v -> shareFile(context));
+            }
         }
 
         if (!isHideIcons(context)) {

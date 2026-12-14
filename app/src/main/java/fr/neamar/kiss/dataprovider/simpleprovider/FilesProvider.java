@@ -176,10 +176,34 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         long now = System.currentTimeMillis();
 
-        // Empty searchPart -> recent files (filtered by facet if present)
+        // Empty searchPart -> traversable root storage folders + recent files (or facet-filtered files)
         if (searchPart.isEmpty()) {
-            int added = 0;
             int relevance = 1000;
+            if (facet.isEmpty()) {
+                // Show traversable root storage folders right at your thumb!
+                File[] topDirs = root.listFiles();
+                if (topDirs != null) {
+                    List<File> folders = new ArrayList<>();
+                    for (File f : topDirs) {
+                        if (f.isDirectory() && !shouldExcludeDirectory(f.getName())) {
+                            folders.add(f);
+                        }
+                    }
+                    folders.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+                    String rootPath = root.getAbsolutePath();
+                    for (File dir : folders) {
+                        if (searcher.isCancelled()) {
+                            return;
+                        }
+                        FilePojo dirPojo = toFilePojo(dir, rootPath);
+                        dirPojo.relevance = relevance--;
+                        if (!searcher.addResult(dirPojo)) {
+                            return;
+                        }
+                    }
+                }
+            }
+            int added = 0;
             for (FilePojo pojo : cachedFiles) {
                 if (searcher.isCancelled()) {
                     return;
@@ -371,6 +395,23 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 .thenComparing(f -> f.getName().toLowerCase(Locale.ROOT)));
 
         int relevance = 1000;
+        // 1-tap Back / Up parent folder navigation right under your thumb
+        if (!dirPart.isEmpty()) {
+            int prevSlash = dirPart.lastIndexOf('/');
+            String parentRel = prevSlash > 0 ? dirPart.substring(0, prevSlash) : "";
+            String backCmd = parentRel.isEmpty() ? ".f /" : (".f " + parentRel + "/");
+            String backLabel = parentRel.isEmpty() ? "← Storage" : ("← " + parentRel);
+            CommandPojo upPojo = new CommandPojo(
+                    CommandPojo.SCHEME + "f/up/" + dirPart,
+                    backLabel,
+                    "/" + dirPart,
+                    backCmd,
+                    R.drawable.ic_file_folder);
+            upPojo.relevance = relevance--;
+            if (!searcher.addResult(upPojo)) {
+                return;
+            }
+        }
         String rootPath = root.getAbsolutePath();
         for (File child : filtered) {
             if (searcher.isCancelled()) {
