@@ -13,6 +13,7 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
@@ -61,6 +62,7 @@ public final class ZenGlanceController {
     public static final String PREF_NIGHT_SOFTENING = "mindful-night-softening";
     public static final String PREF_HAPTICS = "mindful-haptics";
     public static final String PREF_WIDGET_FRAME = "mindful-widget-frame";
+    public static final String PREF_PALETTE = "mindful-palette";
 
     private static final DecelerateInterpolator EASE_OUT = new DecelerateInterpolator(2.0f);
     private static final long WHISPER_DURATION_MS = 1800L;
@@ -109,6 +111,7 @@ public final class ZenGlanceController {
 
         if (dateView != null) {
             dateView.setOnClickListener(v -> openCalendar());
+            KineticMotion.attachPressCompression(dateView, prefs);
         }
         if (whisperView != null) {
             whisperView.setOnClickListener(v -> {
@@ -150,8 +153,8 @@ public final class ZenGlanceController {
 
         if (!isSearchActive) {
             container.setVisibility(View.VISIBLE);
-            container.setAlpha(isNightSofteningActive() ? 0.80f : 1.0f);
-            container.setTranslationY(0f);
+            float targetAlpha = isNightSofteningActive() ? 0.80f : 1.0f;
+            KineticMotion.animateSilkSettle(container, prefs, targetAlpha);
         }
         if (scrimTop != null) {
             scrimTop.setVisibility(View.VISIBLE);
@@ -276,10 +279,11 @@ public final class ZenGlanceController {
         if (container != null && prefs.getBoolean(PREF_ZEN_GLANCE, true)) {
             container.animate().cancel();
             if (active) {
+                long dur = KineticMotion.duration(context, prefs, 140L);
                 container.animate()
                         .alpha(0f)
                         .translationY(-dp(8))
-                        .setDuration(140)
+                        .setDuration(dur)
                         .setInterpolator(EASE_OUT)
                         .withEndAction(() -> {
                             if (isSearchActive) {
@@ -290,10 +294,11 @@ public final class ZenGlanceController {
             } else {
                 container.setVisibility(View.VISIBLE);
                 float targetAlpha = isNightSofteningActive() ? 0.80f : 1.0f;
+                long dur = KineticMotion.duration(context, prefs, 170L);
                 container.animate()
                         .alpha(targetAlpha)
                         .translationY(0f)
-                        .setDuration(170)
+                        .setDuration(dur)
                         .setInterpolator(EASE_OUT)
                         .start();
             }
@@ -306,13 +311,13 @@ public final class ZenGlanceController {
                 focusVeil.setVisibility(View.VISIBLE);
                 focusVeil.animate()
                         .alpha(1f)
-                        .setDuration(160)
+                        .setDuration(KineticMotion.duration(context, prefs, 160L))
                         .setInterpolator(EASE_OUT)
                         .start();
             } else {
                 focusVeil.animate()
                         .alpha(0f)
-                        .setDuration(150)
+                        .setDuration(KineticMotion.duration(context, prefs, 150L))
                         .setInterpolator(EASE_OUT)
                         .withEndAction(() -> {
                             if (!isSearchActive) {
@@ -322,6 +327,98 @@ public final class ZenGlanceController {
                         .start();
             }
         }
+    }
+
+    /**
+     * Applies one of the curated Artisan Material Palettes (Warm Paper, Obsidian Glass, Dusk Sand, Pure OLED)
+     * when selected by the user; leaves KISS's native theme untouched when set to "default".
+     */
+    public void applyArtisanPalette(@NonNull View root, @Nullable EditText searchEditText) {
+        String palette = prefs.getString(PREF_PALETTE, "default");
+        if (palette == null || "default".equals(palette)) {
+            return;
+        }
+        int pillBg;
+        int sheetBg;
+        int hairline;
+        int ink;
+        int hintInk;
+        int accent;
+        switch (palette) {
+            case "warm-paper":
+                pillBg = 0xEEF5F4F0;
+                sheetBg = 0xF4F5F4F0;
+                hairline = 0x1A000000;
+                ink = 0xFF1B1E23;
+                hintInk = 0x8C1B1E23;
+                accent = 0xFF3D6B5E;
+                break;
+            case "dusk-sand":
+                pillBg = 0xDC171412;
+                sheetBg = 0xE6171412;
+                hairline = 0x1CEFE8DF;
+                ink = 0xFFEFE8DF;
+                hintInk = 0x8CEFE8DF;
+                accent = 0xFFD99B66;
+                break;
+            case "pure-oled":
+                pillBg = 0xEB0C0F14;
+                sheetBg = 0xF5000000;
+                hairline = 0x1EFFFFFF;
+                ink = 0xFFEAEFF5;
+                hintInk = 0x8CEAEFF5;
+                accent = 0xFF8AB4F8;
+                break;
+            case "obsidian-glass":
+            default:
+                pillBg = 0xD611151B;
+                sheetBg = 0xE011151B;
+                hairline = 0x22FFFFFF;
+                ink = 0xFFEDF1F7;
+                hintInk = 0x8CEDF1F7;
+                accent = 0xFF7FB2F0;
+                break;
+        }
+
+        View searchLayout = root.findViewById(R.id.searchEditLayout);
+        if (searchLayout != null) {
+            searchLayout.setBackground(makeGlassDrawable(pillBg, hairline, dp(26)));
+        }
+        View resultsLayout = root.findViewById(R.id.resultLayout);
+        if (resultsLayout != null) {
+            resultsLayout.setBackground(makeGlassDrawable(sheetBg, hairline, dp(24)));
+            resultsLayout.setClipToOutline(true);
+        }
+        View proactive = root.findViewById(R.id.proactiveContextBar);
+        if (proactive != null) {
+            proactive.setBackground(makeGlassDrawable(pillBg, hairline, dp(18)));
+        }
+        if (whisperBanner != null) {
+            whisperBanner.setBackground(makeGlassDrawable(pillBg, hairline, dp(20)));
+            whisperBanner.setTextColor(ink);
+        }
+        if (searchEditText != null) {
+            searchEditText.setTextColor(ink);
+            searchEditText.setHintTextColor(hintInk);
+        }
+        TextView proactiveTitle = root.findViewById(R.id.proactiveTitle);
+        if (proactiveTitle != null) {
+            proactiveTitle.setTextColor(ink);
+        }
+        TextView proactiveAction = root.findViewById(R.id.proactiveAction);
+        if (proactiveAction != null) {
+            proactiveAction.setTextColor(accent);
+        }
+    }
+
+    @NonNull
+    private GradientDrawable makeGlassDrawable(int fillColor, int strokeColor, int cornerRadiusPx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(fillColor);
+        d.setStroke(dp(1), strokeColor);
+        d.setCornerRadius(cornerRadiusPx);
+        return d;
     }
 
     public void showWhisper(@NonNull String message) {

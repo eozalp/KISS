@@ -123,6 +123,8 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
             View tile = convertView;
             if (tile == null || tile.findViewById(fr.neamar.kiss.R.id.item_grid_title) == null) {
                 tile = android.view.LayoutInflater.from(context).inflate(fr.neamar.kiss.R.layout.item_grid_tile, parent, false);
+                fr.neamar.kiss.ui.KineticMotion.attachPressCompression(
+                        tile, androidx.preference.PreferenceManager.getDefaultSharedPreferences(context));
             }
             android.widget.TextView title = tile.findViewById(fr.neamar.kiss.R.id.item_grid_title);
             android.widget.ImageView icon = tile.findViewById(fr.neamar.kiss.R.id.item_grid_icon);

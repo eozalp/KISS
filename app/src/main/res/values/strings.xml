@@ -743,4 +743,16 @@
     <string name="mindful_next_alarm">Alarm %1$s</string>
     <string name="mindful_pin_saved">Pinned to Zen Glance</string>
     <string name="mindful_pin_cleared">Pinned thought cleared</string>
+
+    <!-- v1.7.0: Kinetic Calm & Artisan Palettes -->
+    <string name="mindful_motion_title">Kinetic motion tempo</string>
+    <string name="mindful_motion_circadian">Circadian Flow (follows time of day)</string>
+    <string name="mindful_motion_crisp">Crisp (fast &amp; taut)</string>
+    <string name="mindful_motion_off">Still (reduced motion)</string>
+    <string name="mindful_palette_title">Artisan glass palette</string>
+    <string name="mindful_palette_default">Follow launcher theme</string>
+    <string name="mindful_palette_warm_paper">Warm Paper (alabaster light)</string>
+    <string name="mindful_palette_obsidian">Obsidian Glass (frosted dark)</string>
+    <string name="mindful_palette_dusk_sand">Dusk Sand (warm eye-care)</string>
+    <string name="mindful_palette_oled">Pure OLED (true black)</string>
 </resources>

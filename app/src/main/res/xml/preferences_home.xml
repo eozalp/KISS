@@ -22,6 +22,20 @@
             app:key="mindful-breathing-room"
             app:title="@string/mindful_breathing_title"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="circadian"
+            app:entries="@array/mindfulMotionEntries"
+            app:entryValues="@array/mindfulMotionValues"
+            app:key="mindful-motion"
+            app:title="@string/mindful_motion_title"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="default"
+            app:entries="@array/mindfulPaletteEntries"
+            app:entryValues="@array/mindfulPaletteValues"
+            app:key="mindful-palette"
+            app:title="@string/mindful_palette_title"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             app:defaultValue="false"
             app:key="mindful-calm-dock"

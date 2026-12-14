@@ -268,6 +268,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.clearButton = findViewById(R.id.clearButton);
         this.dotQuickStrip = findViewById(R.id.dotQuickStrip);
         this.zenGlanceController = new fr.neamar.kiss.ui.ZenGlanceController(findViewById(R.id.mainRoot), prefs);
+        fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.proactiveContextBar, prefs);
 
         View focusVeil = findViewById(R.id.focusVeil);
         if (focusVeil != null) {
@@ -366,16 +367,22 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     boolean wasHidden = listContainer.getVisibility() != View.VISIBLE;
                     listContainer.setVisibility(View.VISIBLE);
                     if (wasHidden) {
-                        float slidePx = 10f * getResources().getDisplayMetrics().density;
+                        long dur = fr.neamar.kiss.ui.KineticMotion.duration(MainActivity.this, prefs, 145L);
                         listContainer.animate().cancel();
-                        listContainer.setAlpha(0f);
-                        listContainer.setTranslationY(slidePx);
-                        listContainer.animate()
-                                .alpha(1f)
-                                .translationY(0f)
-                                .setDuration(145)
-                                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f))
-                                .start();
+                        if (dur > 0L) {
+                            float slidePx = 10f * getResources().getDisplayMetrics().density;
+                            listContainer.setAlpha(0f);
+                            listContainer.setTranslationY(slidePx);
+                            listContainer.animate()
+                                    .alpha(1f)
+                                    .translationY(0f)
+                                    .setDuration(dur)
+                                    .setInterpolator(fr.neamar.kiss.ui.KineticMotion.EASE_OUT)
+                                    .start();
+                        } else {
+                            listContainer.setAlpha(1f);
+                            listContainer.setTranslationY(0f);
+                        }
                     }
                     emptyListView.setVisibility(View.GONE);
                 }
@@ -385,10 +392,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
         });
 
-        // Live syntax highlighting for .dot commands inside SearchEditText
+        // Live syntax highlighting & CLI Latch Pulse for .dot commands inside SearchEditText
         searchEditText.addTextChangedListener(new android.text.TextWatcher() {
             private android.text.style.ForegroundColorSpan activeColorSpan;
             private android.text.style.StyleSpan activeStyleSpan;
+            private boolean wasDotMode = false;
 
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -408,7 +416,8 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     s.removeSpan(activeStyleSpan);
                     activeStyleSpan = null;
                 }
-                if (s.length() > 0 && s.charAt(0) == '.') {
+                boolean isDotNow = s.length() > 0 && s.charAt(0) == '.';
+                if (isDotNow) {
                     int end = s.length();
                     for (int i = 1; i < s.length(); i++) {
                         if (Character.isWhitespace(s.charAt(i))) {
@@ -420,7 +429,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     activeStyleSpan = new android.text.style.StyleSpan(android.graphics.Typeface.BOLD);
                     s.setSpan(activeColorSpan, 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     s.setSpan(activeStyleSpan, 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    if (!wasDotMode) {
+                        fr.neamar.kiss.ui.KineticMotion.pulseCliLatch(launcherButton, prefs);
+                    }
                 }
+                wasDotMode = isDotNow;
             }
         });
 
@@ -585,7 +598,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         forwarderManager.onResume();
 
         if (zenGlanceController != null) {
-            zenGlanceController.applyTypographyAndRhythm(findViewById(R.id.mainRoot), searchEditText, favoritesBar);
+            View root = findViewById(R.id.mainRoot);
+            zenGlanceController.applyTypographyAndRhythm(root, searchEditText, favoritesBar);
+            zenGlanceController.applyArtisanPalette(root, searchEditText);
             zenGlanceController.refresh();
         }
 
@@ -1127,6 +1142,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     lp.setMarginEnd(gap);
                     chip.setLayoutParams(lp);
                     final String prefix = pair[0] + " ";
+                    fr.neamar.kiss.ui.KineticMotion.attachPressCompression(chip, prefs);
                     chip.setOnClickListener(v -> {
                         if (zenGlanceController != null) {
                             zenGlanceController.tickHaptic(v);
@@ -1143,15 +1159,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (zenGlanceController != null) {
             zenGlanceController.tickHaptic(dotQuickStrip);
         }
-        dotQuickStrip.setAlpha(0f);
-        dotQuickStrip.setTranslationY(8f * getResources().getDisplayMetrics().density);
+        dotQuickStrip.setAlpha(1f);
+        dotQuickStrip.setTranslationY(0f);
         dotQuickStrip.setVisibility(View.VISIBLE);
-        dotQuickStrip.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(150)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f))
-                .start();
+        fr.neamar.kiss.ui.KineticMotion.animateStaggeredStrip(findViewById(R.id.dotQuickStripContent), prefs);
     }
 
     private void hideDotQuickStrip() {
@@ -1215,15 +1226,21 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     proactiveTitle.setText(suggestion.title);
                     proactiveAction.setText(suggestion.actionLabel);
                     proactiveContextBar.setOnClickListener(v -> {
+                        if (zenGlanceController != null) {
+                            zenGlanceController.tickHaptic(v);
+                        }
                         suggestion.onAction.run();
                         dismissedProactiveId = suggestion.id;
-                        proactiveContextBar.setVisibility(View.GONE);
+                        fr.neamar.kiss.ui.KineticMotion.animateMagneticDismiss(proactiveContextBar, prefs);
                     });
                     proactiveDismiss.setOnClickListener(v -> {
+                        if (zenGlanceController != null) {
+                            zenGlanceController.tickHaptic(v);
+                        }
                         dismissedProactiveId = suggestion.id;
-                        proactiveContextBar.setVisibility(View.GONE);
+                        fr.neamar.kiss.ui.KineticMotion.animateMagneticDismiss(proactiveContextBar, prefs);
                     });
-                    proactiveContextBar.setVisibility(View.VISIBLE);
+                    fr.neamar.kiss.ui.KineticMotion.animateMagneticShow(proactiveContextBar, prefs);
                 });
     }
 
