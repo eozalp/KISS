@@ -38,6 +38,10 @@ public class QuerySearcher extends Searcher {
 
     @Override
     protected int getMaxResultCount() {
+        // Folder traversal (.f .../) needs to show all folders AND files inside the directory
+        if (query != null && query.trim().toLowerCase(java.util.Locale.ROOT).startsWith(".f") && query.contains("/")) {
+            return 150;
+        }
         if (MAX_RESULT_COUNT == -1) {
             // Convert `"number-of-search-results"` to double first before truncating to int to avoid
             // `java.lang.NumberFormatException` crashes for values larger than `Integer.MAX_VALUE`

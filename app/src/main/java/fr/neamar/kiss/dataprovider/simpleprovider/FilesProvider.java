@@ -176,11 +176,11 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         long now = System.currentTimeMillis();
 
-        // Empty searchPart -> traversable root storage folders + recent files (or facet-filtered files)
+        // Empty searchPart -> key traversable storage folders + recent files (so both are always visible!)
         if (searchPart.isEmpty()) {
             int relevance = 1000;
             if (facet.isEmpty()) {
-                // Show traversable root storage folders right at your thumb!
+                // 1-tap "Browse all storage (/)" entry + top 8 most useful root folders
                 File[] topDirs = root.listFiles();
                 if (topDirs != null) {
                     List<File> folders = new ArrayList<>();
@@ -189,13 +189,19 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                             folders.add(f);
                         }
                     }
-                    folders.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+                    folders.sort((a, b) -> {
+                        int pa = folderPriority(a.getName());
+                        int pb = folderPriority(b.getName());
+                        if (pa != pb) return Integer.compare(pa, pb);
+                        return a.getName().compareToIgnoreCase(b.getName());
+                    });
                     String rootPath = root.getAbsolutePath();
-                    for (File dir : folders) {
+                    int folderCap = Math.min(8, folders.size());
+                    for (int i = 0; i < folderCap; i++) {
                         if (searcher.isCancelled()) {
                             return;
                         }
-                        FilePojo dirPojo = toFilePojo(dir, rootPath);
+                        FilePojo dirPojo = toFilePojo(folders.get(i), rootPath);
                         dirPojo.relevance = relevance--;
                         if (!searcher.addResult(dirPojo)) {
                             return;
@@ -389,10 +395,16 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             }
         }
 
-        // Folders first, then files, both alphabetical
-        filtered.sort(Comparator
-                .comparing((File f) -> !f.isDirectory())
-                .thenComparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+        // Files first (newest first, closest to thumb), then folders alphabetically
+        filtered.sort((a, b) -> {
+            if (a.isDirectory() != b.isDirectory()) {
+                return a.isDirectory() ? 1 : -1;
+            }
+            if (!a.isDirectory()) {
+                return Long.compare(b.lastModified(), a.lastModified());
+            }
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
 
         int relevance = 1000;
         // 1-tap Back / Up parent folder navigation right under your thumb
@@ -422,6 +434,18 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             if (!searcher.addResult(pojo)) {
                 return;
             }
+        }
+    }
+
+    private static int folderPriority(@NonNull String name) {
+        switch (name.toLowerCase(Locale.ROOT)) {
+            case "download": return 0;
+            case "documents": return 1;
+            case "pictures": return 2;
+            case "dcim": return 3;
+            case "music": return 4;
+            case "movies": return 5;
+            default: return 10;
         }
     }
 
