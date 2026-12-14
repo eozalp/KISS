@@ -153,7 +153,7 @@ public final class QuickLookSheet {
                 bg.setStroke(dp(context, 1), ColorUtils.setAlphaComponent(accent, 130));
                 bg.setCornerRadius(dp(context, 20));
                 pill.setBackground(bg);
-                pill.setTextColor(0xFFF5FFFFFF);
+                pill.setTextColor(0xF5FFFFFF);
             } else {
                 pill.setBackgroundResource(R.drawable.bg_glass_action_pill);
                 pill.setTextColor(0xE0FFFFFF);
