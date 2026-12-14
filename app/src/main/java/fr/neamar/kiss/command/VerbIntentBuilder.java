@@ -29,6 +29,9 @@ public final class VerbIntentBuilder {
     public static final String MACRO_SAVE_CLIPBOARD_TO_NOTE = "SAVE_CLIPBOARD_TO_NOTE";
     public static final String MACRO_SAVE_QUERY_TO_NOTE = "SAVE_QUERY_TO_NOTE";
     public static final String MACRO_SILENT_RINGER = "SILENT_RINGER";
+    public static final String MACRO_VIBRATE_RINGER = "VIBRATE_RINGER";
+    public static final String MACRO_TOGGLE_DND = "TOGGLE_DND";
+    public static final String MACRO_MUTE_MEDIA = "MUTE_MEDIA";
 
     private VerbIntentBuilder() {
     }
@@ -112,6 +115,13 @@ public final class VerbIntentBuilder {
                 intent = new Intent(Intent.ACTION_SEARCH);
                 intent.putExtra(SearchManager.QUERY, trimmed.isEmpty() ? clipboardText : trimmed);
                 break;
+            case MEDIA_PLAY: {
+                String q = trimmed.isEmpty() ? clipboardText : trimmed;
+                intent = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+                intent.putExtra(SearchManager.QUERY, q);
+                intent.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
+                break;
+            }
             case CUSTOM_INTENT: {
                 String action = verb.customAction.isEmpty() ? Intent.ACTION_VIEW : verb.customAction;
                 intent = new Intent(action);
@@ -146,7 +156,8 @@ public final class VerbIntentBuilder {
             boolean useComponent = verb.targetActivity != null
                     && verb.mode != CustomVerb.Mode.SEND_TEXT
                     && verb.mode != CustomVerb.Mode.PROCESS_TEXT
-                    && verb.mode != CustomVerb.Mode.SEARCH;
+                    && verb.mode != CustomVerb.Mode.SEARCH
+                    && verb.mode != CustomVerb.Mode.MEDIA_PLAY;
             if (useComponent) {
                 intent.setComponent(new ComponentName(verb.targetPackage, verb.targetActivity));
             } else {
@@ -225,6 +236,18 @@ public final class VerbIntentBuilder {
                     break;
                 case MACRO_SILENT_RINGER:
                     SystemNerves.executeNerve(context, SystemNerves.NERVE_SILENT);
+                    executed++;
+                    break;
+                case MACRO_VIBRATE_RINGER:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_VIBRATE);
+                    executed++;
+                    break;
+                case MACRO_TOGGLE_DND:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_DND_TOGGLE);
+                    executed++;
+                    break;
+                case MACRO_MUTE_MEDIA:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_MUTE_MEDIA);
                     executed++;
                     break;
                 default:

@@ -14,7 +14,8 @@ public final class CustomVerb {
         CUSTOM_INTENT,
         MACRO,
         SYSTEM_NERVE,
-        APP_SHORTCUT
+        APP_SHORTCUT,
+        MEDIA_PLAY
     }
 
     @NonNull

@@ -2,7 +2,9 @@ package fr.neamar.kiss.command;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
@@ -35,6 +37,8 @@ public final class ActionGardenCatalog {
     public enum Category {
         SYSTEM,
         APP_SHORTCUTS,
+        DEEP_SCREENS,
+        MEDIA_PLAY,
         MACROS,
         EVERYDAY,
         SEND_TO_APP,
@@ -139,6 +143,33 @@ public final class ActionGardenCatalog {
                         "", "", "", VerbIntentBuilder.MACRO_PAUSE_MEDIA + "," + VerbIntentBuilder.MACRO_SILENT_RINGER + "," + VerbIntentBuilder.MACRO_DISMISS_NOTIFICATIONS),
                 null, R.drawable.setting_battery_saver
         ));
+        items.add(new GardenItem(
+                "macro:meet", Category.MACROS,
+                "Meeting mode",
+                "Pause media, switch to vibrate, and clear distractions",
+                "meet",
+                new CustomVerb("meet", "Meeting mode", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_PAUSE_MEDIA + "," + VerbIntentBuilder.MACRO_VIBRATE_RINGER + "," + VerbIntentBuilder.MACRO_DISMISS_NOTIFICATIONS),
+                null, R.drawable.setting_volume
+        ));
+        items.add(new GardenItem(
+                "macro:cine", Category.MACROS,
+                "Cinema / DND",
+                "Pause media, toggle Do Not Disturb, and mute media",
+                "cine",
+                new CustomVerb("cine", "Cinema / DND", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_PAUSE_MEDIA + "," + VerbIntentBuilder.MACRO_TOGGLE_DND + "," + VerbIntentBuilder.MACRO_MUTE_MEDIA),
+                null, R.drawable.setting_display
+        ));
+        items.add(new GardenItem(
+                "macro:stash", Category.MACROS,
+                "Stash clipboard",
+                "Save clipboard to .i notes and wipe clipboard clean",
+                "stash",
+                new CustomVerb("stash", "Stash clipboard", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_SAVE_CLIPBOARD_TO_NOTE + "," + VerbIntentBuilder.MACRO_CLEAR_CLIPBOARD),
+                null, R.drawable.ic_functions
+        ));
 
         // 3. Everyday Quick Actions
         addEverydayIfSupported(context, items, "everyday:map", "Open in Maps",
@@ -174,6 +205,14 @@ public final class ActionGardenCatalog {
 
         // 4. Deep App Shortcuts (every app's internal actions: Keep New Note, Chrome Incognito, etc.)
         discoverAppDeepShortcuts(context, items);
+
+        // 4b. Media Play From Search (Spotify, YouTube Music, VLC, Podcasts, etc.)
+        Intent playIntent = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+        discoverAppsForIntent(context, playIntent, Category.MEDIA_PLAY, CustomVerb.Mode.MEDIA_PLAY,
+                "Play in %s", "Search & play music or audio directly in %s", items);
+
+        // 4c. Exported Deep App Screens (QR scanners, Downloads, Compose, Bookmarks, Settings, etc.)
+        discoverDeepAppScreens(context, items);
 
         // 5. Auto-discovered Text Tools (ACTION_PROCESS_TEXT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -241,6 +280,18 @@ public final class ActionGardenCatalog {
                 "Switch ringer straight to vibrate", "vib", R.drawable.setting_volume);
         addSystemNerve(out, SystemNerves.NERVE_NORMAL, "Normal ringer",
                 "Restore normal sound & ringer", "ring", R.drawable.setting_volume);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            addSystemNerve(out, SystemNerves.NERVE_DND_TOGGLE, "Do Not Disturb",
+                    "Toggle Do Not Disturb mode on or off", "dnd", R.drawable.setting_volume);
+        }
+        addSystemNerve(out, SystemNerves.NERVE_ROTATE_TOGGLE, "Auto-rotate screen",
+                "Toggle screen auto-rotation on or off", "rot", R.drawable.setting_display);
+        addSystemNerve(out, SystemNerves.NERVE_MUTE_MEDIA, "Mute / Unmute media",
+                "Instantly mute or unmute media audio", "mute", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_VOL_UP, "Volume up",
+                "Raise media volume with on-screen slider", "vu", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_VOL_DOWN, "Volume down",
+                "Lower media volume with on-screen slider", "vd", R.drawable.setting_volume);
         addSystemNerve(out, SystemNerves.NERVE_LOCK, "Lock screen",
                 "Lock your phone screen immediately", "lock", R.drawable.setting_accessibility);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -251,6 +302,14 @@ public final class ActionGardenCatalog {
                 "Pull down the notification shade", "shade", R.drawable.ic_message);
         addSystemNerve(out, SystemNerves.NERVE_QUICK_SETTINGS, "Open Quick Settings",
                 "Pull down Android Quick Settings tiles", "qs", R.drawable.setting_connectivity);
+        addSystemNerve(out, SystemNerves.NERVE_RECENTS, "Recent apps",
+                "Open Android app switcher / recents overview", "rec", R.drawable.setting_apps);
+        addSystemNerve(out, SystemNerves.NERVE_POWER_MENU, "Power menu",
+                "Open Android power / restart dialog", "pwr", R.drawable.setting_battery);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            addSystemNerve(out, SystemNerves.NERVE_SPLIT_SCREEN, "Split screen",
+                    "Toggle Android split-screen multitasking", "split", R.drawable.setting_display);
+        }
 
         // Android 10+ Floating Quick Panels (zero leaving the launcher!)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -316,6 +375,29 @@ public final class ActionGardenCatalog {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             addSystemActionIfResolvable(context, out, "cap:alarms", "Show Alarms",
                     "View and toggle all your alarms", "alarms", AlarmClock.ACTION_SHOW_ALARMS, R.drawable.ic_timer);
+        }
+        // Deep Android System Screens
+        addSystemActionIfResolvable(context, out, "sys:air", "Airplane mode settings",
+                "Jump to airplane & wireless toggles", "air", Settings.ACTION_AIRPLANE_MODE_SETTINGS, R.drawable.setting_airplane);
+        addSystemActionIfResolvable(context, out, "sys:sec", "Security & biometrics",
+                "Screen lock, fingerprint, and security settings", "sec", Settings.ACTION_SECURITY_SETTINGS, R.drawable.setting_info);
+        addSystemActionIfResolvable(context, out, "sys:acc", "Accounts & sync",
+                "Manage Google and app sync accounts", "acc", Settings.ACTION_SYNC_SETTINGS, R.drawable.setting_connectivity);
+        addSystemActionIfResolvable(context, out, "sys:a11y", "Accessibility settings",
+                "Accessibility services and display aids", "a11y", Settings.ACTION_ACCESSIBILITY_SETTINGS, R.drawable.setting_accessibility);
+        addSystemActionIfResolvable(context, out, "sys:info", "About phone",
+                "Android version, build number, and device info", "info", Settings.ACTION_DEVICE_INFO_SETTINGS, R.drawable.setting_info);
+        addSystemActionIfResolvable(context, out, "sys:mobile", "Mobile network & SIM",
+                "5G/LTE, roaming, and SIM card preferences", "sim", Settings.ACTION_DATA_ROAMING_SETTINGS, R.drawable.setting_connectivity);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            addSystemActionIfResolvable(context, out, "sys:nacc", "Notification access",
+                    "Manage apps allowed to read notifications", "nacc", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, R.drawable.ic_message);
+            addSystemActionIfResolvable(context, out, "sys:ovr", "Display over other apps",
+                    "Manage floating overlay permissions", "ovr", Settings.ACTION_MANAGE_OVERLAY_PERMISSION, R.drawable.setting_display);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            addSystemActionIfResolvable(context, out, "sys:allnotif", "All app notifications",
+                    "Manage notification channels across apps", "notifs", Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS, R.drawable.ic_message);
         }
     }
 
@@ -406,6 +488,121 @@ public final class ActionGardenCatalog {
 
         discovered.sort(Comparator.comparing(item -> item.title.toLowerCase(Locale.ROOT)));
         out.addAll(discovered);
+    }
+
+    private static final String[] DEEP_SCREEN_KEYWORDS = new String[]{
+            "compose", "scan", "qr", "download", "bookmark", "setting", "create",
+            "timer", "alarm", "stopwatch", "record", "note", "calc", "search", "backup", "history"
+    };
+
+    private static void discoverDeepAppScreens(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+        List<PackageInfo> packages;
+        try {
+            packages = pm.getInstalledPackages(PackageManager.GET_ACTIVITIES);
+        } catch (RuntimeException e) {
+            return;
+        }
+
+        List<GardenItem> discovered = new ArrayList<>();
+        int maxDeepScreens = 80;
+
+        for (PackageInfo pkgInfo : packages) {
+            if (discovered.size() >= maxDeepScreens) {
+                break;
+            }
+            if (pkgInfo.activities == null || selfPkg.equals(pkgInfo.packageName)) {
+                continue;
+            }
+            ApplicationInfo appInfo = pkgInfo.applicationInfo;
+            if (appInfo == null) {
+                continue;
+            }
+            // Focus on user-installed & updated apps to avoid noisy low-level system stubs
+            boolean isSystemOnly = (appInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                    && (appInfo.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;
+            if (isSystemOnly) {
+                continue;
+            }
+
+            String appName = resolveAppName(pm, pkgInfo.packageName);
+            int perAppCount = 0;
+            for (ActivityInfo ai : pkgInfo.activities) {
+                if (perAppCount >= 3 || discovered.size() >= maxDeepScreens) {
+                    break;
+                }
+                if (!ai.exported || !ai.enabled || ai.permission != null) {
+                    continue;
+                }
+                String shortClass = ai.name.substring(ai.name.lastIndexOf('.') + 1);
+                String lowerClass = shortClass.toLowerCase(Locale.ROOT);
+                if (lowerClass.contains("main") || lowerClass.contains("launcher") || lowerClass.contains("splash")) {
+                    continue;
+                }
+                if (!matchesDeepKeyword(lowerClass)) {
+                    continue;
+                }
+
+                String humanScreen = prettifyActivityName(shortClass);
+                if (humanScreen.isEmpty()) {
+                    continue;
+                }
+                String title = appName + ": " + humanScreen;
+                String desc = "Jump straight to " + humanScreen + " inside " + appName;
+                String suggested = suggestTrigger(humanScreen);
+                CustomVerb verb = new CustomVerb(
+                        suggested, title, CustomVerb.Mode.CUSTOM_INTENT, "",
+                        pkgInfo.packageName, ai.name, Intent.ACTION_MAIN, "", "", ""
+                );
+                discovered.add(new GardenItem(
+                        "deep:" + pkgInfo.packageName + "/" + ai.name,
+                        Category.DEEP_SCREENS,
+                        title,
+                        desc,
+                        suggested,
+                        verb,
+                        pkgInfo.packageName,
+                        R.drawable.setting_apps
+                ));
+                perAppCount++;
+            }
+        }
+
+        discovered.sort(Comparator.comparing(item -> item.title.toLowerCase(Locale.ROOT)));
+        out.addAll(discovered);
+    }
+
+    private static boolean matchesDeepKeyword(@NonNull String lowerClassName) {
+        for (String kw : DEEP_SCREEN_KEYWORDS) {
+            if (lowerClassName.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @NonNull
+    public static String prettifyActivityName(@NonNull String simpleClassName) {
+        String clean = simpleClassName
+                .replace("Activity", "")
+                .replace("Fragment", "")
+                .replace("Screen", "")
+                .replace("Dialog", "")
+                .replace("_", " ")
+                .trim();
+        if (clean.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < clean.length(); i++) {
+            char c = clean.charAt(i);
+            if (i > 0 && Character.isUpperCase(c) && Character.isLowerCase(clean.charAt(i - 1))) {
+                sb.append(' ');
+            }
+            sb.append(c);
+        }
+        return sb.toString().trim();
     }
 
     private static void addEverydayIfSupported(
@@ -503,6 +700,11 @@ public final class ActionGardenCatalog {
                         && item.templateVerb.targetPackage != null
                         && item.templateVerb.targetPackage.equals(saved.targetPackage);
             case CUSTOM_INTENT:
+                if (item.templateVerb.targetActivity != null) {
+                    return item.templateVerb.targetActivity.equals(saved.targetActivity)
+                            && item.templateVerb.targetPackage != null
+                            && item.templateVerb.targetPackage.equals(saved.targetPackage);
+                }
                 return !item.templateVerb.customAction.isEmpty()
                         && item.templateVerb.customAction.equals(saved.customAction);
             default:

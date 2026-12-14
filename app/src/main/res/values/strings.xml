@@ -693,4 +693,13 @@
     <string name="menu_contact_edit">Edit contact</string>
     <string name="menu_contact_schedule">Schedule meeting</string>
     <string name="menu_contact_meeting_title">Meeting with %1$s</string>
+
+    <!-- v1.4.0: Deeper Nerves in Action Garden -->
+    <string name="garden_cat_deep_screens">Deep Screens</string>
+    <string name="garden_cat_media_play">Play Media</string>
+    <string name="nerve_dnd_on">Do Not Disturb ON</string>
+    <string name="nerve_dnd_off">Do Not Disturb OFF</string>
+    <string name="nerve_rotate_on">Auto-rotate ON</string>
+    <string name="nerve_rotate_off">Auto-rotate OFF</string>
+    <string name="nerve_write_settings_prompt">Allow Modify system settings to toggle Auto-rotate</string>
 </resources>

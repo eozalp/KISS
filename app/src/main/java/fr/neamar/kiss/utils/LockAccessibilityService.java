@@ -11,6 +11,9 @@ public class LockAccessibilityService extends AccessibilityService {
     public static final String ACTION_SCREENSHOT = "fr.neamar.kiss.SCREENSHOT";
     public static final String ACTION_NOTIFICATIONS = "fr.neamar.kiss.NOTIFICATIONS";
     public static final String ACTION_QUICK_SETTINGS = "fr.neamar.kiss.QUICK_SETTINGS";
+    public static final String ACTION_RECENTS = "fr.neamar.kiss.RECENTS";
+    public static final String ACTION_POWER_DIALOG = "fr.neamar.kiss.POWER_DIALOG";
+    public static final String ACTION_SPLIT_SCREEN = "fr.neamar.kiss.SPLIT_SCREEN";
 
     private static volatile boolean serviceRunning = false;
 
@@ -52,6 +55,12 @@ public class LockAccessibilityService extends AccessibilityService {
                 performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
             } else if (ACTION_QUICK_SETTINGS.equals(action)) {
                 performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS);
+            } else if (ACTION_RECENTS.equals(action)) {
+                performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+            } else if (ACTION_POWER_DIALOG.equals(action)) {
+                performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
+            } else if (ACTION_SPLIT_SCREEN.equals(action) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN);
             }
         }
         return Service.START_STICKY;

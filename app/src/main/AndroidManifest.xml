@@ -30,6 +30,11 @@
         tools:ignore="ScopedStorage" />
     <!-- Calendar search (.c) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Optional System Nerves (DND & Auto-Rotate) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-feature
         android:name="android.hardware.telephony"

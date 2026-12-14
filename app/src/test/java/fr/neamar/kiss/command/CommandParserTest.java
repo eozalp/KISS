@@ -98,6 +98,8 @@ public class CommandParserTest {
         assertThat(ActionGardenCatalog.suggestTrigger("WhatsApp"), is("wa"));
         assertThat(ActionGardenCatalog.suggestTrigger("Telegram"), is("tg"));
         assertThat(ActionGardenCatalog.suggestTrigger("Obsidian"), is("obs"));
+        assertThat(ActionGardenCatalog.prettifyActivityName("QrScannerActivity"), is("Qr Scanner"));
+        assertThat(ActionGardenCatalog.prettifyActivityName("DownloadsScreen"), is("Downloads"));
     }
 
     @Test

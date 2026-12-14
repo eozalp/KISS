@@ -137,6 +137,8 @@ public class ActionGardenActivity extends AppCompatActivity {
                 {FILTER_ACTIVE, getString(R.string.garden_cat_active)},
                 {Category.SYSTEM.name(), getString(R.string.garden_cat_system)},
                 {Category.APP_SHORTCUTS.name(), getString(R.string.garden_cat_shortcuts)},
+                {Category.DEEP_SCREENS.name(), getString(R.string.garden_cat_deep_screens)},
+                {Category.MEDIA_PLAY.name(), getString(R.string.garden_cat_media_play)},
                 {Category.MACROS.name(), getString(R.string.garden_cat_macros)},
                 {Category.EVERYDAY.name(), getString(R.string.garden_cat_everyday)},
                 {Category.SEND_TO_APP.name(), getString(R.string.garden_cat_send)},
