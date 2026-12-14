@@ -84,8 +84,8 @@ public class NotificationResult extends Result<NotificationPojo> {
                 quick2.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
                 quick2.setVisibility(View.VISIBLE);
                 quick2.setOnClickListener(v -> {
-                    if (NotificationListener.dismissNotification(pojo.notificationKey) && context instanceof MainActivity) {
-                        ((MainActivity) context).updateSearchRecords();
+                    if (NotificationListener.dismissNotification(pojo.notificationKey) && context instanceof fr.neamar.kiss.MainActivity) {
+                        ((fr.neamar.kiss.MainActivity) context).updateSearchRecords();
                     }
                 });
             } else {

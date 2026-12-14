@@ -153,7 +153,7 @@ public class MessageResult extends Result<MessagePojo> {
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isEmptyNotice) {
             adapter.add(new ListPopup.Item(context, R.string.files_menu_peek));
-            String otp = OtpExtractor.extractOtp(pojo.body);
+            String otp = OtpExtractor.extract(pojo.getName(), pojo.body);
             if (otp != null) {
                 adapter.add(new ListPopup.Item(context, R.string.messages_menu_copy_otp));
             }
@@ -169,7 +169,7 @@ public class MessageResult extends Result<MessagePojo> {
             openPreview(context);
             return true;
         } else if (stringId == R.string.messages_menu_copy_otp) {
-            String otp = OtpExtractor.extractOtp(pojo.body);
+            String otp = OtpExtractor.extract(pojo.getName(), pojo.body);
             if (otp != null) {
                 ClipboardUtils.setClipboard(context, otp);
                 Toast.makeText(context, context.getString(R.string.messages_otp_copied, otp), Toast.LENGTH_SHORT).show();
