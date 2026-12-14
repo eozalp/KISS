@@ -497,7 +497,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 if (suppressActionTextWatcher) {
                     return;
                 }
-                handleActionModeTextChange(s.toString());
+                handleActionModeTextChange(s);
             }
         });
 
@@ -1226,7 +1226,8 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         vesselDivider.setVisibility(expanded ? View.VISIBLE : View.GONE);
     }
 
-    private void handleActionModeTextChange(@NonNull String raw) {
+    private void handleActionModeTextChange(@NonNull android.text.Editable editable) {
+        String raw = editable.toString();
         if (!actionModeActive) {
             if (adapter == null || adapter.getCount() <= 0) {
                 return;
@@ -1243,8 +1244,14 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 actionModeActive = true;
                 actionModeBaseQuery = base;
                 if (normalizedFromDoubleSpace) {
-                    setSearchTextSilent(base + " .");
+                    suppressActionTextWatcher = true;
+                    try {
+                        editable.replace(editable.length() - 1, editable.length(), ".");
+                    } finally {
+                        suppressActionTextWatcher = false;
+                    }
                 }
+                temporarilyDisableTranscriptMode();
                 adapter.setSpotlightOffset(0);
                 if (zenGlanceController != null) {
                     zenGlanceController.tickHaptic(searchEditText);
@@ -1261,21 +1268,22 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         }
         if (raw.length() > prefix.length()) {
             char ch = Character.toLowerCase(raw.charAt(prefix.length()));
+            // Mutate Editable in-place (NEVER call setText synchronously inside afterTextChanged!)
+            suppressActionTextWatcher = true;
+            try {
+                editable.delete(prefix.length(), editable.length());
+            } finally {
+                suppressActionTextWatcher = false;
+            }
+
             if ((ch == 'k' || ch == 'j') && adapter != null && adapter.getCount() > 0) {
                 int curOffset = adapter.getSpotlightOffset();
                 int nextOffset = (ch == 'k')
                         ? Math.min(adapter.getCount() - 1, curOffset + 1)
                         : Math.max(0, curOffset - 1);
+                temporarilyDisableTranscriptMode();
                 adapter.setSpotlightOffset(nextOffset);
-                int targetPos = adapter.getSpotlightPosition();
-                if (targetPos >= 0) {
-                    if (adapter.isGridMode() && resultGrid != null) {
-                        resultGrid.smoothScrollToPosition(targetPos);
-                    } else if (list != null) {
-                        list.smoothScrollToPosition(targetPos);
-                    }
-                }
-                setSearchTextSilent(prefix);
+                scrollSpotlightIntoView();
                 if (zenGlanceController != null) {
                     zenGlanceController.tickHaptic(searchEditText);
                 }
@@ -1284,16 +1292,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
             if (ch >= '1' && ch <= '5' && adapter != null && adapter.getCount() > 0) {
                 int idx = Math.min(adapter.getCount() - 1, ch - '1');
+                temporarilyDisableTranscriptMode();
                 adapter.setSpotlightOffset(idx);
-                int targetPos = adapter.getSpotlightPosition();
-                if (targetPos >= 0) {
-                    if (adapter.isGridMode() && resultGrid != null) {
-                        resultGrid.smoothScrollToPosition(targetPos);
-                    } else if (list != null) {
-                        list.smoothScrollToPosition(targetPos);
-                    }
-                }
-                setSearchTextSilent(prefix);
+                scrollSpotlightIntoView();
                 if (zenGlanceController != null) {
                     zenGlanceController.tickHaptic(searchEditText);
                 }
@@ -1302,16 +1303,40 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
             for (Result.QuickAction action : activeQuickActions) {
                 if (action.key == ch) {
-                    exitActionMode(true);
+                    final Runnable toRun = action.run;
+                    exitActionMode(false);
+                    suppressActionTextWatcher = true;
+                    try {
+                        editable.replace(0, editable.length(), actionModeBaseQuery);
+                    } finally {
+                        suppressActionTextWatcher = false;
+                    }
                     if (zenGlanceController != null) {
                         zenGlanceController.tickHaptic(searchEditText);
                     }
-                    action.run.run();
+                    searchEditText.post(toRun);
                     return;
                 }
             }
-            // Ignore unbound key while staying cleanly latched in Action Mode
-            setSearchTextSilent(prefix);
+        }
+    }
+
+    private void scrollSpotlightIntoView() {
+        if (adapter == null) return;
+        int targetPos = adapter.getSpotlightPosition();
+        if (targetPos < 0 || targetPos >= adapter.getCount()) return;
+        if (adapter.isGridMode() && resultGrid != null) {
+            resultGrid.post(() -> {
+                if (targetPos < adapter.getCount()) {
+                    resultGrid.setSelection(targetPos);
+                }
+            });
+        } else if (list != null) {
+            list.post(() -> {
+                if (targetPos < adapter.getCount()) {
+                    list.setSelection(targetPos);
+                }
+            });
         }
     }
 
@@ -1388,40 +1413,45 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         });
         actionHintContent.addView(rankBadge);
 
-        // Compact [smart icon + single letter key] chips
+        // Ultra-compact 34dp icon tiles with corner key letter so ALL actions fit on screen at once!
+        int tileSz = Math.round(34 * d);
+        int iconSz = Math.round(16 * d);
         for (Result.QuickAction action : activeQuickActions) {
-            android.widget.LinearLayout chip = new android.widget.LinearLayout(this);
-            chip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            chip.setBackgroundResource(R.drawable.bg_dot_chip);
-            chip.setPadding(Math.round(8 * d), Math.round(5 * d), Math.round(8 * d), Math.round(5 * d));
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(chip, action.tooltip);
-            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-            clp.setMarginEnd(gap);
-            chip.setLayoutParams(clp);
+            android.widget.FrameLayout tile = new android.widget.FrameLayout(this);
+            tile.setBackgroundResource(R.drawable.bg_dot_chip);
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(tile, action.tooltip);
+            android.widget.LinearLayout.LayoutParams tlp = new android.widget.LinearLayout.LayoutParams(tileSz, tileSz);
+            tlp.setMarginEnd(Math.round(5 * d));
+            tile.setLayoutParams(tlp);
 
             ImageView icon = new ImageView(this);
-            icon.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Math.round(15 * d), Math.round(15 * d)));
+            android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(
+                    iconSz, iconSz, android.view.Gravity.TOP | android.view.Gravity.START);
+            ilp.setMargins(Math.round(6 * d), Math.round(5 * d), 0, 0);
+            icon.setLayoutParams(ilp);
             icon.setImageResource(action.iconRes);
             icon.setColorFilter(primary, android.graphics.PorterDuff.Mode.SRC_IN);
-            chip.addView(icon);
+            tile.addView(icon);
 
             TextView key = new TextView(this);
             key.setText(String.valueOf(action.key));
-            key.setTextSize(12f);
+            key.setTextSize(9.5f);
             key.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
             key.setTextColor(primary);
-            key.setPadding(Math.round(5 * d), 0, 0, 0);
-            chip.addView(key);
+            android.widget.FrameLayout.LayoutParams klp = new android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.BOTTOM | android.view.Gravity.END);
+            klp.setMargins(0, 0, Math.round(4 * d), Math.round(2 * d));
+            key.setLayoutParams(klp);
+            tile.addView(key);
 
-            fr.neamar.kiss.ui.KineticMotion.attachPressCompression(chip, prefs);
-            chip.setOnClickListener(v -> {
+            fr.neamar.kiss.ui.KineticMotion.attachPressCompression(tile, prefs);
+            tile.setOnClickListener(v -> {
                 exitActionMode(true);
                 action.run.run();
             });
-            actionHintContent.addView(chip);
+            actionHintContent.addView(tile);
         }
 
         if (actionHintBar.getVisibility() != View.VISIBLE) {
@@ -1657,40 +1687,57 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             dotStripPopulated = true;
             android.widget.LinearLayout row = findViewById(R.id.dotQuickStripContent);
             if (row != null) {
+                int[] icons = new int[]{
+                        R.drawable.ic_file_folder,
+                        R.drawable.ic_message,
+                        R.drawable.ic_action_peek,
+                        R.drawable.ic_timer,
+                        R.drawable.ic_smart_edit,
+                        R.drawable.setting_volume,
+                        R.drawable.ic_smart_copy,
+                        R.drawable.ic_smart_beam,
+                        R.drawable.ic_smart_qr,
+                        R.drawable.ic_shortcut_pin,
+                        R.drawable.setting_info
+                };
                 String[][] chips = new String[][]{
                         {".f", "Files"},
-                        {".s", "Msgs"},
-                        {".n", "Notifs"},
-                        {".c", "Cal"},
+                        {".s", "Messages"},
+                        {".n", "Notifications"},
+                        {".c", "Calendar"},
                         {".i", "Notes"},
                         {".m", "Media"},
-                        {".v", "Clip"},
-                        {".drop", "Drop"},
-                        {".qr", "QR"},
-                        {".pin", "Pin"},
+                        {".v", "Clipboard"},
+                        {".drop", "Wi-Fi Drop"},
+                        {".qr", "QR Code"},
+                        {".pin", "Pin Thought"},
                         {".h", "Help"}
                 };
                 float density = getResources().getDisplayMetrics().density;
-                int padH = Math.round(12 * density);
-                int padV = Math.round(6 * density);
-                int gap = Math.round(6 * density);
+                int tileSz = Math.round(34 * density);
+                int iconSz = Math.round(16 * density);
+                int gap = Math.round(5 * density);
                 int primary = UIColors.getPrimaryColor(this);
-                for (String[] pair : chips) {
-                    TextView chip = new TextView(this);
-                    String chipLabel = pair[0] + " " + pair[1];
-                    chip.setText(chipLabel);
-                    chip.setTextSize(12f);
-                    chip.setTextColor(primary);
-                    chip.setBackgroundResource(R.drawable.bg_dot_chip);
-                    chip.setPadding(padH, padV, padH, padV);
-                    android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
-                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+                for (int i = 0; i < chips.length; i++) {
+                    final String[] pair = chips[i];
+                    android.widget.FrameLayout tile = new android.widget.FrameLayout(this);
+                    tile.setBackgroundResource(R.drawable.bg_dot_chip);
+                    androidx.appcompat.widget.TooltipCompat.setTooltipText(tile, pair[0] + " " + pair[1]);
+                    android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(tileSz, tileSz);
                     lp.setMarginEnd(gap);
-                    chip.setLayoutParams(lp);
+                    tile.setLayoutParams(lp);
+
+                    ImageView icon = new ImageView(this);
+                    android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(
+                            iconSz, iconSz, android.view.Gravity.CENTER);
+                    icon.setLayoutParams(ilp);
+                    icon.setImageResource(icons[i]);
+                    icon.setColorFilter(primary, android.graphics.PorterDuff.Mode.SRC_IN);
+                    tile.addView(icon);
+
                     final String prefix = pair[0] + " ";
-                    fr.neamar.kiss.ui.KineticMotion.attachPressCompression(chip, prefs);
-                    chip.setOnClickListener(v -> {
+                    fr.neamar.kiss.ui.KineticMotion.attachPressCompression(tile, prefs);
+                    tile.setOnClickListener(v -> {
                         if (zenGlanceController != null) {
                             zenGlanceController.tickHaptic(v);
                         }
@@ -1704,7 +1751,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         searchEditText.setSelection(prefix.length());
                         showKeyboard();
                     });
-                    row.addView(chip);
+                    row.addView(tile);
                 }
             }
         }
