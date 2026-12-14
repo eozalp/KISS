@@ -182,7 +182,7 @@ public class SettingsActivity extends AppCompatActivity implements SharedPrefere
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.help) {
             Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setData(Uri.parse("http://help.kisslauncher.com"));
+            intent.setData(Uri.parse("https://github.com/eozalp/KISS/blob/master/docs/COMMANDS.md"));
             try {
                 startActivity(intent);
             } catch (ActivityNotFoundException e) {
