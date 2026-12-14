@@ -1,12 +1,13 @@
 package fr.neamar.kiss.command;
 
 import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -75,23 +76,37 @@ public final class FileBeamServer {
         String url = "http://" + ip + ":" + port + "/" + encodedName;
         ClipboardUtils.setClipboard(context, url);
 
-        String message = context.getString(
-                R.string.files_beam_message,
-                file.getName(),
-                FilesProvider.formatFileSize(file.length()),
-                url
-        );
+        fr.neamar.kiss.ui.QuickLookSheet.GlassSheet sheet = fr.neamar.kiss.ui.QuickLookSheet.createSheet(
+                context,
+                context.getString(R.string.files_menu_beam),
+                file.getName() + " • " + FilesProvider.formatFileSize(file.length()));
 
-        new MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.files_menu_beam)
-                .setMessage(message)
-                .setPositiveButton(R.string.files_beam_copy_url, (d, w) -> {
-                    ClipboardUtils.setClipboard(context, url);
-                    Toast.makeText(context, R.string.files_beam_copied, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(android.R.string.cancel, (d, w) -> server.stop())
-                .setOnDismissListener(d -> server.stop())
-                .show();
+        TextView urlCard = new TextView(context);
+        urlCard.setText(url);
+        urlCard.setTypeface(Typeface.MONOSPACE);
+        urlCard.setTextColor(0xF0FFFFFF);
+        urlCard.setTextSize(14f);
+        urlCard.setTextIsSelectable(true);
+        int pad = Math.round(16 * context.getResources().getDisplayMetrics().density);
+        urlCard.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setColor(0x4D000000);
+        bg.setStroke(Math.round(context.getResources().getDisplayMetrics().density), 0x1AFFFFFF);
+        bg.setCornerRadius(Math.round(18 * context.getResources().getDisplayMetrics().density));
+        urlCard.setBackground(bg);
+        sheet.body.addView(urlCard);
+
+        sheet.addActionPill(context.getString(R.string.files_beam_copy_url), true, () -> {
+            ClipboardUtils.setClipboard(context, url);
+            Toast.makeText(context, R.string.files_beam_copied, Toast.LENGTH_SHORT).show();
+        });
+        sheet.addActionPill(context.getString(android.R.string.cancel), false, () -> {
+            server.stop();
+            sheet.dialog.dismiss();
+        });
+        sheet.dialog.setOnDismissListener(d -> server.stop());
+        sheet.show();
     }
 
     private int start() {

@@ -1,27 +1,36 @@
 package fr.neamar.kiss.ui;
 
+import android.app.Dialog;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.pdf.PdfRenderer;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
-import android.widget.Button;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -31,10 +40,8 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
+import androidx.core.graphics.ColorUtils;
 import androidx.preference.PreferenceManager;
-
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.io.IOException;
@@ -51,6 +58,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import fr.neamar.kiss.R;
+import fr.neamar.kiss.UIColors;
 import fr.neamar.kiss.command.FileBeamServer;
 import fr.neamar.kiss.command.NotesStore;
 import fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider;
@@ -58,11 +66,9 @@ import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.Log;
 
 /**
- * Zero-Wall Lazy Glass Quick Look Engine.
- * Lazily streams Videos (TextureView + hardware MediaPlayer), Audio (MediaPlayer disk stream),
- * PDFs (PdfRenderer single-page stream), Images (downsampled), Giant Text/Code (RandomAccessFile 8KB chunks),
- * ZIP contents, APK metadata, and in-place text micro-expands (.n, .i, .v) right on glass.
- * Zero external dependencies; all native resources explicitly released on dismiss.
+ * Sculpted Frosted-Glass Bottom Sheet for Zero-Wall Lazy Quick Look.
+ * Lazily streams Videos, Audio, PDFs, Images, Chunked Text/Code, ZIPs, APKs,
+ * and in-place text micro-expands (.n, .i, .v) with a thumb-reachable horizontal pill dock.
  */
 public final class QuickLookSheet {
     private static final String TAG = "QuickLookSheet";
@@ -79,52 +85,159 @@ public final class QuickLookSheet {
     private QuickLookSheet() {
     }
 
+    public static final class GlassSheet {
+        public final Dialog dialog;
+        public final View root;
+        public final TextView titleView;
+        public final TextView subtitleView;
+        public final FrameLayout body;
+        public final LinearLayout actions;
+        private final Context context;
+        private final SharedPreferences prefs;
+
+        private GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
+            this.context = context;
+            this.prefs = PreferenceManager.getDefaultSharedPreferences(context);
+            this.dialog = new Dialog(context);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+            View wrapper = LayoutInflater.from(context).inflate(R.layout.sheet_quick_look, null, false);
+            this.root = wrapper;
+            this.titleView = wrapper.findViewById(R.id.quickLookTitle);
+            this.subtitleView = wrapper.findViewById(R.id.quickLookSubtitle);
+            this.body = wrapper.findViewById(R.id.quickLookBody);
+            this.actions = wrapper.findViewById(R.id.quickLookActions);
+            View closeBtn = wrapper.findViewById(R.id.quickLookClose);
+
+            titleView.setText(title);
+            if (subtitle.isEmpty()) {
+                subtitleView.setVisibility(View.GONE);
+            } else {
+                subtitleView.setText(subtitle);
+            }
+            closeBtn.setOnClickListener(v -> dialog.dismiss());
+            KineticMotion.attachPressCompression(closeBtn, prefs);
+
+            dialog.setContentView(wrapper);
+            dialog.setCanceledOnTouchOutside(true);
+
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                window.setGravity(Gravity.BOTTOM);
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+                window.setDimAmount(0.55f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                    window.setBackgroundBlurRadius(36);
+                }
+            }
+        }
+
+        public void addActionPill(@NonNull String label, boolean primary, @NonNull Runnable onClick) {
+            TextView pill = new TextView(context);
+            pill.setText(label);
+            pill.setGravity(Gravity.CENTER);
+            pill.setSingleLine(true);
+            pill.setTextSize(13f);
+            pill.setTypeface(Typeface.DEFAULT_BOLD);
+            int padH = dp(context, 12);
+            int padV = dp(context, 10);
+            pill.setPadding(padH, padV, padH, padV);
+
+            if (primary) {
+                int accent = UIColors.getPrimaryColor(context);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setShape(GradientDrawable.RECTANGLE);
+                bg.setColor(ColorUtils.setAlphaComponent(accent, 52));
+                bg.setStroke(dp(context, 1), ColorUtils.setAlphaComponent(accent, 130));
+                bg.setCornerRadius(dp(context, 20));
+                pill.setBackground(bg);
+                pill.setTextColor(0xFFF5FFFFFF);
+            } else {
+                pill.setBackgroundResource(R.drawable.bg_glass_action_pill);
+                pill.setTextColor(0xE0FFFFFF);
+            }
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (actions.getChildCount() > 0) {
+                lp.setMarginStart(dp(context, 8));
+            }
+            pill.setLayoutParams(lp);
+            KineticMotion.attachPressCompression(pill, prefs);
+            pill.setOnClickListener(v -> onClick.run());
+            actions.addView(pill);
+        }
+
+        public void show() {
+            dialog.show();
+            long dur = KineticMotion.duration(context, prefs, 190L);
+            if (dur > 0L) {
+                root.setAlpha(0f);
+                root.setTranslationY(dp(context, 28));
+                root.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(dur)
+                        .setInterpolator(KineticMotion.EASE_OUT)
+                        .start();
+            }
+        }
+    }
+
+    @NonNull
+    public static GlassSheet createSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
+        return new GlassSheet(context, title, subtitle);
+    }
+
     /**
      * In-place micro-expand for long Notifications (.n), Quick Notes (.i), and Clipboard (.v).
      */
     public static void showTextPeek(
             @NonNull Context context,
             @NonNull String title,
-            @NonNull String body,
+            @NonNull String bodyText,
             @Nullable Runnable onShare) {
-        int pad = dp(context, 18);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        GlassSheet sheet = new GlassSheet(context, title, "");
 
         ScrollView scroll = new ScrollView(context);
-        scroll.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 260)));
+        scroll.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 250)));
+        scroll.setBackground(makeStageBg(context));
+        int pad = dp(context, 14);
+        scroll.setPadding(pad, pad, pad, pad);
 
         TextView text = new TextView(context);
-        text.setText(body);
+        text.setText(bodyText);
+        text.setTextColor(0xE8FFFFFF);
         text.setTextSize(14f);
         text.setLineSpacing(dp(context, 3), 1f);
         text.setTextIsSelectable(true);
         scroll.addView(text);
-        root.addView(scroll);
+        sheet.body.addView(scroll);
 
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
-                .setTitle(title)
-                .setView(root)
-                .setPositiveButton(R.string.files_peek_copy, (d, w) -> {
-                    ClipboardUtils.setClipboard(context, body);
-                    Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
-                })
-                .setNeutralButton(R.string.files_peek_pin, (d, w) -> {
-                    String firstLine = body.split("\\r?\\n")[0].trim();
-                    if (firstLine.length() > 72) {
-                        firstLine = firstLine.substring(0, 72) + "…";
-                    }
-                    ZenGlanceController.setPinnedThought(
-                            PreferenceManager.getDefaultSharedPreferences(context), firstLine);
-                    Toast.makeText(context, R.string.mindful_pin_saved, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(android.R.string.ok, null);
+        sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
+            ClipboardUtils.setClipboard(context, bodyText);
+            Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
+            sheet.dialog.dismiss();
+        });
+        sheet.addActionPill(context.getString(R.string.files_peek_pin), false, () -> {
+            String firstLine = bodyText.split("\\r?\\n")[0].trim();
+            if (firstLine.length() > 72) {
+                firstLine = firstLine.substring(0, 72) + "…";
+            }
+            ZenGlanceController.setPinnedThought(
+                    PreferenceManager.getDefaultSharedPreferences(context), firstLine);
+            Toast.makeText(context, R.string.mindful_pin_saved, Toast.LENGTH_SHORT).show();
+            sheet.dialog.dismiss();
+        });
         if (onShare != null) {
-            builder.setNegativeButton(R.string.files_menu_share, (d, w) -> onShare.run());
+            sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+                sheet.dialog.dismiss();
+                onShare.run();
+            });
         }
-        builder.show();
+        sheet.show();
     }
 
     /**
@@ -166,35 +279,38 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 16);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        GlassSheet sheet = new GlassSheet(context, file.getName(), FilesProvider.formatFileSize(file.length()) + " • PDF");
+
+        LinearLayout stage = new LinearLayout(context);
+        stage.setOrientation(LinearLayout.VERTICAL);
 
         ImageView pageView = new ImageView(context);
         pageView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 360)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 340)));
         pageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        pageView.setBackgroundColor(0xFFF5F5F5);
-        clipRounded(pageView, dp(context, 14));
-        root.addView(pageView);
+        pageView.setBackgroundColor(0xFFF6F6F4);
+        clipRounded(pageView, dp(context, 18));
+        stage.addView(pageView);
 
         LinearLayout nav = new LinearLayout(context);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(0, dp(context, 10), 0, 0);
 
-        Button prevBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        prevBtn.setText("←");
+        TextView prevBtn = makeMiniControlPill(context, "←");
         TextView pageLabel = new TextView(context);
-        pageLabel.setPadding(dp(context, 16), 0, dp(context, 16), 0);
+        pageLabel.setPadding(dp(context, 18), 0, dp(context, 18), 0);
+        pageLabel.setTextColor(0xCCFFFFFF);
+        pageLabel.setTextSize(13f);
         pageLabel.setText(R.string.files_peek_loading);
-        Button nextBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        nextBtn.setText("→");
+        TextView nextBtn = makeMiniControlPill(context, "→");
         nav.addView(prevBtn);
         nav.addView(pageLabel);
         nav.addView(nextBtn);
-        root.addView(nav);
+        stage.addView(nav);
+        sheet.body.addView(stage);
+
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
         final PdfRenderer[] rendererHolder = new PdfRenderer[1];
         final ParcelFileDescriptor[] pfdHolder = new ParcelFileDescriptor[1];
@@ -203,9 +319,7 @@ public final class QuickLookSheet {
         final boolean[] closed = new boolean[]{false};
 
         Runnable renderPage = () -> WORKER.execute(() -> {
-            if (closed[0] || rendererHolder[0] == null) {
-                return;
-            }
+            if (closed[0] || rendererHolder[0] == null) return;
             try {
                 PdfRenderer r = rendererHolder[0];
                 int count = r.getPageCount();
@@ -225,12 +339,10 @@ public final class QuickLookSheet {
                         Bitmap old = bitmapHolder[0];
                         bitmapHolder[0] = bmp;
                         pageView.setImageBitmap(bmp);
-                        if (old != null && !old.isRecycled()) {
-                            old.recycle();
-                        }
+                        if (old != null && !old.isRecycled()) old.recycle();
                         pageLabel.setText(String.format(Locale.US, "%d / %d", idx + 1, count));
-                        prevBtn.setEnabled(idx > 0);
-                        nextBtn.setEnabled(idx < count - 1);
+                        prevBtn.setAlpha(idx > 0 ? 1f : 0.35f);
+                        nextBtn.setAlpha(idx < count - 1 ? 1f : 0.35f);
                     });
                 }
             } catch (Exception e) {
@@ -251,28 +363,19 @@ public final class QuickLookSheet {
             }
         });
 
-        AlertDialog dialog = buildFileDialog(context, file, mimeType, root, onOpen, onShare);
-        dialog.setOnDismissListener(d -> {
+        sheet.dialog.setOnDismissListener(d -> {
             closed[0] = true;
             WORKER.execute(() -> {
                 if (rendererHolder[0] != null) {
-                    try {
-                        rendererHolder[0].close();
-                    } catch (Exception ignored) {
-                    }
+                    try { rendererHolder[0].close(); } catch (Exception ignored) {}
                 }
                 if (pfdHolder[0] != null) {
-                    try {
-                        pfdHolder[0].close();
-                    } catch (IOException ignored) {
-                    }
+                    try { pfdHolder[0].close(); } catch (IOException ignored) {}
                 }
-                if (bitmapHolder[0] != null && !bitmapHolder[0].isRecycled()) {
-                    bitmapHolder[0].recycle();
-                }
+                if (bitmapHolder[0] != null && !bitmapHolder[0].isRecycled()) bitmapHolder[0].recycle();
             });
         });
-        dialog.show();
+        sheet.show();
 
         WORKER.execute(() -> {
             try {
@@ -291,36 +394,43 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 16);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        GlassSheet sheet = new GlassSheet(context, file.getName(), FilesProvider.formatFileSize(file.length()) + " • Video");
+
+        LinearLayout stage = new LinearLayout(context);
+        stage.setOrientation(LinearLayout.VERTICAL);
 
         TextureView textureView = new TextureView(context);
         textureView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 250)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 240)));
         clipRounded(textureView, dp(context, 18));
-        root.addView(textureView);
+        stage.addView(textureView);
 
         SeekBar scrubber = new SeekBar(context);
         scrubber.setPadding(0, dp(context, 10), 0, dp(context, 4));
-        root.addView(scrubber);
+        stage.addView(scrubber);
 
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER_VERTICAL);
 
-        Button playPause = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        playPause.setText("❚❚");
-        Button muteBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        muteBtn.setText("🔊");
+        TextView playPause = makeMiniControlPill(context, "❚❚");
+        TextView muteBtn = makeMiniControlPill(context, "🔊");
+        LinearLayout.LayoutParams muteLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        muteLp.setMarginStart(dp(context, 8));
+        muteBtn.setLayoutParams(muteLp);
         TextView timeView = new TextView(context);
         timeView.setText("00:00");
+        timeView.setTextColor(0xB3FFFFFF);
+        timeView.setTextSize(12f);
         timeView.setPadding(dp(context, 12), 0, 0, 0);
         controls.addView(playPause);
         controls.addView(muteBtn);
         controls.addView(timeView);
-        root.addView(controls);
+        stage.addView(controls);
+        sheet.body.addView(stage);
+
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
         final MediaPlayer[] playerHolder = new MediaPlayer[1];
         final Surface[] surfaceHolder = new Surface[1];
@@ -329,9 +439,7 @@ public final class QuickLookSheet {
 
         final Runnable[] progressTicker = new Runnable[1];
         progressTicker[0] = () -> {
-            if (dismissed[0] || playerHolder[0] == null) {
-                return;
-            }
+            if (dismissed[0] || playerHolder[0] == null) return;
             try {
                 MediaPlayer mp = playerHolder[0];
                 if (mp.isPlaying()) {
@@ -341,17 +449,14 @@ public final class QuickLookSheet {
                     scrubber.setProgress(pos);
                     timeView.setText(formatDuration(pos) + " / " + formatDuration(dur));
                 }
-            } catch (IllegalStateException ignored) {
-            }
+            } catch (IllegalStateException ignored) {}
             MAIN.postDelayed(progressTicker[0], 350L);
         };
 
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
-            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture st, int width, int height) {
-                if (dismissed[0]) {
-                    return;
-                }
+            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture st, int w, int h) {
+                if (dismissed[0]) return;
                 Surface surface = new Surface(st);
                 surfaceHolder[0] = surface;
                 try {
@@ -375,18 +480,9 @@ public final class QuickLookSheet {
                 }
             }
 
-            @Override
-            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture st, int w, int h) {
-            }
-
-            @Override
-            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture st) {
-                return true;
-            }
-
-            @Override
-            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture st) {
-            }
+            @Override public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture st, int w, int h) {}
+            @Override public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture st) { return true; }
+            @Override public void onSurfaceTextureUpdated(@NonNull SurfaceTexture st) {}
         });
 
         View.OnClickListener togglePlay = v -> {
@@ -400,8 +496,7 @@ public final class QuickLookSheet {
                     mp.start();
                     playPause.setText("❚❚");
                 }
-            } catch (IllegalStateException ignored) {
-            }
+            } catch (IllegalStateException ignored) {}
         };
         textureView.setOnClickListener(togglePlay);
         playPause.setOnClickListener(togglePlay);
@@ -417,31 +512,18 @@ public final class QuickLookSheet {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
                 if (fromUser && playerHolder[0] != null) {
-                    try {
-                        playerHolder[0].seekTo(progress);
-                    } catch (IllegalStateException ignored) {
-                    }
+                    try { playerHolder[0].seekTo(progress); } catch (IllegalStateException ignored) {}
                 }
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
         });
 
-        AlertDialog dialog = buildFileDialog(context, file, mimeType, root, onOpen, onShare);
-        dialog.setOnDismissListener(d -> {
+        sheet.dialog.setOnDismissListener(d -> {
             dismissed[0] = true;
             MAIN.removeCallbacks(progressTicker[0]);
             if (playerHolder[0] != null) {
-                try {
-                    playerHolder[0].stop();
-                } catch (IllegalStateException ignored) {
-                }
+                try { playerHolder[0].stop(); } catch (IllegalStateException ignored) {}
                 playerHolder[0].release();
                 playerHolder[0] = null;
             }
@@ -450,7 +532,7 @@ public final class QuickLookSheet {
                 surfaceHolder[0] = null;
             }
         });
-        dialog.show();
+        sheet.show();
     }
 
     private static void showAudioStream(
@@ -459,44 +541,46 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 18);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
-
-        TextView meta = new TextView(context);
         File parentDir = file.getParentFile();
         String folderName = parentDir != null ? parentDir.getName() : "/";
-        String metaText = FilesProvider.formatFileSize(file.length()) + " • " + folderName;
-        meta.setText(metaText);
-        meta.setTextSize(13f);
-        meta.setAlpha(0.7f);
-        root.addView(meta);
+        GlassSheet sheet = new GlassSheet(context, file.getName(),
+                FilesProvider.formatFileSize(file.length()) + " • " + folderName);
+
+        LinearLayout stage = new LinearLayout(context);
+        stage.setOrientation(LinearLayout.VERTICAL);
+        stage.setBackground(makeStageBg(context));
+        int pad = dp(context, 16);
+        stage.setPadding(pad, pad, pad, pad);
 
         SeekBar scrubber = new SeekBar(context);
-        scrubber.setPadding(0, dp(context, 14), 0, dp(context, 6));
-        root.addView(scrubber);
-
-        LinearLayout controls = new LinearLayout(context);
-        controls.setOrientation(LinearLayout.HORIZONTAL);
-        controls.setGravity(Gravity.CENTER);
-
-        Button back10 = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        back10.setText("-10s");
-        Button playPause = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        playPause.setText("❚❚");
-        Button fwd10 = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        fwd10.setText("+10s");
-        controls.addView(back10);
-        controls.addView(playPause);
-        controls.addView(fwd10);
-        root.addView(controls);
+        stage.addView(scrubber);
 
         TextView timeView = new TextView(context);
         timeView.setGravity(Gravity.CENTER);
         timeView.setText("00:00");
+        timeView.setTextColor(0xB3FFFFFF);
         timeView.setTextSize(12f);
-        root.addView(timeView);
+        timeView.setPadding(0, dp(context, 4), 0, dp(context, 10));
+        stage.addView(timeView);
+
+        LinearLayout controls = new LinearLayout(context);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setGravity(Gravity.CENTER);
+        TextView back10 = makeMiniControlPill(context, "-10s");
+        TextView playPause = makeMiniControlPill(context, "❚❚");
+        LinearLayout.LayoutParams midLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        midLp.setMarginStart(dp(context, 12));
+        midLp.setMarginEnd(dp(context, 12));
+        playPause.setLayoutParams(midLp);
+        TextView fwd10 = makeMiniControlPill(context, "+10s");
+        controls.addView(back10);
+        controls.addView(playPause);
+        controls.addView(fwd10);
+        stage.addView(controls);
+        sheet.body.addView(stage);
+
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
         final MediaPlayer[] playerHolder = new MediaPlayer[1];
         final boolean[] dismissed = new boolean[]{false};
@@ -510,8 +594,7 @@ public final class QuickLookSheet {
                 scrubber.setMax(dur);
                 scrubber.setProgress(pos);
                 timeView.setText(formatDuration(pos) + " / " + formatDuration(dur));
-            } catch (IllegalStateException ignored) {
-            }
+            } catch (IllegalStateException ignored) {}
             MAIN.postDelayed(ticker[0], 300L);
         };
 
@@ -520,10 +603,7 @@ public final class QuickLookSheet {
             playerHolder[0] = mp;
             mp.setDataSource(file.getAbsolutePath());
             mp.setOnPreparedListener(ready -> {
-                if (dismissed[0]) {
-                    ready.release();
-                    return;
-                }
+                if (dismissed[0]) { ready.release(); return; }
                 scrubber.setMax(Math.max(1, ready.getDuration()));
                 ready.start();
                 MAIN.post(ticker[0]);
@@ -538,15 +618,9 @@ public final class QuickLookSheet {
             MediaPlayer mp = playerHolder[0];
             if (mp == null) return;
             try {
-                if (mp.isPlaying()) {
-                    mp.pause();
-                    playPause.setText("▶");
-                } else {
-                    mp.start();
-                    playPause.setText("❚❚");
-                }
-            } catch (IllegalStateException ignored) {
-            }
+                if (mp.isPlaying()) { mp.pause(); playPause.setText("▶"); }
+                else { mp.start(); playPause.setText("❚❚"); }
+            } catch (IllegalStateException ignored) {}
         });
         back10.setOnClickListener(v -> {
             MediaPlayer mp = playerHolder[0];
@@ -561,30 +635,20 @@ public final class QuickLookSheet {
             public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
                 if (fromUser && playerHolder[0] != null) playerHolder[0].seekTo(p);
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
         });
 
-        AlertDialog dialog = buildFileDialog(context, file, mimeType, root, onOpen, onShare);
-        dialog.setOnDismissListener(d -> {
+        sheet.dialog.setOnDismissListener(d -> {
             dismissed[0] = true;
             MAIN.removeCallbacks(ticker[0]);
             if (playerHolder[0] != null) {
-                try {
-                    playerHolder[0].stop();
-                } catch (IllegalStateException ignored) {
-                }
+                try { playerHolder[0].stop(); } catch (IllegalStateException ignored) {}
                 playerHolder[0].release();
                 playerHolder[0] = null;
             }
         });
-        dialog.show();
+        sheet.show();
     }
 
     private static void showImagePeek(
@@ -593,34 +657,37 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 16);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        GlassSheet sheet = new GlassSheet(context, file.getName(), FilesProvider.formatFileSize(file.length()));
+
+        FrameLayout stage = new FrameLayout(context);
+        stage.setBackground(makeStageBg(context));
+        int pad = dp(context, 8);
+        stage.setPadding(pad, pad, pad, pad);
 
         ImageView imgView = new ImageView(context);
-        imgView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 300)));
+        imgView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 280)));
         imgView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        clipRounded(imgView, dp(context, 18));
-        root.addView(imgView);
-
-        TextView caption = new TextView(context);
-        caption.setGravity(Gravity.CENTER);
-        caption.setPadding(0, dp(context, 8), 0, dp(context, 4));
-        caption.setTextSize(12f);
-        caption.setAlpha(0.75f);
-        caption.setText(FilesProvider.formatFileSize(file.length()));
-        root.addView(caption);
-
-        Button wallpaperBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        wallpaperBtn.setText(R.string.files_peek_set_wallpaper);
-        root.addView(wallpaperBtn);
+        clipRounded(imgView, dp(context, 14));
+        stage.addView(imgView);
+        sheet.body.addView(stage);
 
         final Bitmap[] bmpHolder = new Bitmap[1];
         final boolean[] closed = new boolean[]{false};
 
-        wallpaperBtn.setOnClickListener(v -> WORKER.execute(() -> {
+        sheet.addActionPill(context.getString(R.string.files_peek_open), true, () -> {
+            sheet.dialog.dismiss();
+            onOpen.run();
+        });
+        sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+            sheet.dialog.dismiss();
+            onShare.run();
+        });
+        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+            sheet.dialog.dismiss();
+            FileBeamServer.showBeamDialog(context, file, mimeType);
+        });
+        sheet.addActionPill(context.getString(R.string.files_peek_wallpaper_short), false, () -> WORKER.execute(() -> {
             try {
                 Bitmap full = BitmapFactory.decodeFile(file.getAbsolutePath());
                 if (full != null) {
@@ -633,14 +700,13 @@ public final class QuickLookSheet {
             }
         }));
 
-        AlertDialog dialog = buildFileDialog(context, file, mimeType, root, onOpen, onShare);
-        dialog.setOnDismissListener(d -> {
+        sheet.dialog.setOnDismissListener(d -> {
             closed[0] = true;
             if (bmpHolder[0] != null && !bmpHolder[0].isRecycled()) {
                 bmpHolder[0].recycle();
             }
         });
-        dialog.show();
+        sheet.show();
 
         WORKER.execute(() -> {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -662,9 +728,11 @@ public final class QuickLookSheet {
                 }
                 bmpHolder[0] = decoded;
                 if (decoded != null) {
+                    imgView.setAlpha(0f);
                     imgView.setImageBitmap(decoded);
+                    imgView.animate().alpha(1f).setDuration(140).start();
                 }
-                caption.setText(dimText);
+                sheet.subtitleView.setText(dimText);
             });
         });
     }
@@ -676,41 +744,40 @@ public final class QuickLookSheet {
             @NonNull String ext,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 16);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        GlassSheet sheet = new GlassSheet(context, file.getName(),
+                FilesProvider.formatFileSize(file.length()) + " • " + ext.toUpperCase(Locale.ROOT));
+
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
 
         ScrollView scroll = new ScrollView(context);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 300)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 280)));
+        scroll.setBackground(makeStageBg(context));
+        int pad = dp(context, 14);
+        scroll.setPadding(pad, pad, pad, pad);
 
         TextView textView = new TextView(context);
+        textView.setTextColor(0xE8FFFFFF);
         textView.setTextSize(13f);
         textView.setLineSpacing(dp(context, 2), 1f);
         textView.setTextIsSelectable(true);
-        boolean isCode = !("txt".equals(ext) || "md".equals(ext) || "markdown".equals(ext));
-        if (isCode) {
+        if (!("txt".equals(ext) || "md".equals(ext) || "markdown".equals(ext))) {
             textView.setTypeface(Typeface.MONOSPACE);
         }
         textView.setText(R.string.files_peek_loading);
         scroll.addView(textView);
-        root.addView(scroll);
+        container.addView(scroll);
 
-        LinearLayout tools = new LinearLayout(context);
-        tools.setOrientation(LinearLayout.HORIZONTAL);
-        tools.setGravity(Gravity.CENTER);
-        Button moreBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        moreBtn.setText(R.string.files_peek_load_more);
+        TextView moreBtn = makeMiniControlPill(context, context.getString(R.string.files_peek_load_more));
+        LinearLayout.LayoutParams moreLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        moreLp.gravity = Gravity.CENTER_HORIZONTAL;
+        moreLp.topMargin = dp(context, 10);
+        moreBtn.setLayoutParams(moreLp);
         moreBtn.setVisibility(View.GONE);
-        Button copyBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        copyBtn.setText(R.string.files_peek_copy);
-        Button saveNoteBtn = new Button(context, null, android.R.attr.borderlessButtonStyle);
-        saveNoteBtn.setText(R.string.files_peek_save_note);
-        tools.addView(moreBtn);
-        tools.addView(copyBtn);
-        tools.addView(saveNoteBtn);
-        root.addView(tools);
+        container.addView(moreBtn);
+        sheet.body.addView(container);
 
         final long[] offset = new long[]{0L};
         final StringBuilder accumulated = new StringBuilder();
@@ -722,8 +789,7 @@ public final class QuickLookSheet {
                 int read = raf.read(buf);
                 if (read > 0) {
                     offset[0] += read;
-                    String chunk = new String(buf, 0, read, StandardCharsets.UTF_8);
-                    accumulated.append(chunk);
+                    accumulated.append(new String(buf, 0, read, StandardCharsets.UTF_8));
                 }
                 boolean hasMore = offset[0] < file.length();
                 String snapshot = accumulated.toString();
@@ -737,19 +803,28 @@ public final class QuickLookSheet {
         });
 
         moreBtn.setOnClickListener(v -> loadChunk.run());
-        copyBtn.setOnClickListener(v -> {
+
+        sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
             ClipboardUtils.setClipboard(context, accumulated.toString());
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
         });
-        saveNoteBtn.setOnClickListener(v -> {
+        sheet.addActionPill(context.getString(R.string.files_peek_save_note), false, () -> {
             String snippet = accumulated.toString().trim();
             if (!snippet.isEmpty()) {
                 NotesStore.appendNote(context, snippet.length() > 300 ? snippet.substring(0, 300) + "…" : snippet);
                 Toast.makeText(context, R.string.notes_saved_toast, Toast.LENGTH_SHORT).show();
             }
         });
+        sheet.addActionPill(context.getString(R.string.files_peek_open), false, () -> {
+            sheet.dialog.dismiss();
+            onOpen.run();
+        });
+        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+            sheet.dialog.dismiss();
+            FileBeamServer.showBeamDialog(context, file, mimeType);
+        });
 
-        buildFileDialog(context, file, mimeType, root, onOpen, onShare).show();
+        sheet.show();
         loadChunk.run();
     }
 
@@ -759,16 +834,26 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 16);
+        GlassSheet sheet = new GlassSheet(context, file.getName(), FilesProvider.formatFileSize(file.length()) + " • ZIP");
+
         ScrollView scroll = new ScrollView(context);
-        scroll.setPadding(pad, pad / 2, pad, pad / 2);
+        scroll.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 260)));
+        scroll.setBackground(makeStageBg(context));
+        int pad = dp(context, 14);
+        scroll.setPadding(pad, pad, pad, pad);
+
         TextView list = new TextView(context);
         list.setTypeface(Typeface.MONOSPACE);
+        list.setTextColor(0xE0FFFFFF);
         list.setTextSize(12f);
+        list.setLineSpacing(dp(context, 2), 1f);
         list.setText(R.string.files_peek_loading);
         scroll.addView(list);
+        sheet.body.addView(scroll);
 
-        buildFileDialog(context, file, mimeType, scroll, onOpen, onShare).show();
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
+        sheet.show();
 
         WORKER.execute(() -> {
             StringBuilder sb = new StringBuilder();
@@ -779,8 +864,7 @@ public final class QuickLookSheet {
                     ZipEntry e = entries.nextElement();
                     count++;
                     if (count <= 40) {
-                        sb.append(e.isDirectory() ? "📁 " : "📄 ")
-                                .append(e.getName());
+                        sb.append(e.isDirectory() ? "📁 " : "📄 ").append(e.getName());
                         if (!e.isDirectory() && e.getSize() >= 0) {
                             sb.append("  (").append(FilesProvider.formatFileSize(e.getSize())).append(")");
                         }
@@ -804,23 +888,30 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 18);
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
+        GlassSheet sheet = new GlassSheet(context, file.getName(), FilesProvider.formatFileSize(file.length()) + " • APK");
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(makeStageBg(context));
+        int pad = dp(context, 16);
+        row.setPadding(pad, pad, pad, pad);
 
         ImageView icon = new ImageView(context);
         icon.setLayoutParams(new LinearLayout.LayoutParams(dp(context, 52), dp(context, 52)));
-        root.addView(icon);
+        row.addView(icon);
 
         TextView info = new TextView(context);
         info.setPadding(dp(context, 14), 0, 0, 0);
+        info.setTextColor(0xE8FFFFFF);
         info.setTextSize(14f);
+        info.setLineSpacing(dp(context, 2), 1f);
         info.setText(FilesProvider.formatFileSize(file.length()));
-        root.addView(info);
+        row.addView(info);
+        sheet.body.addView(row);
 
-        buildFileDialog(context, file, mimeType, root, onOpen, onShare).show();
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
+        sheet.show();
 
         WORKER.execute(() -> {
             PackageManager pm = context.getPackageManager();
@@ -830,8 +921,7 @@ public final class QuickLookSheet {
                 pi.applicationInfo.publicSourceDir = file.getAbsolutePath();
                 CharSequence label = pi.applicationInfo.loadLabel(pm);
                 Drawable drawable = pi.applicationInfo.loadIcon(pm);
-                String summary = label + "\n" + pi.packageName + "\nv" + pi.versionName
-                        + " • " + FilesProvider.formatFileSize(file.length());
+                String summary = label + "\n" + pi.packageName + "\nv" + pi.versionName;
                 MAIN.post(() -> {
                     icon.setImageDrawable(drawable);
                     info.setText(summary);
@@ -846,30 +936,65 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        int pad = dp(context, 18);
+        GlassSheet sheet = new GlassSheet(context, file.getName(),
+                FilesProvider.formatFileSize(file.length()) + " • " + mimeType);
+
         TextView info = new TextView(context);
-        info.setPadding(pad, pad / 2, pad, pad / 2);
-        info.setTextSize(14f);
-        info.setText(file.getAbsolutePath() + "\n\n"
-                + FilesProvider.formatFileSize(file.length()) + " • " + mimeType);
-        buildFileDialog(context, file, mimeType, info, onOpen, onShare).show();
+        info.setBackground(makeStageBg(context));
+        int pad = dp(context, 16);
+        info.setPadding(pad, pad, pad, pad);
+        info.setTextColor(0xCCFFFFFF);
+        info.setTextSize(13f);
+        info.setText(file.getAbsolutePath());
+        sheet.body.addView(info);
+
+        addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
+        sheet.show();
     }
 
-    @NonNull
-    private static AlertDialog buildFileDialog(
+    private static void addStandardFileActions(
+            @NonNull GlassSheet sheet,
             @NonNull Context context,
             @NonNull File file,
             @NonNull String mimeType,
-            @NonNull View contentView,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        return new MaterialAlertDialogBuilder(context)
-                .setTitle(file.getName())
-                .setView(contentView)
-                .setPositiveButton(R.string.files_menu_open_with, (d, w) -> onOpen.run())
-                .setNeutralButton(R.string.files_menu_beam, (d, w) -> FileBeamServer.showBeamDialog(context, file, mimeType))
-                .setNegativeButton(R.string.files_menu_share, (d, w) -> onShare.run())
-                .create();
+        sheet.addActionPill(context.getString(R.string.files_peek_open), true, () -> {
+            sheet.dialog.dismiss();
+            onOpen.run();
+        });
+        sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+            sheet.dialog.dismiss();
+            onShare.run();
+        });
+        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+            sheet.dialog.dismiss();
+            FileBeamServer.showBeamDialog(context, file, mimeType);
+        });
+    }
+
+    @NonNull
+    private static GradientDrawable makeStageBg(@NonNull Context context) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(0x4D000000);
+        d.setStroke(dp(context, 1), 0x1AFFFFFF);
+        d.setCornerRadius(dp(context, 18));
+        return d;
+    }
+
+    @NonNull
+    private static TextView makeMiniControlPill(@NonNull Context context, @NonNull String label) {
+        TextView btn = new TextView(context);
+        btn.setText(label);
+        btn.setTextColor(0xF0FFFFFF);
+        btn.setTextSize(13f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setBackgroundResource(R.drawable.bg_glass_action_pill);
+        btn.setPadding(dp(context, 16), dp(context, 7), dp(context, 16), dp(context, 7));
+        KineticMotion.attachPressCompression(btn, PreferenceManager.getDefaultSharedPreferences(context));
+        return btn;
     }
 
     private static void clipRounded(@NonNull View view, int radiusPx) {

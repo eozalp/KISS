@@ -799,6 +799,9 @@
     <string name="files_peek_load_more">Load next 8 KB…</string>
     <string name="files_peek_save_note">Save to .i</string>
     <string name="files_peek_set_wallpaper">Set as Wallpaper</string>
+    <string name="files_peek_open">Open</string>
+    <string name="files_peek_beam_short">Beam</string>
+    <string name="files_peek_wallpaper_short">Wallpaper</string>
     <string name="files_peek_wallpaper_set">Wallpaper updated</string>
     <string name="files_peek_wallpaper_failed">Unable to set wallpaper</string>
     <string name="garden_compose_macro">+ Macro</string>
