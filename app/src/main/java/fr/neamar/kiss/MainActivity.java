@@ -765,6 +765,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             cleanup.run();
         }
         minimizedDismissCleanups.clear();
+        fr.neamar.kiss.ui.QuickLookSheet.dismissAllActive();
         onBackPressedCallback.remove();
         KissApplication.getApplication(this).getDataHandler().removeMainActivity(this);
         forwarderManager.onDestroy();

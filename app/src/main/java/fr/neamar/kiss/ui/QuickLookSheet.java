@@ -109,6 +109,20 @@ public final class QuickLookSheet {
         ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(anyVisible);
     }
 
+    public static void dismissAllActive() {
+        java.util.List<java.lang.ref.WeakReference<GlassSheet>> snapshot = new java.util.ArrayList<>(ACTIVE_SHEETS);
+        ACTIVE_SHEETS.clear();
+        for (java.lang.ref.WeakReference<GlassSheet> ref : snapshot) {
+            GlassSheet sheet = ref.get();
+            if (sheet != null && sheet.dialog.isShowing()) {
+                try {
+                    sheet.dialog.dismiss();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
     private static final Set<String> TEXT_EXTENSIONS = new HashSet<>(Arrays.asList(
             "txt", "md", "markdown", "json", "xml", "csv", "log", "yml", "yaml",
             "ini", "conf", "cfg", "properties", "html", "css", "js", "ts",

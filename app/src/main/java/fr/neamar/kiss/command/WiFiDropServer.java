@@ -184,10 +184,17 @@ public final class WiFiDropServer {
 
     private void serveLoop() {
         while (running.get() && serverSocket != null && !serverSocket.isClosed()) {
-            try (Socket client = serverSocket.accept()) {
-                handleClient(client);
+            Socket client;
+            try {
+                client = serverSocket.accept();
             } catch (IOException e) {
                 break;
+            }
+            try (Socket c = client) {
+                handleClient(c);
+            } catch (IOException e) {
+                // Single dropped/speculative browser socket must NEVER kill the drop server loop
+                Log.d(TAG, "Drop client socket closed early");
             }
         }
         stop();
@@ -218,7 +225,7 @@ public final class WiFiDropServer {
                 String v = headerLine.substring(colon + 1).trim();
                 if ("content-length".equals(k)) {
                     try {
-                        contentLength = Long.parseLong(v);
+                        contentLength = Math.max(0L, Long.parseLong(v));
                     } catch (NumberFormatException ignored) {
                     }
                 }
@@ -250,25 +257,8 @@ public final class WiFiDropServer {
                 name = "drop_" + System.currentTimeMillis();
             }
             name = sanitizeFileName(name);
-            File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            if (!dlDir.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                dlDir.mkdirs();
-            }
-            File outFile = uniqueFile(dlDir, name);
-            long remaining = contentLength;
-            byte[] buf = new byte[16 * 1024];
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                while (remaining > 0) {
-                    int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
-                    if (n < 0) break;
-                    fos.write(buf, 0, n);
-                    remaining -= n;
-                }
-            }
-            MediaScannerConnection.scanFile(appContext, new String[]{outFile.getAbsolutePath()}, null, null);
+            String savedName = saveUploadedStream(in, name, contentLength);
             int count = receivedCount.incrementAndGet();
-            String savedName = outFile.getName();
             MAIN.post(() -> {
                 KissApplication.getApplication(appContext).getDataHandler().reload(ProviderName.FILES);
                 if (statusView != null) {
@@ -293,12 +283,63 @@ public final class WiFiDropServer {
         out.flush();
     }
 
+    @NonNull
+    private String saveUploadedStream(@NonNull InputStream in, @NonNull String name, long contentLength) throws IOException {
+        byte[] buf = new byte[16 * 1024];
+        try {
+            File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (!dlDir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dlDir.mkdirs();
+            }
+            File outFile = uniqueFile(dlDir, name);
+            long remaining = contentLength;
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                while (remaining > 0) {
+                    int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                    if (n < 0) break;
+                    fos.write(buf, 0, n);
+                    remaining -= n;
+                }
+            }
+            MediaScannerConnection.scanFile(appContext, new String[]{outFile.getAbsolutePath()}, null, null);
+            return outFile.getName();
+        } catch (IOException directErr) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                android.content.ContentValues values = new android.content.ContentValues();
+                values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                values.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                android.net.Uri uri = appContext.getContentResolver().insert(
+                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri != null) {
+                    long remaining = contentLength;
+                    try (OutputStream os = appContext.getContentResolver().openOutputStream(uri)) {
+                        if (os != null) {
+                            while (remaining > 0) {
+                                int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                                if (n < 0) break;
+                                os.write(buf, 0, n);
+                                remaining -= n;
+                            }
+                        }
+                    }
+                    return name;
+                }
+            }
+            throw directErr;
+        }
+    }
+
     private static String readLineAscii(InputStream in) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         int b;
         while ((b = in.read()) != -1) {
             if (b == '\n') break;
-            if (b != '\r') baos.write(b);
+            if (b != '\r') {
+                if (baos.size() < 8192) {
+                    baos.write(b);
+                }
+            }
         }
         if (b == -1 && baos.size() == 0) return null;
         return new String(baos.toByteArray(), StandardCharsets.US_ASCII);

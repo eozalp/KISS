@@ -16,9 +16,9 @@ import androidx.preference.PreferenceManager;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.command.MultiTokenMatcher;
@@ -37,7 +37,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
     private static final long CACHE_TTL_MS = 60_000L;
 
     private final WeakReference<Context> contextRef;
-    private final Map<String, String> senderNameCache = new HashMap<>();
+    private final Map<String, String> senderNameCache = new ConcurrentHashMap<>();
     private volatile List<MessagePojo> cachedMessages = Collections.emptyList();
     private volatile long lastLoadedAt = 0L;
 

@@ -218,13 +218,20 @@ public final class FileBeamServer {
 
     private void serveLoop() {
         while (running.get() && serverSocket != null && !serverSocket.isClosed()) {
-            try (Socket client = serverSocket.accept()) {
-                handleClient(client);
+            Socket client;
+            try {
+                client = serverSocket.accept();
             } catch (IOException e) {
                 if (running.get()) {
                     Log.d(TAG, "Beam server closed/timed out");
                 }
                 break;
+            }
+            try (Socket c = client) {
+                handleClient(c);
+            } catch (IOException e) {
+                // Single dropped/speculative browser socket must NEVER kill the server loop
+                Log.d(TAG, "Client socket closed early");
             }
         }
         stop();

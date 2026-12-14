@@ -268,6 +268,33 @@ public final class QuickLookTools {
                     shareFileUri(appCtx, outFile, "image/jpeg");
                 });
             } catch (Exception e) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    try {
+                        android.content.ContentValues values = new android.content.ContentValues();
+                        values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName);
+                        values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/KISS");
+                        Uri mediaUri = appCtx.getContentResolver().insert(
+                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                        if (mediaUri != null) {
+                            try (java.io.OutputStream os = appCtx.getContentResolver().openOutputStream(mediaUri)) {
+                                if (os != null) copy.compress(Bitmap.CompressFormat.JPEG, 92, os);
+                            }
+                            main.post(() -> {
+                                Toast.makeText(appCtx, appCtx.getString(R.string.peek_snap_saved, fileName), Toast.LENGTH_SHORT).show();
+                                Intent intent = new Intent(Intent.ACTION_SEND);
+                                intent.setType("image/jpeg");
+                                intent.putExtra(Intent.EXTRA_STREAM, mediaUri);
+                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                Intent chooser = Intent.createChooser(intent, appCtx.getString(R.string.files_menu_share));
+                                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                try { appCtx.startActivity(chooser); } catch (Exception ignored) {}
+                            });
+                            return;
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
                 try {
                     File cacheFile = new File(appCtx.getCacheDir(), fileName);
                     try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
@@ -332,6 +359,10 @@ public final class QuickLookTools {
      * Interactive Frosted Quick Crop sheet with Free / 1:1 / 4:3 / 16:9 aspect presets.
      */
     public static void showQuickCropDialog(@NonNull Context context, @NonNull Bitmap source, @NonNull String baseName) {
+        if (source.isRecycled()) return;
+        final Bitmap workingCopy = source.copy(Bitmap.Config.ARGB_8888, false);
+        if (workingCopy == null) return;
+
         QuickLookSheet.GlassSheet sheet = QuickLookSheet.createSheet(
                 context, context.getString(R.string.peek_crop_title), "");
         float d = context.getResources().getDisplayMetrics().density;
@@ -348,7 +379,7 @@ public final class QuickLookTools {
         img.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        img.setImageBitmap(source);
+        img.setImageBitmap(workingCopy);
         stage.addView(img);
 
         CropOverlayView cropView = new CropOverlayView(context);
@@ -384,21 +415,25 @@ public final class QuickLookTools {
         sheet.body.addView(wrap);
 
         sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), true, () -> {
-            Bitmap cropped = cropFromImageView(source, img, cropView.getCropRect());
+            Bitmap cropped = cropFromImageView(workingCopy, img, cropView.getCropRect());
             if (cropped != null) {
                 shareBitmapFile(context, cropped, "crop_" + System.currentTimeMillis() + ".jpg",
                         Bitmap.CompressFormat.JPEG, 92, "image/jpeg");
-                if (cropped != source && !cropped.isRecycled()) cropped.recycle();
+                if (cropped != workingCopy && !cropped.isRecycled()) cropped.recycle();
                 sheet.dialog.dismiss();
             }
         });
         sheet.addActionIcon(R.drawable.ic_smart_save, context.getString(R.string.peek_crop_save), false, () -> {
-            Bitmap cropped = cropFromImageView(source, img, cropView.getCropRect());
+            Bitmap cropped = cropFromImageView(workingCopy, img, cropView.getCropRect());
             if (cropped != null) {
                 saveAndShareVideoSnapshot(context, cropped, baseName);
-                if (cropped != source && !cropped.isRecycled()) cropped.recycle();
+                if (cropped != workingCopy && !cropped.isRecycled()) cropped.recycle();
                 sheet.dialog.dismiss();
             }
+        });
+        sheet.dialog.setOnDismissListener(d1 -> {
+            img.setImageDrawable(null);
+            if (!workingCopy.isRecycled()) workingCopy.recycle();
         });
         sheet.show();
     }
@@ -468,9 +503,18 @@ public final class QuickLookTools {
         @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
-            if (!initialized && w > 0 && h > 0) {
+            if (w <= 0 || h <= 0) return;
+            if (!initialized) {
                 initialized = true;
                 rect.set(w * 0.12f, h * 0.12f, w * 0.88f, h * 0.88f);
+            } else if (oldw > 0 && oldh > 0) {
+                float sx = (float) w / oldw;
+                float sy = (float) h / oldh;
+                rect.set(
+                        Math.max(0f, Math.min(w, rect.left * sx)),
+                        Math.max(0f, Math.min(h, rect.top * sy)),
+                        Math.max(0f, Math.min(w, rect.right * sx)),
+                        Math.max(0f, Math.min(h, rect.bottom * sy)));
             }
         }
 

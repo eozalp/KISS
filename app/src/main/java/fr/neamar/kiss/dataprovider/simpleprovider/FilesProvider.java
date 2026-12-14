@@ -73,9 +73,10 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private volatile long lastIndexedAt = 0L;
 
     // Lightweight lazy pagination cursor for uncapped folder browsing (zero idle memory)
-    private volatile List<File> activeBrowseFiles = Collections.emptyList();
-    private volatile String activeBrowseRootPath = "";
-    private volatile int activeBrowseOffset = 0;
+    private final Object browseLock = new Object();
+    private List<File> activeBrowseFiles = Collections.emptyList();
+    private String activeBrowseRootPath = "";
+    private int activeBrowseOffset = 0;
 
     public FilesProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
@@ -114,29 +115,38 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     }
 
     public boolean hasMoreBrowseFiles() {
-        return activeBrowseOffset < activeBrowseFiles.size();
+        synchronized (browseLock) {
+            return activeBrowseOffset < activeBrowseFiles.size();
+        }
     }
 
     public void clearBrowseSession() {
-        activeBrowseFiles = Collections.emptyList();
-        activeBrowseOffset = 0;
+        synchronized (browseLock) {
+            activeBrowseFiles = Collections.emptyList();
+            activeBrowseOffset = 0;
+        }
     }
 
     @NonNull
     public List<FilePojo> loadNextBrowsePage() {
-        List<File> files = activeBrowseFiles;
-        int start = activeBrowseOffset;
-        if (files.isEmpty() || start >= files.size()) {
-            return Collections.emptyList();
+        List<File> slice;
+        int start;
+        String rootPath;
+        synchronized (browseLock) {
+            if (activeBrowseFiles.isEmpty() || activeBrowseOffset >= activeBrowseFiles.size()) {
+                return Collections.emptyList();
+            }
+            start = activeBrowseOffset;
+            int end = Math.min(start + BROWSE_PAGE_SIZE, activeBrowseFiles.size());
+            activeBrowseOffset = end;
+            rootPath = activeBrowseRootPath;
+            slice = new ArrayList<>(activeBrowseFiles.subList(start, end));
         }
-        int end = Math.min(start + BROWSE_PAGE_SIZE, files.size());
-        activeBrowseOffset = end;
-        String rootPath = activeBrowseRootPath;
-        List<FilePojo> page = new ArrayList<>(end - start);
+        List<FilePojo> page = new ArrayList<>(slice.size());
         // Reversed so lower-relevance (older) items sit at index 0 (top of stackFromBottom list)
-        for (int i = end - 1; i >= start; i--) {
-            FilePojo pojo = toFilePojo(files.get(i), rootPath);
-            pojo.relevance = 1000 - i;
+        for (int i = slice.size() - 1; i >= 0; i--) {
+            FilePojo pojo = toFilePojo(slice.get(i), rootPath);
+            pojo.relevance = 1000 - (start + i);
             page.add(pojo);
         }
         return page;
@@ -600,11 +610,13 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             }
         }
         String rootPath = root.getAbsolutePath();
-        // Store sorted list for uncapped lazy pagination; emit ONLY Page 1 (40 items) upfront!
-        activeBrowseFiles = filtered;
-        activeBrowseRootPath = rootPath;
+        // Store sorted list atomically for uncapped lazy pagination; emit ONLY Page 1 (40 items) upfront!
         int pageEnd = Math.min(BROWSE_PAGE_SIZE, filtered.size());
-        activeBrowseOffset = pageEnd;
+        synchronized (browseLock) {
+            activeBrowseFiles = filtered;
+            activeBrowseRootPath = rootPath;
+            activeBrowseOffset = pageEnd;
+        }
         for (int i = 0; i < pageEnd; i++) {
             if (searcher.isCancelled()) {
                 return;
