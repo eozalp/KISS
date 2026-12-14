@@ -1261,9 +1261,38 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         }
         if (raw.length() > prefix.length()) {
             char ch = Character.toLowerCase(raw.charAt(prefix.length()));
+            if ((ch == 'k' || ch == 'j') && adapter != null && adapter.getCount() > 0) {
+                int curOffset = adapter.getSpotlightOffset();
+                int nextOffset = (ch == 'k')
+                        ? Math.min(adapter.getCount() - 1, curOffset + 1)
+                        : Math.max(0, curOffset - 1);
+                adapter.setSpotlightOffset(nextOffset);
+                int targetPos = adapter.getSpotlightPosition();
+                if (targetPos >= 0) {
+                    if (adapter.isGridMode() && resultGrid != null) {
+                        resultGrid.smoothScrollToPosition(targetPos);
+                    } else if (list != null) {
+                        list.smoothScrollToPosition(targetPos);
+                    }
+                }
+                setSearchTextSilent(prefix);
+                if (zenGlanceController != null) {
+                    zenGlanceController.tickHaptic(searchEditText);
+                }
+                renderActionHintBar();
+                return;
+            }
             if (ch >= '1' && ch <= '5' && adapter != null && adapter.getCount() > 0) {
                 int idx = Math.min(adapter.getCount() - 1, ch - '1');
                 adapter.setSpotlightOffset(idx);
+                int targetPos = adapter.getSpotlightPosition();
+                if (targetPos >= 0) {
+                    if (adapter.isGridMode() && resultGrid != null) {
+                        resultGrid.smoothScrollToPosition(targetPos);
+                    } else if (list != null) {
+                        list.smoothScrollToPosition(targetPos);
+                    }
+                }
                 setSearchTextSilent(prefix);
                 if (zenGlanceController != null) {
                     zenGlanceController.tickHaptic(searchEditText);

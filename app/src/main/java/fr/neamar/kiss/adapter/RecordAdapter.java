@@ -78,6 +78,10 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
         }
     }
 
+    public int getSpotlightOffset() {
+        return spotlightOffsetFromBottom;
+    }
+
     public int getSpotlightPosition() {
         if (getCount() <= 0) return -1;
         return Math.max(0, getCount() - 1 - Math.min(spotlightOffsetFromBottom, getCount() - 1));
