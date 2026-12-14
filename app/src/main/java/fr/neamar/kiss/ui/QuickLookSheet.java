@@ -89,6 +89,26 @@ public final class QuickLookSheet {
         }
     }
 
+    public static void syncBackdropDim(@NonNull Context context) {
+        if (!(context instanceof fr.neamar.kiss.MainActivity)) {
+            return;
+        }
+        boolean anyVisible = false;
+        java.util.Iterator<java.lang.ref.WeakReference<GlassSheet>> it = ACTIVE_SHEETS.iterator();
+        while (it.hasNext()) {
+            GlassSheet sheet = it.next().get();
+            if (sheet == null || !sheet.dialog.isShowing()) {
+                it.remove();
+            } else {
+                Window w = sheet.dialog.getWindow();
+                if (w != null && w.getDecorView().getVisibility() == View.VISIBLE) {
+                    anyVisible = true;
+                }
+            }
+        }
+        ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(anyVisible);
+    }
+
     private static final Set<String> TEXT_EXTENSIONS = new HashSet<>(Arrays.asList(
             "txt", "md", "markdown", "json", "xml", "csv", "log", "yml", "yaml",
             "ini", "conf", "cfg", "properties", "html", "css", "js", "ts",
@@ -126,7 +146,25 @@ public final class QuickLookSheet {
         private GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
             this.context = context;
             this.prefs = PreferenceManager.getDefaultSharedPreferences(context);
-            this.dialog = new Dialog(context);
+            this.dialog = new Dialog(context) {
+                @Override
+                public void show() {
+                    super.show();
+                    syncBackdropDim(context);
+                }
+
+                @Override
+                public void hide() {
+                    super.hide();
+                    syncBackdropDim(context);
+                }
+
+                @Override
+                public void dismiss() {
+                    super.dismiss();
+                    syncBackdropDim(context);
+                }
+            };
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
             ViewGroup wrapper = (ViewGroup) LayoutInflater.from(context).inflate(R.layout.sheet_quick_look, null, false);
@@ -173,21 +211,6 @@ public final class QuickLookSheet {
 
             dialog.setContentView(wrapper);
             dialog.setCanceledOnTouchOutside(true);
-            wrapper.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override
-                public void onViewAttachedToWindow(@NonNull View v) {
-                    if (context instanceof fr.neamar.kiss.MainActivity) {
-                        ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(true);
-                    }
-                }
-
-                @Override
-                public void onViewDetachedFromWindow(@NonNull View v) {
-                    if (context instanceof fr.neamar.kiss.MainActivity) {
-                        ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(false);
-                    }
-                }
-            });
 
             boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
             if (topAnchor) {

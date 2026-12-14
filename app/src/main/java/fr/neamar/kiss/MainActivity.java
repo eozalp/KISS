@@ -673,6 +673,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         }
 
         dismissPopup();
+        fr.neamar.kiss.ui.QuickLookSheet.syncBackdropDim(this);
         permissionManager.askPendingPermissions();
 
         if (KissApplication.getApplication(this).getDataHandler().isAllProvidersLoaded()) {
@@ -839,6 +840,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private void handleOnBackPressed() {
         if (mPopup != null) {
             mPopup.dismiss();
+        } else if (actionModeActive) {
+            exitActionMode(true);
+        } else if (hasSelectedFiles()) {
+            clearFileSelection();
+        } else if (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE) {
+            hideDotQuickStrip();
         } else if (isViewingAllApps()) {
             displayKissBar(false);
         } else if (!TextUtils.isEmpty(searchEditText.getText()) || isKissDefaultLauncher()) {
@@ -1333,8 +1340,16 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             });
         } else if (list != null) {
             list.post(() -> {
-                if (targetPos < adapter.getCount()) {
+                int count = adapter.getCount();
+                if (targetPos >= count) return;
+                if (targetPos == count - 1) {
                     list.setSelection(targetPos);
+                } else {
+                    int first = list.getFirstVisiblePosition();
+                    int last = list.getLastVisiblePosition();
+                    if (targetPos <= first || targetPos >= last) {
+                        list.setSelection(targetPos);
+                    }
                 }
             });
         }
@@ -2201,6 +2216,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             minimizedPreviewStrip.removeView(chip);
             if (minimizedPreviewStrip.getChildCount() == 0) {
                 minimizedPreviewDock.setVisibility(View.GONE);
+                View zen = findViewById(R.id.zenGlanceContainer);
+                if (zen != null) {
+                    zen.animate().alpha(1f).setDuration(140L).start();
+                }
             }
         };
 
@@ -2231,6 +2250,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         minimizedPreviewStrip.addView(chip);
         minimizedPreviewDock.setVisibility(View.VISIBLE);
         minimizedPreviewDock.bringToFront();
+        View zen = findViewById(R.id.zenGlanceContainer);
+        if (zen != null) {
+            zen.animate().alpha(0f).setDuration(140L).start();
+        }
     }
 
     public void hideMinimizedPreview() {
