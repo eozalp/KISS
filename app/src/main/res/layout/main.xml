@@ -116,7 +116,7 @@
         android:id="@+id/widgetScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_above="@id/proactiveContextBar"
+        android:layout_above="@id/externalFavoriteBar"
         android:layout_below="@id/zenGlanceContainer"
         android:layout_alignWithParentIfMissing="true"
         android:layout_marginStart="@dimen/list_margin_horizontal"
@@ -204,83 +204,12 @@
 
     </FrameLayout>
 
-    <!-- Whisper-Quiet Proactive Chip (compact floating pill, elevated above empty/widgets so always tappable) -->
-    <LinearLayout
-        android:id="@+id/proactiveContextBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/externalFavoriteBar"
-        android:layout_alignWithParentIfMissing="true"
-        android:layout_centerHorizontal="true"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_proactive_chip"
-        android:clickable="true"
-        android:elevation="4dp"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="6dp"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <ImageView
-            android:id="@+id/proactiveIcon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@null"
-            android:scaleType="centerInside"
-            app:tint="?attr/colorPrimary"
-            tools:src="@drawable/ic_message" />
-
-        <TextView
-            android:id="@+id/proactiveTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="6dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="200dp"
-            android:textColor="?attr/searchColor"
-            android:textSize="13sp"
-            tools:text="Code 482910" />
-
-        <TextView
-            android:id="@+id/proactiveAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingStart="8dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="3dp"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="Copy" />
-
-        <ImageView
-            android:id="@+id/proactiveDismiss"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:background="?attr/appSelectableItemBackground"
-            android:contentDescription="@string/notif_menu_dismiss"
-            android:padding="5dp"
-            android:src="@drawable/ic_close"
-            app:tint="?android:attr/textColorSecondary" />
-    </LinearLayout>
-
     <!-- Native Whisper Banner (replaces clunky OS toasts for launcher actions) -->
     <TextView
         android:id="@+id/whisperBanner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_above="@id/searchEditLayout"
+        android:layout_above="@id/livingGlassVessel"
         android:layout_centerHorizontal="true"
         android:layout_marginStart="24dp"
         android:layout_marginEnd="24dp"
@@ -296,35 +225,13 @@
         android:textColor="#F2FFFFFF"
         android:textSize="13sp"
         android:visibility="gone"
-        tools:text="Pinned to Zen Glance" />
-
-    <!-- One-Handed Dot Quick Strip (slides open on swipe-right on search pill or long-press KISS button) -->
-    <HorizontalScrollView
-        android:id="@+id/dotQuickStrip"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/searchEditLayout"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="8dp"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/dotQuickStripContent"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+        tools:text="Pinned to Home" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/externalFavoriteBar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/favorite_height"
-        android:layout_above="@id/searchEditLayout"
+        android:layout_above="@id/livingGlassVessel"
         android:layout_marginStart="@dimen/list_margin_horizontal"
         android:layout_marginLeft="@dimen/list_margin_horizontal"
         android:layout_marginEnd="@dimen/list_margin_horizontal"
@@ -341,10 +248,11 @@
         tools:listitem="@layout/favorite_item"
         tools:spanCount="5" />
 
-    <RelativeLayout
-        android:id="@+id/searchEditLayout"
+    <!-- ONE Living Glass Vessel: bottom edge pinned under thumb; breathes upward seamlessly for Proactive Whisper, Dot Strip & Instant Brain -->
+    <LinearLayout
+        android:id="@+id/livingGlassVessel"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/bar_height"
+        android:layout_height="wrap_content"
         android:layout_alignParentStart="true"
         android:layout_alignParentBottom="true"
         android:layout_marginStart="@dimen/list_margin_horizontal"
@@ -352,9 +260,156 @@
         android:layout_marginEnd="@dimen/list_margin_horizontal"
         android:layout_marginRight="@dimen/list_margin_horizontal"
         android:layout_marginBottom="14dp"
-        android:background="?attr/searchBackgroundColor"
-        android:clipToPadding="false"
-        android:elevation="0dp">
+        android:background="@drawable/bg_living_vessel"
+        android:clipToOutline="true"
+        android:elevation="4dp"
+        android:orientation="vertical">
+
+        <!-- Morph State A: Proactive Whisper (fused cleanly inside top of vessel) -->
+        <LinearLayout
+            android:id="@+id/proactiveContextBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="40dp"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <ImageView
+                android:id="@+id/proactiveIcon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:scaleType="centerInside"
+                app:tint="?attr/colorPrimary"
+                tools:src="@drawable/ic_message" />
+
+            <TextView
+                android:id="@+id/proactiveTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/searchColor"
+                android:textSize="13sp"
+                tools:text="Code 482910" />
+
+            <TextView
+                android:id="@+id/proactiveAction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                tools:text="Copy" />
+
+            <ImageView
+                android:id="@+id/proactiveDismiss"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="?attr/appSelectableItemBackground"
+                android:contentDescription="@string/notif_menu_dismiss"
+                android:padding="6dp"
+                android:src="@drawable/ic_close"
+                app:tint="?android:attr/textColorSecondary" />
+        </LinearLayout>
+
+        <!-- Morph State B: Offline Instant Brain Hero Answer (15% of 240, 12 km to mi, +45m) -->
+        <LinearLayout
+            android:id="@+id/instantAnswerRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="44dp"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/instantAnswerValue"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:singleLine="true"
+                android:textColor="?attr/searchColor"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                tools:text="= 36" />
+
+            <TextView
+                android:id="@+id/instantAnswerAction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                tools:text="Copy" />
+        </LinearLayout>
+
+        <!-- Morph State C: One-Handed Dot Quick Strip (fused inside vessel) -->
+        <HorizontalScrollView
+            android:id="@+id/dotQuickStrip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/dotQuickStripContent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- Whisper hairline shown only when the vessel is expanded -->
+        <View
+            android:id="@+id/vesselDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:background="#20888888"
+            android:visibility="gone" />
+
+        <!-- Permanent Bottom Anchor: Search Pill -->
+        <RelativeLayout
+            android:id="@+id/searchEditLayout"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/bar_height"
+            android:background="@android:color/transparent"
+            android:clipToPadding="false">
 
         <FrameLayout
             android:id="@+id/leftHandSideButtonsWrapper"
@@ -449,13 +504,14 @@
                 app:tint="?attr/searchColor" />
         </FrameLayout>
 
-    </RelativeLayout>
+        </RelativeLayout>
+    </LinearLayout>
 
     <ScrollView
         android:id="@android:id/empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_above="@id/proactiveContextBar"
+        android:layout_above="@id/externalFavoriteBar"
         android:layout_alignWithParentIfMissing="true"
         android:paddingBottom="8dp"
         android:visibility="gone"

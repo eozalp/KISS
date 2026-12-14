@@ -193,6 +193,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private Permission permissionManager;
     private OnBackPressedCallback onBackPressedCallback;
     private fr.neamar.kiss.ui.ZenGlanceController zenGlanceController;
+    private android.view.ViewGroup livingGlassVessel;
+    private View vesselDivider;
+    private View instantAnswerRow;
+    private TextView instantAnswerValue;
+    private TextView instantAnswerAction;
     private View dotQuickStrip;
     private boolean dotStripPopulated = false;
 
@@ -266,9 +271,15 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.launcherButton = findViewById(R.id.launcherButton);
         this.whiteLauncherButton = findViewById(R.id.whiteLauncherButton);
         this.clearButton = findViewById(R.id.clearButton);
+        this.livingGlassVessel = findViewById(R.id.livingGlassVessel);
+        this.vesselDivider = findViewById(R.id.vesselDivider);
+        this.instantAnswerRow = findViewById(R.id.instantAnswerRow);
+        this.instantAnswerValue = findViewById(R.id.instantAnswerValue);
+        this.instantAnswerAction = findViewById(R.id.instantAnswerAction);
         this.dotQuickStrip = findViewById(R.id.dotQuickStrip);
         this.zenGlanceController = new fr.neamar.kiss.ui.ZenGlanceController(findViewById(R.id.mainRoot), prefs);
         fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.proactiveContextBar, prefs);
+        fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.instantAnswerRow, prefs);
 
         View focusVeil = findViewById(R.id.focusVeil);
         if (focusVeil != null) {
@@ -368,21 +379,18 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     boolean wasHidden = listContainer.getVisibility() != View.VISIBLE;
                     listContainer.setVisibility(View.VISIBLE);
                     if (wasHidden) {
-                        long dur = fr.neamar.kiss.ui.KineticMotion.duration(MainActivity.this, prefs, 145L);
+                        long dur = fr.neamar.kiss.ui.KineticMotion.duration(MainActivity.this, prefs, 150L);
                         listContainer.animate().cancel();
+                        listContainer.setTranslationY(0f);
                         if (dur > 0L) {
-                            float slidePx = 10f * getResources().getDisplayMetrics().density;
                             listContainer.setAlpha(0f);
-                            listContainer.setTranslationY(slidePx);
                             listContainer.animate()
                                     .alpha(1f)
-                                    .translationY(0f)
                                     .setDuration(dur)
-                                    .setInterpolator(fr.neamar.kiss.ui.KineticMotion.EASE_OUT)
+                                    .setInterpolator(fr.neamar.kiss.ui.KineticMotion.MORPH_EASE)
                                     .start();
                         } else {
                             listContainer.setAlpha(1f);
-                            listContainer.setTranslationY(0f);
                         }
                     }
                     emptyListView.setVisibility(View.GONE);
@@ -1074,6 +1082,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (TextUtils.isEmpty(query)) {
             systemUiVisibilityHelper.resetScroll();
             displayClearOnInput();
+            hideInstantAnswer();
             refreshProactiveBar();
             if (adapter != null) {
                 adapter.setSpotlightTopRow(false);
@@ -1089,6 +1098,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         } else {
             hideProactiveBar();
             hideDotQuickStrip();
+            updateInstantAnswer(query);
             if (adapter != null) {
                 adapter.setSpotlightTopRow(true);
             }
@@ -1099,6 +1109,70 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 setFavoritesBarVisible(false);
             }
             search(Searcher.Type.QUERY, query, false);
+        }
+    }
+
+    private void updateVesselDivider() {
+        if (vesselDivider == null) {
+            return;
+        }
+        boolean expanded = (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE)
+                || (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE)
+                || (instantAnswerRow != null && instantAnswerRow.getVisibility() == View.VISIBLE);
+        vesselDivider.setVisibility(expanded ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateInstantAnswer(@NonNull String query) {
+        if (instantAnswerRow == null || instantAnswerValue == null || instantAnswerAction == null) {
+            return;
+        }
+        fr.neamar.kiss.command.InstantBrain.Answer ans = fr.neamar.kiss.command.InstantBrain.evaluate(query);
+        if (ans == null) {
+            hideInstantAnswer();
+            return;
+        }
+        boolean wasHidden = instantAnswerRow.getVisibility() != View.VISIBLE;
+        if (wasHidden) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+        }
+        instantAnswerValue.setText(ans.displayValue);
+        instantAnswerAction.setText(ans.timerSeconds > 0
+                ? R.string.instant_brain_set_timer : R.string.files_peek_copy);
+        instantAnswerRow.setOnClickListener(v -> {
+            if (zenGlanceController != null) {
+                zenGlanceController.confirmHaptic(v);
+            }
+            if (ans.timerSeconds > 0) {
+                Intent timerIntent = new Intent(android.provider.AlarmClock.ACTION_SET_TIMER);
+                timerIntent.putExtra(android.provider.AlarmClock.EXTRA_LENGTH, ans.timerSeconds);
+                timerIntent.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false);
+                timerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(timerIntent);
+                } catch (ActivityNotFoundException e) {
+                    fr.neamar.kiss.utils.ClipboardUtils.setClipboard(this, ans.copyValue);
+                    if (zenGlanceController != null) {
+                        zenGlanceController.showWhisper(getString(R.string.files_peek_copied));
+                    }
+                }
+            } else {
+                fr.neamar.kiss.utils.ClipboardUtils.setClipboard(this, ans.copyValue);
+                if (zenGlanceController != null) {
+                    zenGlanceController.showWhisper(getString(R.string.files_peek_copied));
+                }
+            }
+            clearSearchText();
+            hideKeyboard();
+        });
+        instantAnswerRow.setVisibility(View.VISIBLE);
+        updateVesselDivider();
+    }
+
+    private void hideInstantAnswer() {
+        if (instantAnswerRow != null && instantAnswerRow.getVisibility() == View.VISIBLE) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            instantAnswerRow.setVisibility(View.GONE);
+            updateVesselDivider();
         }
     }
 
@@ -1160,22 +1234,27 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (zenGlanceController != null) {
             zenGlanceController.tickHaptic(dotQuickStrip);
         }
-        dotQuickStrip.setAlpha(1f);
-        dotQuickStrip.setTranslationY(0f);
+        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+        if (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE) {
+            proactiveContextBar.setVisibility(View.GONE);
+        }
         dotQuickStrip.setVisibility(View.VISIBLE);
-        fr.neamar.kiss.ui.KineticMotion.animateStaggeredStrip(findViewById(R.id.dotQuickStripContent), prefs);
+        updateVesselDivider();
     }
 
     private void hideDotQuickStrip() {
         if (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE) {
-            dotQuickStrip.animate().cancel();
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
             dotQuickStrip.setVisibility(View.GONE);
+            updateVesselDivider();
         }
     }
 
     public void hideProactiveBar() {
-        if (proactiveContextBar != null) {
+        if (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
             proactiveContextBar.setVisibility(View.GONE);
+            updateVesselDivider();
         }
     }
 
@@ -1220,7 +1299,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         return;
                     }
                     if (suggestion == null) {
-                        proactiveContextBar.setVisibility(View.GONE);
+                        hideProactiveBar();
                         return;
                     }
                     proactiveIcon.setImageResource(suggestion.iconRes);
@@ -1232,20 +1311,20 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         }
                         suggestion.onAction.run();
                         dismissedProactiveId = suggestion.id;
-                        fr.neamar.kiss.ui.KineticMotion.animateMagneticDismiss(proactiveContextBar, prefs);
+                        hideProactiveBar();
                     });
                     proactiveDismiss.setOnClickListener(v -> {
                         if (zenGlanceController != null) {
                             zenGlanceController.tickHaptic(v);
                         }
                         dismissedProactiveId = suggestion.id;
-                        fr.neamar.kiss.ui.KineticMotion.animateMagneticDismiss(proactiveContextBar, prefs);
+                        hideProactiveBar();
                     });
-                    if (emptyListView != null) {
-                        emptyListView.setVisibility(View.GONE);
+                    if (proactiveContextBar.getVisibility() != View.VISIBLE) {
+                        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+                        proactiveContextBar.setVisibility(View.VISIBLE);
+                        updateVesselDivider();
                     }
-                    proactiveContextBar.bringToFront();
-                    fr.neamar.kiss.ui.KineticMotion.animateMagneticShow(proactiveContextBar, prefs);
                 });
     }
 

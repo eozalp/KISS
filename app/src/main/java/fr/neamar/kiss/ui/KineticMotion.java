@@ -4,39 +4,43 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.provider.Settings;
+import android.transition.ChangeBounds;
+import android.transition.Fade;
+import android.transition.TransitionManager;
+import android.transition.TransitionSet;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import java.util.Calendar;
 
 /**
- * Pure GPU-composited (alpha, translation, scale) kinetic choreography bound by time.
- * Zero layout thrash, zero background threads, honors Android's global ANIMATOR_DURATION_SCALE
- * and the user's Mindful Motion preference (circadian / crisp / off).
+ * Distractionless, zero-bounce GPU morphing & transitions.
+ * Uses critically damped FastOutSlowIn curves and in-place ChangeBounds + split cross-dissolve
+ * (old fades out in 35%, new fades in over 65%) so nothing flies in from off-screen.
  */
 public final class KineticMotion {
     public static final String PREF_MOTION = "mindful-motion";
+    public static final FastOutSlowInInterpolator MORPH_EASE = new FastOutSlowInInterpolator();
     public static final DecelerateInterpolator EASE_OUT = new DecelerateInterpolator(2.2f);
-    private static final OvershootInterpolator SOFT_SPRING = new OvershootInterpolator(1.15f);
 
     private KineticMotion() {
     }
 
     /**
-     * Returns the circadian-aware tempo multiplier:
+     * Returns the tempo multiplier:
      * - "off" or system animations disabled → 0f (instant)
-     * - "crisp" → 0.85f
-     * - "circadian" (default) → 1.0f daytime, 1.15f evening, 1.28f night
+     * - "morph" (default) → 1.0f calm critically-damped morph
+     * - "circadian" → 1.0f daytime, 1.15f evening, 1.28f night
      */
     public static float getTempo(@NonNull Context context, @NonNull SharedPreferences prefs) {
-        String mode = prefs.getString(PREF_MOTION, "circadian");
+        String mode = prefs.getString(PREF_MOTION, "morph");
         if ("off".equals(mode)) {
             return 0f;
         }
@@ -48,8 +52,8 @@ public final class KineticMotion {
             }
         } catch (RuntimeException ignored) {
         }
-        if ("crisp".equals(mode)) {
-            return 0.85f;
+        if ("morph".equals(mode) || "crisp".equals(mode)) {
+            return 1.0f;
         }
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         if (hour >= 22 || hour < 6) {
@@ -63,6 +67,38 @@ public final class KineticMotion {
     public static long duration(@NonNull Context context, @NonNull SharedPreferences prefs, long baseMs) {
         float tempo = getTempo(context, prefs);
         return tempo <= 0f ? 0L : Math.round(baseMs * tempo);
+    }
+
+    /**
+     * Apple-style single-vessel morph: smoothly interpolates bounds while cross-dissolving
+     * inner content (35% fade-out, 65% fade-in) with zero bounce and zero off-screen travel.
+     */
+    public static void beginGlassMorph(@Nullable ViewGroup vessel, @NonNull SharedPreferences prefs) {
+        if (vessel == null || !vessel.isLaidOut()) {
+            return;
+        }
+        long total = duration(vessel.getContext(), prefs, 190L);
+        if (total <= 0L) {
+            return;
+        }
+        TransitionSet set = new TransitionSet();
+        set.setOrdering(TransitionSet.ORDERING_TOGETHER);
+
+        ChangeBounds bounds = new ChangeBounds();
+        bounds.setDuration(total);
+        bounds.setInterpolator(MORPH_EASE);
+
+        Fade fadeOut = new Fade(Fade.OUT);
+        fadeOut.setDuration(Math.round(total * 0.35f));
+        fadeOut.setInterpolator(MORPH_EASE);
+
+        Fade fadeIn = new Fade(Fade.IN);
+        fadeIn.setStartDelay(Math.round(total * 0.25f));
+        fadeIn.setDuration(Math.round(total * 0.65f));
+        fadeIn.setInterpolator(MORPH_EASE);
+
+        set.addTransition(bounds).addTransition(fadeOut).addTransition(fadeIn);
+        TransitionManager.beginDelayedTransition(vessel, set);
     }
 
     /**
@@ -93,8 +129,8 @@ public final class KineticMotion {
                 v.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(Math.round(115 * tempo))
-                        .setInterpolator(SOFT_SPRING)
+                        .setDuration(Math.round(120 * tempo))
+                        .setInterpolator(MORPH_EASE)
                         .start();
             }
             return false;
@@ -116,13 +152,13 @@ public final class KineticMotion {
             return;
         }
         iconView.animate().cancel();
-        iconView.setScaleX(0.84f);
-        iconView.setScaleY(0.84f);
+        iconView.setScaleX(0.90f);
+        iconView.setScaleY(0.90f);
         iconView.animate()
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(dur)
-                .setInterpolator(SOFT_SPRING)
+                .setInterpolator(MORPH_EASE)
                 .start();
     }
 

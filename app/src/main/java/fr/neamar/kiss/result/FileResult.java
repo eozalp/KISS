@@ -277,7 +277,15 @@ public class FileResult extends Result<FilePojo> {
             return;
         }
 
-        openFile(context, false);
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean("files-preview-on-tap", true)) {
+            fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
+                    context, new File(pojo.path), pojo.mimeType,
+                    () -> openFile(context, false),
+                    () -> shareFile(context));
+        } else {
+            openFile(context, false);
+        }
     }
 
     private void openFile(@NonNull Context context, boolean chooser) {

@@ -29,7 +29,7 @@
             app:title="@string/mindful_breathing_title"
             app:useSimpleSummaryProvider="true" />
         <ListPreference
-            app:defaultValue="circadian"
+            app:defaultValue="morph"
             app:entries="@array/mindfulMotionEntries"
             app:entryValues="@array/mindfulMotionValues"
             app:key="mindful-motion"
@@ -66,6 +66,11 @@
                 android:name="restart"
                 android:value="launcher" />
         </SwitchPreference>
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="files-preview-on-tap"
+            app:summary="@string/files_preview_on_tap_summary"
+            app:title="@string/files_preview_on_tap_title" />
         <SwitchPreference
             app:defaultValue="true"
             app:key="mindful-haptics"

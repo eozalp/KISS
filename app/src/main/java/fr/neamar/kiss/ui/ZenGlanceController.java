@@ -256,7 +256,7 @@ public final class ZenGlanceController {
             edgeDp = 16;
         }
         int edgePx = dp(edgeDp);
-        applyHorizontalMargins(root.findViewById(R.id.searchEditLayout), edgePx);
+        applyHorizontalMargins(root.findViewById(R.id.livingGlassVessel), edgePx);
         applyHorizontalMargins(root.findViewById(R.id.externalFavoriteBar), edgePx);
         applyHorizontalMargins(root.findViewById(R.id.resultLayout), edgePx);
         applyHorizontalMargins(root.findViewById(R.id.widgetScroll), edgePx);
@@ -392,18 +392,15 @@ public final class ZenGlanceController {
                 break;
         }
 
-        View searchLayout = root.findViewById(R.id.searchEditLayout);
-        if (searchLayout != null) {
-            searchLayout.setBackground(makeGlassDrawable(pillBg, hairline, dp(26)));
+        View vessel = root.findViewById(R.id.livingGlassVessel);
+        if (vessel != null) {
+            vessel.setBackground(makeGlassDrawable(pillBg, hairline, dp(26)));
+            vessel.setClipToOutline(true);
         }
         View resultsLayout = root.findViewById(R.id.resultLayout);
         if (resultsLayout != null) {
             resultsLayout.setBackground(makeGlassDrawable(sheetBg, hairline, dp(24)));
             resultsLayout.setClipToOutline(true);
-        }
-        View proactive = root.findViewById(R.id.proactiveContextBar);
-        if (proactive != null) {
-            proactive.setBackground(makeGlassDrawable(pillBg, hairline, dp(18)));
         }
         if (whisperBanner != null) {
             whisperBanner.setBackground(makeGlassDrawable(pillBg, hairline, dp(20)));
@@ -420,6 +417,14 @@ public final class ZenGlanceController {
         TextView proactiveAction = root.findViewById(R.id.proactiveAction);
         if (proactiveAction != null) {
             proactiveAction.setTextColor(accent);
+        }
+        TextView instantVal = root.findViewById(R.id.instantAnswerValue);
+        if (instantVal != null) {
+            instantVal.setTextColor(ink);
+        }
+        TextView instantAct = root.findViewById(R.id.instantAnswerAction);
+        if (instantAct != null) {
+            instantAct.setTextColor(accent);
         }
     }
 

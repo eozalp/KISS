@@ -217,6 +217,10 @@ public class InterfaceTweaks extends Forwarder {
             mainActivity.favoritesBar.setBackgroundResource(android.R.color.transparent);
         }
         if (prefs.getBoolean("transparent-search", false)) {
+            View vessel = mainActivity.findViewById(R.id.livingGlassVessel);
+            if (vessel != null) {
+                vessel.setBackgroundResource(android.R.color.transparent);
+            }
             mainActivity.findViewById(R.id.searchEditLayout).setBackgroundResource(android.R.color.transparent);
             mainActivity.searchEditText.setBackgroundResource(android.R.color.transparent);
 
@@ -281,7 +285,10 @@ public class InterfaceTweaks extends Forwarder {
         if (prefs.getBoolean("pref-rounded-bars", true)) {
             mainActivity.kissBar.setBackgroundResource(R.drawable.rounded_kiss_bar);
             mainActivity.findViewById(R.id.externalFavoriteBar).setBackgroundResource(R.drawable.rounded_search_bar);
-            mainActivity.findViewById(R.id.searchEditLayout).setBackgroundResource(R.drawable.rounded_search_bar);
+            View vessel = mainActivity.findViewById(R.id.livingGlassVessel);
+            if (vessel != null) {
+                vessel.setBackgroundResource(R.drawable.bg_living_vessel);
+            }
         }
 
         if (prefs.getBoolean("pref-rounded-list", true)) {

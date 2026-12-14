@@ -171,15 +171,18 @@ public final class QuickLookSheet {
 
         public void show() {
             dialog.show();
-            long dur = KineticMotion.duration(context, prefs, 190L);
+            long dur = KineticMotion.duration(context, prefs, 170L);
             if (dur > 0L) {
+                // Distractionless in-place unfold: zero off-screen flying, pure soft settle
                 root.setAlpha(0f);
-                root.setTranslationY(dp(context, 28));
+                root.setScaleX(0.985f);
+                root.setScaleY(0.985f);
                 root.animate()
                         .alpha(1f)
-                        .translationY(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
                         .setDuration(dur)
-                        .setInterpolator(KineticMotion.EASE_OUT)
+                        .setInterpolator(KineticMotion.MORPH_EASE)
                         .start();
             }
         }

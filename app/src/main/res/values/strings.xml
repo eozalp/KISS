@@ -744,10 +744,10 @@
     <string name="mindful_pin_saved">Pinned to Home</string>
     <string name="mindful_pin_cleared">Pinned note cleared</string>
 
-    <!-- v1.7.0: Kinetic Calm & Artisan Palettes -->
-    <string name="mindful_motion_title">Animations</string>
+    <!-- v1.7.0 / v1.9.0: Liquid Glass Morph & Palettes -->
+    <string name="mindful_motion_title">Transitions</string>
+    <string name="mindful_motion_morph">Morph (Calm, no bounce)</string>
     <string name="mindful_motion_circadian">Natural (adapts to time of day)</string>
-    <string name="mindful_motion_crisp">Snappy</string>
     <string name="mindful_motion_off">Off</string>
     <string name="mindful_palette_title">Glass Style</string>
     <string name="mindful_palette_default">Automatic</string>
@@ -813,4 +813,9 @@
     <string name="garden_macro_save">Save</string>
     <string name="garden_macro_invalid_trigger">Please pick a different shortcut word</string>
     <string name="garden_macro_created">Routine .%1$s is ready!</string>
+
+    <!-- v1.9.0: Living Glass Vessel, Instant Brain & Preview on Tap -->
+    <string name="instant_brain_set_timer">Set Timer</string>
+    <string name="files_preview_on_tap_title">Preview files on tap</string>
+    <string name="files_preview_on_tap_summary">Tapping a file opens the frosted glass preview right away</string>
 </resources>
