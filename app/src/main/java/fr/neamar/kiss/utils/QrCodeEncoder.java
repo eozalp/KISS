@@ -325,22 +325,38 @@ public final class QrCodeEncoder {
     }
 
     public static void shareBitmap(@NonNull Context context, @NonNull Bitmap bitmap, @NonNull String fileName) {
-        try {
-            File outFile = new File(context.getCacheDir(), fileName);
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
+        final Context appCtx = context.getApplicationContext();
+        final Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+        if (copy == null) return;
+        new Thread(() -> {
+            try {
+                File outFile = new File(appCtx.getCacheDir(), fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    copy.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                }
+                Uri uri = FileProvider.getUriForFile(appCtx, appCtx.getPackageName() + ".fileprovider", outFile);
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("image/png");
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(intent, appCtx.getString(R.string.files_menu_share));
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    try {
+                        appCtx.startActivity(chooser);
+                    } catch (Exception e) {
+                        Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (Exception e) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show());
+            } finally {
+                if (!copy.isRecycled()) {
+                    copy.recycle();
+                }
             }
-            Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", outFile);
-            Intent intent = new Intent(Intent.ACTION_SEND);
-            intent.setType("image/png");
-            intent.putExtra(Intent.EXTRA_STREAM, uri);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            Intent chooser = Intent.createChooser(intent, context.getString(R.string.files_menu_share));
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(chooser);
-        } catch (Exception e) {
-            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
-        }
+        }, "kiss-qr-share").start();
     }
 
     private static int appendBits(int[] bits, int pos, int val, int count) {

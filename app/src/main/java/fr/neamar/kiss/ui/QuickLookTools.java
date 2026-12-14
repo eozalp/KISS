@@ -246,23 +246,43 @@ public final class QuickLookTools {
     }
 
     public static void saveAndShareVideoSnapshot(@NonNull Context context, @NonNull Bitmap frame, @NonNull String baseName) {
-        String fileName = "snap_" + System.currentTimeMillis() + ".jpg";
-        try {
-            File picDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "KISS");
-            if (!picDir.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                picDir.mkdirs();
+        final Context appCtx = context.getApplicationContext();
+        final Bitmap copy = frame.copy(Bitmap.Config.ARGB_8888, false);
+        if (copy == null) return;
+        final String fileName = "snap_" + System.currentTimeMillis() + ".jpg";
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            try {
+                File picDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "KISS");
+                if (!picDir.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    picDir.mkdirs();
+                }
+                File outFile = new File(picDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    copy.compress(Bitmap.CompressFormat.JPEG, 92, fos);
+                }
+                MediaScannerConnection.scanFile(appCtx, new String[]{outFile.getAbsolutePath()}, new String[]{"image/jpeg"}, null);
+                main.post(() -> {
+                    Toast.makeText(appCtx, appCtx.getString(R.string.peek_snap_saved, outFile.getName()), Toast.LENGTH_SHORT).show();
+                    shareFileUri(appCtx, outFile, "image/jpeg");
+                });
+            } catch (Exception e) {
+                try {
+                    File cacheFile = new File(appCtx.getCacheDir(), fileName);
+                    try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
+                        copy.compress(Bitmap.CompressFormat.JPEG, 92, fos);
+                    }
+                    main.post(() -> shareFileUri(appCtx, cacheFile, "image/jpeg"));
+                } catch (Exception ignored) {
+                    main.post(() -> Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show());
+                }
+            } finally {
+                if (!copy.isRecycled()) {
+                    copy.recycle();
+                }
             }
-            File outFile = new File(picDir, fileName);
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                frame.compress(Bitmap.CompressFormat.JPEG, 92, fos);
-            }
-            MediaScannerConnection.scanFile(context, new String[]{outFile.getAbsolutePath()}, new String[]{"image/jpeg"}, null);
-            Toast.makeText(context, context.getString(R.string.peek_snap_saved, outFile.getName()), Toast.LENGTH_SHORT).show();
-            shareFileUri(context, outFile, "image/jpeg");
-        } catch (Exception e) {
-            shareBitmapFile(context, frame, fileName, Bitmap.CompressFormat.JPEG, 92, "image/jpeg");
-        }
+        }, "kiss-snap-save").start();
     }
 
     public static void shareBitmapFile(
@@ -272,15 +292,25 @@ public final class QuickLookTools {
             @NonNull Bitmap.CompressFormat format,
             int quality,
             @NonNull String mime) {
-        try {
-            File outFile = new File(context.getCacheDir(), fileName);
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                bmp.compress(format, quality, fos);
+        final Context appCtx = context.getApplicationContext();
+        final Bitmap copy = bmp.copy(Bitmap.Config.ARGB_8888, false);
+        if (copy == null) return;
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            try {
+                File outFile = new File(appCtx.getCacheDir(), fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    copy.compress(format, quality, fos);
+                }
+                main.post(() -> shareFileUri(appCtx, outFile, mime));
+            } catch (Exception e) {
+                main.post(() -> Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show());
+            } finally {
+                if (!copy.isRecycled()) {
+                    copy.recycle();
+                }
             }
-            shareFileUri(context, outFile, mime);
-        } catch (Exception e) {
-            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
-        }
+        }, "kiss-bmp-share").start();
     }
 
     private static void shareFileUri(@NonNull Context context, @NonNull File file, @NonNull String mime) {
