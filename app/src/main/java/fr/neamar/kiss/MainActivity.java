@@ -1461,6 +1461,16 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             if (listContainer != null) listContainer.requestLayout();
             updateVesselDivider();
         }
+        scrollSpotlightIntoView();
+    }
+
+    public void setPreviewBackdropDimmed(boolean dimmed) {
+        if (livingGlassVessel == null) return;
+        livingGlassVessel.animate().cancel();
+        livingGlassVessel.animate()
+                .alpha(dimmed ? 0f : 1f)
+                .setDuration(130L)
+                .start();
     }
 
     public boolean isFileSelected(@NonNull String path) {

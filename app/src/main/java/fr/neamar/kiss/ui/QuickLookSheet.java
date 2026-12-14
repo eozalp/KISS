@@ -173,6 +173,21 @@ public final class QuickLookSheet {
 
             dialog.setContentView(wrapper);
             dialog.setCanceledOnTouchOutside(true);
+            wrapper.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    if (context instanceof fr.neamar.kiss.MainActivity) {
+                        ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(true);
+                    }
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (context instanceof fr.neamar.kiss.MainActivity) {
+                        ((fr.neamar.kiss.MainActivity) context).setPreviewBackdropDimmed(false);
+                    }
+                }
+            });
 
             boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
             if (topAnchor) {
