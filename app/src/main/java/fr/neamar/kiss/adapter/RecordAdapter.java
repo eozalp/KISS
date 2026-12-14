@@ -207,6 +207,29 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
     }
 
     /**
+     * Prepends a lazy-loaded page of older items at the top (index 0) of a stackFromBottom list
+     * without resetting scroll or triggering a full re-search.
+     */
+    public int prependPojos(@NonNull List<? extends Pojo> pojos) {
+        if (pojos.isEmpty()) {
+            return 0;
+        }
+        List<Result<?>> incoming = new ArrayList<>(pojos.size());
+        for (Pojo pojo : pojos) {
+            if (pojo != null) {
+                incoming.add(Result.fromPojo(parent, pojo));
+            }
+        }
+        if (incoming.isEmpty()) {
+            return 0;
+        }
+        parent.temporarilyDisableTranscriptMode();
+        this.results.addAll(0, incoming);
+        notifyDataSetChanged();
+        return incoming.size();
+    }
+
+    /**
      * Force set transcript mode on the list.
      * Prefer to use `parent.temporarilyDisableTranscriptMode();`
      */

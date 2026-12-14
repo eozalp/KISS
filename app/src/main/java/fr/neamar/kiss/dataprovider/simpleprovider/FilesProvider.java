@@ -37,6 +37,7 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private static final int MAX_INDEXED_FILES = 10_000;
     private static final int MAX_DEPTH = 8;
     private static final int RECENT_LIMIT = 20;
+    public static final int BROWSE_PAGE_SIZE = 40;
     private static final long CACHE_TTL_MS = 5L * 60L * 1000L; // 5 minutes for battery efficiency
     private static final long LARGE_FILE_BYTES = 10L * 1024L * 1024L;
     private static final long DAY_MS = 24L * 60L * 60L * 1000L;
@@ -68,6 +69,11 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
     private volatile List<FilePojo> cachedFiles = Collections.emptyList();
     private volatile long lastIndexedAt = 0L;
+
+    // Lightweight lazy pagination cursor for uncapped folder browsing (zero idle memory)
+    private volatile List<File> activeBrowseFiles = Collections.emptyList();
+    private volatile String activeBrowseRootPath = "";
+    private volatile int activeBrowseOffset = 0;
 
     public FilesProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
@@ -103,6 +109,35 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 indexing.set(false);
             }
         });
+    }
+
+    public boolean hasMoreBrowseFiles() {
+        return activeBrowseOffset < activeBrowseFiles.size();
+    }
+
+    public void clearBrowseSession() {
+        activeBrowseFiles = Collections.emptyList();
+        activeBrowseOffset = 0;
+    }
+
+    @NonNull
+    public List<FilePojo> loadNextBrowsePage() {
+        List<File> files = activeBrowseFiles;
+        int start = activeBrowseOffset;
+        if (files.isEmpty() || start >= files.size()) {
+            return Collections.emptyList();
+        }
+        int end = Math.min(start + BROWSE_PAGE_SIZE, files.size());
+        activeBrowseOffset = end;
+        String rootPath = activeBrowseRootPath;
+        List<FilePojo> page = new ArrayList<>(end - start);
+        // Reversed so lower-relevance (older) items sit at index 0 (top of stackFromBottom list)
+        for (int i = end - 1; i >= start; i--) {
+            FilePojo pojo = toFilePojo(files.get(i), rootPath);
+            pojo.relevance = 1000 - i;
+            page.add(pojo);
+        }
+        return page;
     }
 
     @Nullable
@@ -425,11 +460,16 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             }
         }
         String rootPath = root.getAbsolutePath();
-        for (File child : filtered) {
+        // Store sorted list for uncapped lazy pagination; emit ONLY Page 1 (40 items) upfront!
+        activeBrowseFiles = filtered;
+        activeBrowseRootPath = rootPath;
+        int pageEnd = Math.min(BROWSE_PAGE_SIZE, filtered.size());
+        activeBrowseOffset = pageEnd;
+        for (int i = 0; i < pageEnd; i++) {
             if (searcher.isCancelled()) {
                 return;
             }
-            FilePojo pojo = toFilePojo(child, rootPath);
+            FilePojo pojo = toFilePojo(filtered.get(i), rootPath);
             pojo.relevance = relevance--;
             if (!searcher.addResult(pojo)) {
                 return;

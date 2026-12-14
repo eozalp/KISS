@@ -320,6 +320,41 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             adapter.onLongClick(pos, v);
             return true;
         });
+        // Uncapped lazy pagination when scrolling up through large folders (.f .../)
+        this.list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            private boolean loadingPage = false;
+
+            @Override
+            public void onScrollStateChanged(android.widget.AbsListView view, int scrollState) {
+            }
+
+            @Override
+            public void onScroll(android.widget.AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount) {
+                if (loadingPage || totalItemCount == 0 || firstVisibleItem > 5) {
+                    return;
+                }
+                String currentQ = searchEditText != null ? searchEditText.getText().toString().trim() : "";
+                if (!currentQ.toLowerCase(java.util.Locale.ROOT).startsWith(".f") || !currentQ.contains("/")) {
+                    return;
+                }
+                fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider fp =
+                        KissApplication.getApplication(MainActivity.this).getDataHandler().getFilesProvider();
+                if (fp == null || !fp.hasMoreBrowseFiles()) {
+                    return;
+                }
+                loadingPage = true;
+                try {
+                    View firstChild = view.getChildAt(0);
+                    int topOffset = firstChild != null ? firstChild.getTop() : 0;
+                    int added = adapter.prependPojos(fp.loadNextBrowsePage());
+                    if (added > 0) {
+                        list.setSelectionFromTop(firstVisibleItem + added, topOffset);
+                    }
+                } finally {
+                    loadingPage = false;
+                }
+            }
+        });
         if (this.resultGrid != null) {
             this.resultGrid.setAdapter(this.adapter);
             this.resultGrid.setOnItemClickListener((parent, v, position, id) -> adapter.onClick(position, v));
@@ -651,8 +686,15 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_UI_HIDDEN && adapter != null) {
-            adapter.clearGridIconCache();
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            if (adapter != null) {
+                adapter.clearGridIconCache();
+            }
+            fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider fp =
+                    KissApplication.getApplication(this).getDataHandler().getFilesProvider();
+            if (fp != null) {
+                fp.clearBrowseSession();
+            }
         }
     }
 
@@ -1083,6 +1125,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         forwarderManager.updateSearchRecords(query);
 
         if (TextUtils.isEmpty(query)) {
+            fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider fp =
+                    KissApplication.getApplication(this).getDataHandler().getFilesProvider();
+            if (fp != null) {
+                fp.clearBrowseSession();
+            }
             systemUiVisibilityHelper.resetScroll();
             displayClearOnInput();
             hideInstantAnswer();
