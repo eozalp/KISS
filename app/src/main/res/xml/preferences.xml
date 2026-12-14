@@ -2,56 +2,73 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     app:title="@string/activity_setting">
     <Preference
+        app:icon="@drawable/ic_public"
+        app:key="action-garden-root"
+        app:summary="@string/garden_pref_summary"
+        app:title="@string/garden_title" />
+    <Preference
         app:fragment="fr.neamar.kiss.settings.AppearanceSettingsFragment"
+        app:icon="@drawable/setting_display"
         app:key="appearance"
         app:summary="@string/user_interface_summary"
         app:title="@string/title_appearance" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.HomeScreenSettingsFragment"
+        app:icon="@drawable/ic_launcher_white"
         app:key="home-screen"
         app:summary="@string/home_screen_summary"
         app:title="@string/title_home_screen" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.SearchBarSettingsFragment"
+        app:icon="@drawable/ic_search"
         app:key="search-bar"
         app:summary="@string/search_bar_summary"
         app:title="@string/title_search_bar" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.AppListSettingsFragment"
+        app:icon="@drawable/setting_apps"
         app:key="app-list"
         app:summary="@string/app_list_summary"
         app:title="@string/title_app_list" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.SearchSettingsFragment"
+        app:icon="@drawable/ic_functions"
         app:key="providers"
         app:summary="@string/providers_summary"
         app:title="@string/title_providers" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.HistorySettingsFragment"
+        app:icon="@drawable/ic_history"
         app:key="history_category"
         app:summary="@string/history_settings_summary"
         app:title="@string/title_history" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.FavoritesSettingsFragment"
+        app:icon="@drawable/ic_shortcut_pin"
         app:key="history_favorites"
         app:summary="@string/history_favorites_summary"
         app:title="@string/title_favorites_tags" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.GesturesSettingsFragment"
+        app:icon="@drawable/setting_accessibility"
         app:key="gestures"
         app:summary="@string/gestures_summary"
         app:title="@string/gestures" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.ImportExportSettingsFragment"
+        app:icon="@drawable/setting_storage"
         app:key="importexport"
         app:summary="@string/backup_restore_summary"
         app:title="@string/title_backup_restore" />
     <Preference
         app:fragment="fr.neamar.kiss.settings.SystemSettingsFragment"
+        app:icon="@drawable/setting_dev"
         app:key="system"
         app:summary="@string/system_summary"
         app:title="@string/title_system" />
     <Preference
-        app:key="rate-app"
-        app:title="@string/rate_the_app" />
+        app:icon="@drawable/setting_info"
+        app:key="about-kiss-extended"
+        app:summary="@string/about_kiss_extended_summary"
+        app:title="@string/about_kiss_extended_title" />
 </PreferenceScreen>

@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.os.Build;
+import android.provider.AlarmClock;
+import android.provider.MediaStore;
 import android.provider.Settings;
 
 import androidx.annotation.DrawableRes;
@@ -128,6 +130,15 @@ public final class ActionGardenCatalog {
                         "", "", "", VerbIntentBuilder.MACRO_PAUSE_MEDIA + "," + VerbIntentBuilder.MACRO_DISMISS_NOTIFICATIONS),
                 null, R.drawable.setting_volume
         ));
+        items.add(new GardenItem(
+                "macro:night", Category.MACROS,
+                "Night / Bedtime",
+                "Pause media, silence ringer, and clear notifications in one tap",
+                "night",
+                new CustomVerb("night", "Night mode", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_PAUSE_MEDIA + "," + VerbIntentBuilder.MACRO_SILENT_RINGER + "," + VerbIntentBuilder.MACRO_DISMISS_NOTIFICATIONS),
+                null, R.drawable.setting_battery_saver
+        ));
 
         // 3. Everyday Quick Actions
         addEverydayIfSupported(context, items, "everyday:map", "Open in Maps",
@@ -148,6 +159,18 @@ public final class ActionGardenCatalog {
         addEverydayIfSupported(context, items, "everyday:tr", "Quick Translate",
                 "Translate words or sentences instantly", "tr",
                 "https://translate.google.com/?text={q}", R.drawable.ic_public);
+        addEverydayIfSupported(context, items, "everyday:wiki", "Wikipedia",
+                "Look up any topic directly on Wikipedia", "wiki",
+                "https://en.wikipedia.org/wiki/Special:Search?search={q}", R.drawable.ic_search);
+        addEverydayIfSupported(context, items, "everyday:gh", "GitHub Search",
+                "Search repositories and code on GitHub", "gh",
+                "https://github.com/search?q={q}", R.drawable.setting_dev);
+        addEverydayIfSupported(context, items, "everyday:weather", "Weather",
+                "Check the forecast for any city", "wth",
+                "https://www.google.com/search?q=weather+{q}", R.drawable.setting_display);
+        addEverydayIfSupported(context, items, "everyday:rd", "Reddit Search",
+                "Search discussions on Reddit", "rd",
+                "https://www.reddit.com/search/?q={q}", R.drawable.ic_message);
 
         // 4. Deep App Shortcuts (every app's internal actions: Keep New Note, Chrome Incognito, etc.)
         discoverAppDeepShortcuts(context, items);
@@ -267,6 +290,33 @@ public final class ActionGardenCatalog {
                 "Brightness, dark mode, and refresh rate", "disp", Settings.ACTION_DISPLAY_SETTINGS, R.drawable.setting_display);
         addSystemActionIfResolvable(context, out, "sys:sound", "Sound settings",
                 "Ringtones, vibration, and Do Not Disturb", "snd", Settings.ACTION_SOUND_SETTINGS, R.drawable.setting_volume);
+        addSystemActionIfResolvable(context, out, "sys:storage", "Storage manager",
+                "Inspect storage space and free up room", "stor", Settings.ACTION_INTERNAL_STORAGE_SETTINGS, R.drawable.setting_storage);
+        addSystemActionIfResolvable(context, out, "sys:cast", "Cast screen",
+                "Connect to wireless displays and Chromecast", "cast", Settings.ACTION_CAST_SETTINGS, R.drawable.setting_cast);
+        addSystemActionIfResolvable(context, out, "sys:lang", "Language & input",
+                "Keyboard, spellcheck, and system languages", "lang", Settings.ACTION_LOCALE_SETTINGS, R.drawable.setting_accessibility);
+        addSystemActionIfResolvable(context, out, "sys:datetime", "Date & time",
+                "Time zone, 24-hour format, and automatic clock", "time", Settings.ACTION_DATE_SETTINGS, R.drawable.ic_timer);
+        addSystemActionIfResolvable(context, out, "sys:apps", "All installed apps",
+                "Jump straight to Android App Manager", "apps", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, R.drawable.setting_apps);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            addSystemActionIfResolvable(context, out, "sys:batsaver", "Battery saver",
+                    "Toggle and schedule Battery Saver", "saveb", Settings.ACTION_BATTERY_SAVER_SETTINGS, R.drawable.setting_battery_saver);
+        }
+        // Quick Capture & Clock Nerves
+        addSystemActionIfResolvable(context, out, "cap:photo", "Quick Camera",
+                "Launch camera straight into photo mode", "cam", MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, R.drawable.setting_display);
+        addSystemActionIfResolvable(context, out, "cap:video", "Quick Video",
+                "Launch camera straight into video recording", "vid", MediaStore.INTENT_ACTION_VIDEO_CAMERA, R.drawable.setting_display);
+        addSystemActionIfResolvable(context, out, "cap:voice", "Voice Command",
+                "Trigger your phone's voice assistant", "voice", Intent.ACTION_VOICE_COMMAND, R.drawable.setting_volume);
+        addSystemActionIfResolvable(context, out, "cap:alarm", "Set Alarm",
+                "Open your clock app to create a new alarm", "alarm", AlarmClock.ACTION_SET_ALARM, R.drawable.ic_timer);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            addSystemActionIfResolvable(context, out, "cap:alarms", "Show Alarms",
+                    "View and toggle all your alarms", "alarms", AlarmClock.ACTION_SHOW_ALARMS, R.drawable.ic_timer);
+        }
     }
 
     private static void addSystemNerve(

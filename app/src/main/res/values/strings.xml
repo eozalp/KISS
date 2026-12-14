@@ -642,4 +642,20 @@
     <string name="nerve_ringer_normal">Ringer: Normal</string>
     <string name="nerve_dnd_permission">Grant Do Not Disturb access to switch to Silent</string>
     <string name="nerve_accessibility_prompt">Enable KISS Extended accessibility service for this action</string>
+
+    <!-- v1.0.0 Release: Widget Resize/Position, Garden Stats, About & Attribution -->
+    <string name="menu_widget_resize_position">Size &amp; position…</string>
+    <string name="widget_height_lines">Height: %1$d lines</string>
+    <string name="widget_width_label">Width</string>
+    <string name="widget_align_label">Horizontal position</string>
+    <string name="widget_align_left">Left</string>
+    <string name="widget_align_center">Center</string>
+    <string name="widget_align_right">Right</string>
+    <string name="garden_stats_subtitle">%1$d actions discovered • %2$d active</string>
+    <string name="garden_root_summary_active">%1$d active actions • Tap to explore &amp; add more</string>
+    <string name="about_kiss_extended_title">About KISS Extended</string>
+    <string name="about_kiss_extended_summary">Open source on GitHub • Built on Neamar/KISS (GPL-3.0)</string>
+    <string name="about_kiss_extended_message">KISS Extended is an open-source, keyboard-first Android command center built on top of the original KISS Launcher by Neamar &amp; contributors.\n\nLicensed under GPL-3.0.\n\nSource &amp; releases: github.com/eozalp/KISS\nOriginal KISS: github.com/Neamar/KISS</string>
+    <string name="about_open_github">Open GitHub</string>
+    <string name="about_original_kiss">Original KISS</string>
 </resources>

@@ -88,6 +88,17 @@ public abstract class BaseSettingsFragment extends PreferenceFragmentCompat impl
             public void onChildViewAttachedToWindow(@NonNull View child) {
                 if (child.isClickable()) {
                     child.setBackgroundResource(R.drawable.settings_card_bg);
+                    android.widget.ImageView iconView = child.findViewById(android.R.id.icon);
+                    if (iconView != null && iconView.getDrawable() != null) {
+                        int accent = fr.neamar.kiss.UIColors.getPrimaryColor(requireContext());
+                        iconView.setColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN);
+                        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+                        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                        circle.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 28));
+                        iconView.setBackground(circle);
+                        int iconPad = Math.round(8 * density);
+                        iconView.setPadding(iconPad, iconPad, iconPad, iconPad);
+                    }
                 } else {
                     child.setBackground(null);
                 }

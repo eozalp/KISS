@@ -51,25 +51,44 @@ public class SettingsFragment extends BaseSettingsFragment {
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences, rootKey);
 
-        // Only display "rate the app" preference if the user has been using KISS long enough to enjoy it ;)
-        Preference rateApp = findPreference("rate-app");
-        if (rateApp != null) {
-            if (getDataHandler().getHistoryLength() < 300) {
-                getPreferenceScreen().removePreference(rateApp);
-            } else {
-                rateApp.setOnPreferenceClickListener(preference -> {
-                    Intent intent = new Intent(Intent.ACTION_VIEW);
-                    intent.setData(Uri.parse("market://details?id=" + requireContext().getApplicationContext().getPackageName()));
-                    try {
-                        startActivity(intent);
-                    } catch (ActivityNotFoundException e) {
-                        // No store app installed or enabled
-                        Toast.makeText(requireContext(), R.string.application_not_found, Toast.LENGTH_LONG).show();
-                    }
-
-                    return true;
-                });
+        Preference gardenPref = findPreference("action-garden-root");
+        if (gardenPref != null) {
+            int activeVerbs = fr.neamar.kiss.command.CustomVerbsStore.load(requireContext()).size();
+            if (activeVerbs > 0) {
+                gardenPref.setSummary(getString(R.string.garden_root_summary_active, activeVerbs));
             }
+            gardenPref.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(requireContext(), ActionGardenActivity.class));
+                return true;
+            });
+        }
+
+        Preference aboutPref = findPreference("about-kiss-extended");
+        if (aboutPref != null) {
+            aboutPref.setOnPreferenceClickListener(preference -> {
+                showAboutDialog();
+                return true;
+            });
+        }
+    }
+
+    private void showAboutDialog() {
+        Context context = requireContext();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.about_kiss_extended_title)
+                .setMessage(R.string.about_kiss_extended_message)
+                .setPositiveButton(R.string.about_open_github, (d, which) -> openUrl("https://github.com/eozalp/KISS"))
+                .setNeutralButton(R.string.about_original_kiss, (d, which) -> openUrl("https://github.com/Neamar/KISS"))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void openUrl(@NonNull String url) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(requireContext(), R.string.application_not_found, Toast.LENGTH_LONG).show();
         }
     }
 

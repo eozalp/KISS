@@ -68,6 +68,7 @@ public class ActionGardenActivity extends AppCompatActivity {
     private String currentFilter = FILTER_ALL;
     private String currentQuery = "";
 
+    private MaterialToolbar toolbar;
     private View loadingView;
     private TextView emptyView;
     private RecyclerView recyclerView;
@@ -80,9 +81,10 @@ public class ActionGardenActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_action_garden);
 
-        MaterialToolbar toolbar = findViewById(R.id.garden_toolbar);
+        toolbar = findViewById(R.id.garden_toolbar);
         int textColor = ContextCompat.getColor(this, R.color.settings_toolbar_text);
         toolbar.setTitleTextColor(textColor);
+        toolbar.setSubtitleTextColor(ContextCompat.getColor(this, R.color.theme_solid_text_color_secondary));
         setSupportActionBar(toolbar);
         InterfaceTweaks.applySystemBarInsets(findViewById(R.id.garden_root), toolbar);
 
@@ -214,6 +216,15 @@ public class ActionGardenActivity extends AppCompatActivity {
         }
 
         adapter.notifyDataSetChanged();
+        int activeCount = 0;
+        for (GardenItem item : allItems) {
+            if (item.isActive()) {
+                activeCount++;
+            }
+        }
+        if (toolbar != null && !allItems.isEmpty()) {
+            toolbar.setSubtitle(getString(R.string.garden_stats_subtitle, allItems.size(), activeCount));
+        }
         emptyView.setVisibility(visibleItems.isEmpty() && loadingView.getVisibility() != View.VISIBLE
                 ? View.VISIBLE : View.GONE);
     }

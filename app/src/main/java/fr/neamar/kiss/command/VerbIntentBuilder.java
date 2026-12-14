@@ -28,6 +28,7 @@ public final class VerbIntentBuilder {
     public static final String MACRO_PAUSE_MEDIA = "PAUSE_MEDIA";
     public static final String MACRO_SAVE_CLIPBOARD_TO_NOTE = "SAVE_CLIPBOARD_TO_NOTE";
     public static final String MACRO_SAVE_QUERY_TO_NOTE = "SAVE_QUERY_TO_NOTE";
+    public static final String MACRO_SILENT_RINGER = "SILENT_RINGER";
 
     private VerbIntentBuilder() {
     }
@@ -220,6 +221,10 @@ public final class VerbIntentBuilder {
                     if (!rawQuery.trim().isEmpty()) {
                         NotesStore.appendNote(context, rawQuery.trim());
                     }
+                    executed++;
+                    break;
+                case MACRO_SILENT_RINGER:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_SILENT);
                     executed++;
                     break;
                 default:
