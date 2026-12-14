@@ -377,13 +377,14 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     }
                     emptyListView.setVisibility(View.GONE);
                 } else {
+                    fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
                     if (listContainer.getVisibility() != View.VISIBLE) {
-                        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
                         listContainer.setVisibility(View.VISIBLE);
                         listContainer.setAlpha(1f);
                         listContainer.setTranslationY(0f);
                         updateVesselDivider();
                     }
+                    listContainer.requestLayout();
                     emptyListView.setVisibility(View.GONE);
                 }
 

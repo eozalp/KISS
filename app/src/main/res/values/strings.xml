@@ -818,4 +818,9 @@
     <string name="instant_brain_set_timer">Set Timer</string>
     <string name="files_preview_on_tap_title">Preview files on tap</string>
     <string name="files_preview_on_tap_summary">Tapping a file opens the frosted glass preview right away</string>
+    <string name="mindful_results_height_title">Results space</string>
+    <string name="mindful_height_compact">Compact</string>
+    <string name="mindful_height_balanced">Balanced</string>
+    <string name="mindful_height_tall">Tall</string>
+    <string name="mindful_height_full">Full screen</string>
 </resources>

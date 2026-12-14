@@ -29,6 +29,13 @@
             app:title="@string/mindful_breathing_title"
             app:useSimpleSummaryProvider="true" />
         <ListPreference
+            app:defaultValue="balanced"
+            app:entries="@array/mindfulResultsHeightEntries"
+            app:entryValues="@array/mindfulResultsHeightValues"
+            app:key="mindful-results-height"
+            app:title="@string/mindful_results_height_title"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
             app:defaultValue="morph"
             app:entries="@array/mindfulMotionEntries"
             app:entryValues="@array/mindfulMotionValues"

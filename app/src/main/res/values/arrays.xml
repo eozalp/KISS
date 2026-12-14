@@ -331,4 +331,16 @@
         <item>dusk-sand</item>
         <item>pure-oled</item>
     </string-array>
+    <string-array name="mindfulResultsHeightEntries">
+        <item>@string/mindful_height_compact</item>
+        <item>@string/mindful_height_balanced</item>
+        <item>@string/mindful_height_tall</item>
+        <item>@string/mindful_height_full</item>
+    </string-array>
+    <string-array name="mindfulResultsHeightValues" translatable="false">
+        <item>compact</item>
+        <item>balanced</item>
+        <item>tall</item>
+        <item>full</item>
+    </string-array>
 </resources>
