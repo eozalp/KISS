@@ -62,6 +62,22 @@
             android:transcriptMode="alwaysScroll"
             tools:listitem="@layout/item_app" />
 
+        <GridView
+            android:id="@+id/resultGrid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="bottom|center_horizontal"
+            android:cacheColorHint="@android:color/transparent"
+            android:clipToPadding="false"
+            android:horizontalSpacing="4dp"
+            android:numColumns="3"
+            android:padding="6dp"
+            android:stackFromBottom="true"
+            android:stretchMode="columnWidth"
+            android:transcriptMode="alwaysScroll"
+            android:verticalSpacing="4dp"
+            android:visibility="gone" />
+
         <fr.neamar.kiss.ui.BottomPullEffectView
             android:id="@+id/listEdgeEffect"
             android:layout_width="match_parent"

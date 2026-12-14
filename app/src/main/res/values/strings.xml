@@ -658,4 +658,39 @@
     <string name="about_kiss_extended_message">KISS Extended is an open-source, keyboard-first Android command center built on top of the original KISS Launcher by Neamar &amp; contributors.\n\nLicensed under GPL-3.0.\n\nSource &amp; releases: github.com/eozalp/KISS\nOriginal KISS: github.com/Neamar/KISS</string>
     <string name="about_open_github">Open GitHub</string>
     <string name="about_original_kiss">Original KISS</string>
+
+    <!-- v1.1.0: User-Definable Grid Results & Rich File/Contact Actions -->
+    <string name="pref_result_grid_columns">Result layout (list or grid columns)</string>
+    <string name="pref_result_grid_max_rows">Grid max rows</string>
+    <string name="grid_columns_1">1 column (Classic list)</string>
+    <string name="grid_columns_2">2 columns (Grid)</string>
+    <string name="grid_columns_3">3 columns (Grid)</string>
+    <string name="grid_columns_4">4 columns (Grid)</string>
+    <string name="grid_columns_5">5 columns (Grid)</string>
+    <string name="grid_rows_auto">Auto (unlimited)</string>
+    <string name="grid_rows_2">2 rows</string>
+    <string name="grid_rows_3">3 rows</string>
+    <string name="grid_rows_4">4 rows</string>
+    <string name="grid_rows_5">5 rows</string>
+    <string name="grid_rows_6">6 rows</string>
+    <string name="grid_rows_8">8 rows</string>
+
+    <string name="files_menu_details">Details</string>
+    <string name="files_menu_rename">Rename…</string>
+    <string name="files_menu_copy_name">Copy filename</string>
+    <string name="files_menu_delete">Delete</string>
+    <string name="files_name_copied">Filename copied</string>
+    <string name="files_details_message">Path: %1$s\nSize: %2$s\nType: %3$s\nModified: %4$s</string>
+    <string name="files_renamed_toast">File renamed</string>
+    <string name="files_rename_failed">Unable to rename file</string>
+    <string name="files_delete_title">Delete file?</string>
+    <string name="files_delete_confirm">Permanently delete \"%1$s\"?</string>
+    <string name="files_deleted_toast">File deleted</string>
+    <string name="files_delete_failed">Unable to delete file</string>
+
+    <string name="menu_contact_dial">Open in dialer</string>
+    <string name="menu_contact_share">Share contact</string>
+    <string name="menu_contact_edit">Edit contact</string>
+    <string name="menu_contact_schedule">Schedule meeting</string>
+    <string name="menu_contact_meeting_title">Meeting with %1$s</string>
 </resources>

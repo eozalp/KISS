@@ -34,6 +34,8 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
      * Array list containing all the results currently displayed
      */
     private final List<Result<?>> results;
+    private boolean gridMode = false;
+    private int maxGridItems = 0;
 
     // Mapping from letter to a position (only used for fast scroll, when viewing app list)
     private final HashMap<String, Integer> alphaIndexer = new HashMap<>();
@@ -47,6 +49,16 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
         this.fuzzyScore = null;
     }
 
+    public void setGridMode(boolean enabled, int maxItems) {
+        this.gridMode = enabled;
+        this.maxGridItems = Math.max(0, maxItems);
+        notifyDataSetChanged();
+    }
+
+    public boolean isGridMode() {
+        return gridMode;
+    }
+
     @Override
     public int getViewTypeCount() {
         return 16;
@@ -54,6 +66,9 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
 
     @Override
     public int getItemViewType(int position) {
+        if (gridMode) {
+            return 0;
+        }
         return Result.getItemViewType(getItem(position));
     }
 
@@ -64,11 +79,18 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
 
     @Override
     public int getCount() {
+        if (gridMode && maxGridItems > 0) {
+            return Math.min(results.size(), maxGridItems);
+        }
         return results.size();
     }
 
     @Override
     public Result<?> getItem(int position) {
+        if (gridMode && maxGridItems > 0 && results.size() > maxGridItems) {
+            int offset = results.size() - maxGridItems;
+            return results.get(offset + position);
+        }
         return results.get(position);
     }
 
@@ -76,13 +98,30 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
     public long getItemId(int position) {
         // In some situation, Android tries to display an item that does not exist (e.g. item 24 in a list containing 22 items)
         // See https://github.com/Neamar/KISS/issues/890
-        return position < results.size() ? getItem(position).getUniqueId() : -1;
+        return position < getCount() ? getItem(position).getUniqueId() : -1;
     }
 
     @Override
     @NonNull
     public View getView(int position, View convertView, @NonNull ViewGroup parent) {
-        return getItem(position).display(parent.getContext(), convertView, parent, fuzzyScore);
+        Result<?> item = getItem(position);
+        if (gridMode) {
+            Context context = parent.getContext();
+            View tile = convertView;
+            if (tile == null || tile.findViewById(fr.neamar.kiss.R.id.item_grid_title) == null) {
+                tile = android.view.LayoutInflater.from(context).inflate(fr.neamar.kiss.R.layout.item_grid_tile, parent, false);
+            }
+            android.widget.TextView title = tile.findViewById(fr.neamar.kiss.R.id.item_grid_title);
+            android.widget.ImageView icon = tile.findViewById(fr.neamar.kiss.R.id.item_grid_icon);
+            title.setText(item.getPojo().getName());
+            android.graphics.drawable.Drawable drawable = item.getGridIcon(context);
+            if (drawable == null) {
+                drawable = androidx.core.content.ContextCompat.getDrawable(context, fr.neamar.kiss.R.drawable.ic_launcher_white);
+            }
+            icon.setImageDrawable(drawable);
+            return tile;
+        }
+        return item.display(parent.getContext(), convertView, parent, fuzzyScore);
     }
 
     public void onLongClick(final int pos, View v) {

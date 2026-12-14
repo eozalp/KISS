@@ -68,7 +68,7 @@ public class FileResult extends Result<FilePojo> {
             Drawable drawable = ContextCompat.getDrawable(context, iconRes);
             if (drawable != null) {
                 drawable = drawable.mutate();
-                drawable.setColorFilter(getThemeFillColor(context), PorterDuff.Mode.SRC_IN);
+                drawable.setColorFilter(getIconTint(context), PorterDuff.Mode.SRC_IN);
                 iconView.setImageDrawable(drawable);
             }
             iconView.setVisibility(View.VISIBLE);
@@ -100,18 +100,143 @@ public class FileResult extends Result<FilePojo> {
             return R.drawable.setting_info;
         }
         if (pojo.isDirectory) {
-            return R.drawable.setting_storage;
+            return R.drawable.ic_file_folder;
+        }
+        switch (pojo.extension) {
+            case "pdf":
+                return R.drawable.ic_file_pdf;
+            case "doc":
+            case "docx":
+            case "txt":
+            case "md":
+            case "rtf":
+            case "odt":
+            case "xls":
+            case "xlsx":
+            case "csv":
+            case "ppt":
+            case "pptx":
+            case "epub":
+                return R.drawable.ic_file_doc;
+            case "zip":
+            case "tar":
+            case "gz":
+            case "tgz":
+            case "7z":
+            case "rar":
+            case "bz2":
+            case "xz":
+                return R.drawable.ic_file_archive;
+            case "apk":
+            case "apks":
+            case "xapk":
+                return R.drawable.ic_file_apk;
+            case "json":
+            case "xml":
+            case "yaml":
+            case "yml":
+            case "html":
+            case "css":
+            case "js":
+            case "ts":
+            case "java":
+            case "kt":
+            case "py":
+            case "sh":
+            case "c":
+            case "cpp":
+            case "h":
+                return R.drawable.ic_file_code;
+            default:
+                break;
+        }
+        if (pojo.mimeType.startsWith("image/")) {
+            return R.drawable.ic_file_image;
+        }
+        if (pojo.mimeType.startsWith("video/")) {
+            return R.drawable.ic_file_video;
         }
         if (pojo.mimeType.startsWith("audio/")) {
-            return R.drawable.setting_volume;
+            return R.drawable.ic_file_audio;
         }
-        if (pojo.mimeType.startsWith("image/") || pojo.mimeType.startsWith("video/")) {
-            return R.drawable.setting_display;
+        return R.drawable.ic_file_generic;
+    }
+
+    private int getIconTint(@NonNull Context context) {
+        if (pojo.isPermissionPrompt) {
+            return getThemeFillColor(context);
         }
-        if (pojo.extension.equals("apk")) {
-            return R.drawable.setting_apps;
+        if (pojo.isDirectory) {
+            return 0xFFD98A2B; // Warm Amber folder
         }
-        return R.drawable.setting_storage;
+        switch (pojo.extension) {
+            case "pdf":
+                return 0xFFE05A47; // Soft Coral PDF
+            case "doc":
+            case "docx":
+            case "txt":
+            case "md":
+            case "rtf":
+            case "odt":
+            case "xls":
+            case "xlsx":
+            case "csv":
+            case "ppt":
+            case "pptx":
+            case "epub":
+                return 0xFF3A7BD5; // Ocean Blue Docs
+            case "zip":
+            case "tar":
+            case "gz":
+            case "tgz":
+            case "7z":
+            case "rar":
+            case "bz2":
+            case "xz":
+                return 0xFF8D6E63; // Warm Taupe Archive
+            case "apk":
+            case "apks":
+            case "xapk":
+                return 0xFF3DAA63; // Android Green APK
+            case "json":
+            case "xml":
+            case "yaml":
+            case "yml":
+            case "html":
+            case "css":
+            case "js":
+            case "ts":
+            case "java":
+            case "kt":
+            case "py":
+            case "sh":
+            case "c":
+            case "cpp":
+            case "h":
+                return 0xFF2E99B0; // Cyan Code
+            default:
+                break;
+        }
+        if (pojo.mimeType.startsWith("image/")) {
+            return 0xFF2E9E76; // Emerald Image
+        }
+        if (pojo.mimeType.startsWith("video/")) {
+            return 0xFF8B63D8; // Soft Purple Video
+        }
+        if (pojo.mimeType.startsWith("audio/")) {
+            return 0xFFD98A2B; // Warm Amber Audio
+        }
+        return getThemeFillColor(context);
+    }
+
+    @Override
+    public Drawable getGridIcon(@NonNull Context context) {
+        Drawable drawable = ContextCompat.getDrawable(context, getIconRes());
+        if (drawable != null) {
+            drawable = drawable.mutate();
+            drawable.setColorFilter(getIconTint(context), PorterDuff.Mode.SRC_IN);
+        }
+        return drawable;
     }
 
     @Override
@@ -205,8 +330,13 @@ public class FileResult extends Result<FilePojo> {
         if (!pojo.isPermissionPrompt && !pojo.isDirectory) {
             adapter.add(new ListPopup.Item(context, R.string.files_menu_open_with));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_share));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_details));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_rename));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_name));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_delete));
         } else if (pojo.isDirectory) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_details));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
         }
         super.buildPopupMenu(context, adapter);
@@ -220,12 +350,97 @@ public class FileResult extends Result<FilePojo> {
         } else if (stringId == R.string.files_menu_share) {
             shareFile(context);
             return true;
+        } else if (stringId == R.string.files_menu_details) {
+            showDetailsDialog(context);
+            return true;
+        } else if (stringId == R.string.files_menu_rename) {
+            showRenameDialog(context);
+            return true;
+        } else if (stringId == R.string.files_menu_copy_name) {
+            ClipboardUtils.setClipboard(context, pojo.getName());
+            Toast.makeText(context, R.string.files_name_copied, Toast.LENGTH_SHORT).show();
+            return true;
         } else if (stringId == R.string.files_menu_copy_path) {
             ClipboardUtils.setClipboard(context, pojo.path);
             Toast.makeText(context, R.string.files_path_copied, Toast.LENGTH_SHORT).show();
             return true;
+        } else if (stringId == R.string.files_menu_delete) {
+            showDeleteDialog(context, parent);
+            return true;
         }
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
+    }
+
+    private void showDetailsDialog(@NonNull Context context) {
+        CharSequence modified = DateUtils.formatDateTime(
+                context,
+                pojo.lastModified,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_YEAR
+        );
+        String msg = context.getString(
+                R.string.files_details_message,
+                pojo.path,
+                pojo.isDirectory ? "Folder" : FilesProvider.formatFileSize(pojo.sizeBytes),
+                pojo.mimeType,
+                modified
+        );
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(pojo.getName())
+                .setMessage(msg)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.files_menu_copy_path, (d, w) -> {
+                    ClipboardUtils.setClipboard(context, pojo.path);
+                    Toast.makeText(context, R.string.files_path_copied, Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void showRenameDialog(@NonNull Context context) {
+        android.widget.EditText input = new android.widget.EditText(context);
+        input.setText(pojo.getName());
+        input.setSingleLine(true);
+        int pad = fr.neamar.kiss.utils.DrawableUtils.dpToPx(context, 20);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(context);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.files_menu_rename)
+                .setView(container)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    String newName = input.getText().toString().trim();
+                    if (newName.isEmpty() || newName.contains("/")) {
+                        return;
+                    }
+                    File src = new File(pojo.path);
+                    File dst = new File(src.getParentFile(), newName);
+                    if (src.renameTo(dst)) {
+                        Toast.makeText(context, R.string.files_renamed_toast, Toast.LENGTH_SHORT).show();
+                        KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+                    } else {
+                        Toast.makeText(context, R.string.files_rename_failed, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showDeleteDialog(@NonNull Context context, @NonNull RecordAdapter parent) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.files_delete_title)
+                .setMessage(context.getString(R.string.files_delete_confirm, pojo.getName()))
+                .setPositiveButton(R.string.files_menu_delete, (d, w) -> {
+                    File file = new File(pojo.path);
+                    if (file.delete()) {
+                        parent.removeResult(this);
+                        KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+                        Toast.makeText(context, R.string.files_deleted_toast, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(context, R.string.files_delete_failed, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     @Override

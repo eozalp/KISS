@@ -82,6 +82,28 @@
             app:minValue="1"
             app:useSimpleSummaryProvider="true" />
         <ListPreference
+            app:defaultValue="1"
+            app:entries="@array/resultGridColumnsEntries"
+            app:entryValues="@array/resultGridColumnsValues"
+            app:key="result-grid-columns"
+            app:title="@string/pref_result_grid_columns"
+            app:useSimpleSummaryProvider="true">
+            <extra
+                android:name="restart"
+                android:value="launcher" />
+        </ListPreference>
+        <ListPreference
+            app:defaultValue="0"
+            app:entries="@array/resultGridMaxRowsEntries"
+            app:entryValues="@array/resultGridMaxRowsValues"
+            app:key="result-grid-max-rows"
+            app:title="@string/pref_result_grid_max_rows"
+            app:useSimpleSummaryProvider="true">
+            <extra
+                android:name="restart"
+                android:value="launcher" />
+        </ListPreference>
+        <ListPreference
             app:defaultValue="default"
             app:entries="@array/resultsSizeEntries"
             app:entryValues="@array/resultsSizeValues"

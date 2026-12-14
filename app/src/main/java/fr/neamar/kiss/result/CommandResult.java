@@ -60,6 +60,16 @@ public class CommandResult extends Result<CommandPojo> {
     }
 
     @Override
+    public Drawable getGridIcon(@NonNull Context context) {
+        Drawable drawable = ContextCompat.getDrawable(context, pojo.iconRes);
+        if (drawable != null) {
+            drawable = drawable.mutate();
+            drawable.setColorFilter(getThemeFillColor(context), PorterDuff.Mode.SRC_IN);
+        }
+        return drawable;
+    }
+
+    @Override
     protected boolean shouldNotifyLaunchOccurred() {
         return pojo.settingsTarget != null;
     }

@@ -97,6 +97,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
      * Main list view
      */
     public AnimatedListView list;
+    public android.widget.GridView resultGrid;
     public View listContainer;
     /**
      * View to display when list is empty
@@ -244,6 +245,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
          */
         setContentView(R.layout.main);
         this.list = this.findViewById(android.R.id.list);
+        this.resultGrid = this.findViewById(R.id.resultGrid);
         this.listContainer = (View) this.list.getParent();
         this.emptyListView = this.findViewById(android.R.id.empty);
         this.kissBar = findViewById(R.id.mainKissbar);
@@ -276,12 +278,21 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         // Create adapter for records
         this.adapter = new RecordAdapter(this, new ArrayList<>());
         this.list.setAdapter(this.adapter);
+        configureResultGridMode();
 
         this.list.setOnItemClickListener((parent, v, position, id) -> adapter.onClick(position, v));
         this.list.setOnItemLongClickListener((parent, v, pos, id) -> {
             adapter.onLongClick(pos, v);
             return true;
         });
+        if (this.resultGrid != null) {
+            this.resultGrid.setAdapter(this.adapter);
+            this.resultGrid.setOnItemClickListener((parent, v, position, id) -> adapter.onClick(position, v));
+            this.resultGrid.setOnItemLongClickListener((parent, v, pos, id) -> {
+                adapter.onLongClick(pos, v);
+                return true;
+            });
+        }
 
         // Clear text content when touching the cross button
         clearButton.setOnClickListener(v -> clearSearchText());
@@ -922,6 +933,33 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     public void hideProactiveBar() {
         if (proactiveContextBar != null) {
             proactiveContextBar.setVisibility(View.GONE);
+        }
+    }
+
+    private void configureResultGridMode() {
+        if (this.resultGrid == null || this.adapter == null) {
+            return;
+        }
+        int columns = 1;
+        int maxRows = 0;
+        try {
+            columns = Integer.parseInt(prefs.getString("result-grid-columns", "1"));
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            maxRows = Integer.parseInt(prefs.getString("result-grid-max-rows", "0"));
+        } catch (NumberFormatException ignored) {
+        }
+
+        if (columns > 1) {
+            this.resultGrid.setNumColumns(columns);
+            this.adapter.setGridMode(true, maxRows > 0 ? columns * maxRows : 0);
+            this.list.setVisibility(View.GONE);
+            this.resultGrid.setVisibility(View.VISIBLE);
+        } else {
+            this.adapter.setGridMode(false, 0);
+            this.resultGrid.setVisibility(View.GONE);
+            this.list.setVisibility(View.VISIBLE);
         }
     }
 

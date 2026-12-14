@@ -175,6 +175,11 @@ public abstract class Result<T extends Pojo> {
      * @param fuzzyScore  information for highlighting search result
      * @return a view to display as item
      */
+    @Nullable
+    public Drawable getGridIcon(@NonNull Context context) {
+        return getDrawable(context);
+    }
+
     @NonNull
     public abstract View display(Context context, View convertView, @NonNull ViewGroup parent, FuzzyScore fuzzyScore);
 

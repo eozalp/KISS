@@ -320,7 +320,11 @@ public class ContactsResult extends CallResult<ContactsPojo> {
 
         if (!TextUtils.isEmpty(pojo.phone)) {
             adapter.add(new ListPopup.Item(context, R.string.menu_contact_copy_phone));
+            adapter.add(new ListPopup.Item(context, R.string.menu_contact_dial));
         }
+        adapter.add(new ListPopup.Item(context, R.string.menu_contact_share));
+        adapter.add(new ListPopup.Item(context, R.string.menu_contact_edit));
+        adapter.add(new ListPopup.Item(context, R.string.menu_contact_schedule));
     }
 
     @Override
@@ -328,9 +332,47 @@ public class ContactsResult extends CallResult<ContactsPojo> {
         if (stringId == R.string.menu_contact_copy_phone) {
             copyPhone(context, pojo);
             return true;
+        } else if (stringId == R.string.menu_contact_dial && !TextUtils.isEmpty(pojo.phone)) {
+            Intent dial = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(pojo.phone)));
+            dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startContactIntentSafely(context, dial);
+            return true;
+        } else if (stringId == R.string.menu_contact_share) {
+            String shareText = TextUtils.isEmpty(pojo.phone)
+                    ? pojo.getName()
+                    : (pojo.getName() + "\n" + pojo.phone);
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT, shareText);
+            Intent chooser = Intent.createChooser(share, context.getString(R.string.menu_contact_share));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startContactIntentSafely(context, chooser);
+            return true;
+        } else if (stringId == R.string.menu_contact_edit) {
+            Uri contactUri = ContactsContract.Contacts.getLookupUri(pojo.getContactId(), pojo.lookupKey);
+            Intent edit = new Intent(Intent.ACTION_EDIT, contactUri);
+            edit.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startContactIntentSafely(context, edit);
+            return true;
+        } else if (stringId == R.string.menu_contact_schedule) {
+            Intent cal = new Intent(Intent.ACTION_INSERT);
+            cal.setData(android.provider.CalendarContract.Events.CONTENT_URI);
+            cal.putExtra(android.provider.CalendarContract.Events.TITLE,
+                    context.getString(R.string.menu_contact_meeting_title, pojo.getName()));
+            cal.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startContactIntentSafely(context, cal);
+            return true;
         }
 
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
+    }
+
+    private void startContactIntentSafely(@NonNull Context context, @NonNull Intent intent) {
+        try {
+            context.startActivity(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(context, R.string.application_not_found, android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void copyPhone(Context context, ContactsPojo pojo) {
