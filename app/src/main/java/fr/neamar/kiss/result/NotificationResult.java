@@ -180,6 +180,7 @@ public class NotificationResult extends Result<NotificationPojo> {
     @Override
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isEmptyNotice) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_peek));
             if (pojo.clearable) {
                 adapter.add(new ListPopup.Item(context, R.string.notif_menu_dismiss));
             }
@@ -191,7 +192,11 @@ public class NotificationResult extends Result<NotificationPojo> {
 
     @Override
     protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.notif_menu_dismiss) {
+        if (stringId == R.string.files_menu_peek) {
+            String fullText = pojo.text.isEmpty() ? pojo.getName() : (pojo.getName() + "\n\n" + pojo.text);
+            fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(context, pojo.appName.isEmpty() ? pojo.getName() : pojo.appName, fullText, null);
+            return true;
+        } else if (stringId == R.string.notif_menu_dismiss) {
             if (NotificationListener.dismissNotification(pojo.notificationKey)) {
                 parent.removeResult(this);
             }

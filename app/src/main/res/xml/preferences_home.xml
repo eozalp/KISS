@@ -8,6 +8,12 @@
             app:key="mindful-zen-glance"
             app:summary="@string/mindful_zen_glance_summary"
             app:title="@string/mindful_zen_glance_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:dependency="mindful-zen-glance"
+            app:key="mindful-zen-date"
+            app:summary="@string/mindful_zen_date_summary"
+            app:title="@string/mindful_zen_date_title" />
         <ListPreference
             app:defaultValue="humanist"
             app:entries="@array/mindfulTypographyEntries"

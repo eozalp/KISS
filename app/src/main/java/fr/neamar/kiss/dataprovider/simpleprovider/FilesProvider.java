@@ -46,6 +46,16 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private static final Set<String> IMAGE_EXTENSIONS = new HashSet<>(Arrays.asList(
             "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp", "svg"
     ));
+    private static final Set<String> VIDEO_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v"
+    ));
+    private static final Set<String> ARCHIVE_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz"
+    ));
+    private static final Set<String> APK_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "apk", "apks", "xapk"
+    ));
+    public static final String PREF_PINNED_FOLDERS = "files-pinned-folders";
 
     private static final Set<String> EXCLUDED_DIRS = new HashSet<>(Arrays.asList(
             "android", ".thumbnails", "lost+found", ".trash", ".trashed"
@@ -213,7 +223,58 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     }
 
     private void emitFileFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
+        int relevance = 1000;
+        // 1. Storage radar summary
+        try {
+            android.os.StatFs stat = new android.os.StatFs(Environment.getDataDirectory().getPath());
+            String free = formatFileSize(stat.getAvailableBytes());
+            String total = formatFileSize(stat.getTotalBytes());
+            CommandPojo storageHeader = new CommandPojo(
+                    CommandPojo.SCHEME + "f/storage",
+                    context.getString(R.string.nerve_storage_toast, free, total),
+                    context.getString(R.string.files_browse_root_desc),
+                    ".f /",
+                    R.drawable.setting_storage);
+            storageHeader.relevance = relevance--;
+            if (!searcher.addResult(storageHeader)) {
+                return;
+            }
+        } catch (RuntimeException ignored) {
+        }
+
+        // 2. Pinned folders right at your thumb
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        Set<String> pinned = prefs.getStringSet(PREF_PINNED_FOLDERS, Collections.emptySet());
+        if (pinned != null && !pinned.isEmpty()) {
+            List<String> sortedPinned = new ArrayList<>(pinned);
+            Collections.sort(sortedPinned);
+            for (String relPath : sortedPinned) {
+                String label = relPath.contains("/") ? relPath.substring(relPath.lastIndexOf('/') + 1) : relPath;
+                CommandPojo pinPojo = new CommandPojo(
+                        CommandPojo.SCHEME + "f/pin/" + relPath,
+                        "📌 " + label,
+                        "/" + relPath,
+                        ".f " + relPath + "/",
+                        R.drawable.ic_file_folder);
+                pinPojo.relevance = relevance--;
+                if (!searcher.addResult(pinPojo)) {
+                    return;
+                }
+            }
+        }
+
+        // 3. Virtual Smart Vaults
         CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "f/s", ".f.s — " + context.getString(R.string.file_filter_screenshots),
+                        context.getString(R.string.file_filter_screenshots_desc), ".f.s ", R.drawable.ic_file_image),
+                new CommandPojo(CommandPojo.SCHEME + "f/dl", ".f.dl — " + context.getString(R.string.file_filter_downloads),
+                        context.getString(R.string.file_filter_downloads_desc), ".f.dl ", R.drawable.ic_file_folder),
+                new CommandPojo(CommandPojo.SCHEME + "f/v", ".f.v — " + context.getString(R.string.file_filter_videos),
+                        context.getString(R.string.file_filter_videos_desc), ".f.v ", R.drawable.ic_file_video),
+                new CommandPojo(CommandPojo.SCHEME + "f/a", ".f.a — " + context.getString(R.string.file_filter_apks),
+                        context.getString(R.string.file_filter_apks_desc), ".f.a ", R.drawable.ic_file_apk),
+                new CommandPojo(CommandPojo.SCHEME + "f/z", ".f.z — " + context.getString(R.string.file_filter_archives),
+                        context.getString(R.string.file_filter_archives_desc), ".f.z ", R.drawable.ic_file_archive),
                 new CommandPojo(CommandPojo.SCHEME + "f/t", ".f.t — " + context.getString(R.string.file_filter_today),
                         context.getString(R.string.file_filter_today_desc), ".f.t ", R.drawable.setting_storage),
                 new CommandPojo(CommandPojo.SCHEME + "f/w", ".f.w — " + context.getString(R.string.file_filter_week),
@@ -225,7 +286,6 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 new CommandPojo(CommandPojo.SCHEME + "f/d", ".f.d — " + context.getString(R.string.file_filter_docs),
                         context.getString(R.string.file_filter_docs_desc), ".f.d ", R.drawable.setting_storage)
         };
-        int relevance = 1000;
         for (CommandPojo pojo : filters) {
             pojo.relevance = relevance--;
             if (!searcher.addResult(pojo)) {
@@ -236,6 +296,25 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
     public static boolean matchesFacet(@NonNull FilePojo pojo, @NonNull String facet, long nowMillis) {
         switch (facet) {
+            case "s":
+            case "ss":
+            case "screenshots":
+                return pojo.relativePath.toLowerCase(Locale.ROOT).contains("screenshot");
+            case "dl":
+            case "downloads":
+                return pojo.relativePath.toLowerCase(Locale.ROOT).contains("download");
+            case "v":
+            case "vid":
+            case "videos":
+                return VIDEO_EXTENSIONS.contains(pojo.extension) || pojo.mimeType.startsWith("video/");
+            case "a":
+            case "apk":
+            case "apks":
+                return APK_EXTENSIONS.contains(pojo.extension);
+            case "z":
+            case "zip":
+            case "archives":
+                return ARCHIVE_EXTENSIONS.contains(pojo.extension);
             case "t":
             case "today":
                 return (nowMillis - pojo.lastModified) <= DAY_MS;

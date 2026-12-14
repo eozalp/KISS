@@ -57,6 +57,7 @@ import fr.neamar.kiss.forwarder.InterfaceTweaks;
 
 public class ActionGardenActivity extends AppCompatActivity {
     private static final int MENU_ADD_CUSTOM_LINK = 101;
+    private static final int MENU_COMPOSE_MACRO = 102;
     private static final String FILTER_ALL = "ALL";
     private static final String FILTER_ACTIVE = "ACTIVE";
 
@@ -112,8 +113,10 @@ public class ActionGardenActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        MenuItem composeMacro = menu.add(Menu.NONE, MENU_COMPOSE_MACRO, Menu.NONE, R.string.garden_compose_macro);
+        composeMacro.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         MenuItem customLink = menu.add(Menu.NONE, MENU_ADD_CUSTOM_LINK, Menu.NONE, R.string.garden_custom_link);
-        customLink.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        customLink.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
 
@@ -123,11 +126,98 @@ public class ActionGardenActivity extends AppCompatActivity {
             finish();
             return true;
         }
+        if (item.getItemId() == MENU_COMPOSE_MACRO) {
+            showMacroComposerDialog();
+            return true;
+        }
         if (item.getItemId() == MENU_ADD_CUSTOM_LINK) {
             showSimpleCustomLinkDialog();
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void showMacroComposerDialog() {
+        final String[][] stepCatalog = new String[][]{
+                {VerbIntentBuilder.MACRO_PAUSE_MEDIA, "Pause playing media"},
+                {VerbIntentBuilder.MACRO_MUTE_MEDIA, "Mute / Unmute media"},
+                {VerbIntentBuilder.MACRO_SILENT_RINGER, "Silent ringer"},
+                {VerbIntentBuilder.MACRO_VIBRATE_RINGER, "Vibrate ringer"},
+                {VerbIntentBuilder.MACRO_NORMAL_RINGER, "Normal ringer"},
+                {VerbIntentBuilder.MACRO_TOGGLE_DND, "Toggle Do Not Disturb"},
+                {VerbIntentBuilder.MACRO_BRIGHT_LOW, "Dim brightness (15%)"},
+                {VerbIntentBuilder.MACRO_BRIGHT_HIGH, "Max brightness (100%)"},
+                {VerbIntentBuilder.MACRO_BRIGHT_AUTO, "Auto brightness"},
+                {VerbIntentBuilder.MACRO_AWAKE_TOGGLE, "Keep screen awake (10m)"},
+                {VerbIntentBuilder.MACRO_SAVE_CLIPBOARD_TO_NOTE, "Save clipboard to .i notes"},
+                {VerbIntentBuilder.MACRO_CLEAR_CLIPBOARD, "Clear clipboard"},
+                {VerbIntentBuilder.MACRO_DISMISS_NOTIFICATIONS, "Dismiss all notifications"}
+        };
+        String[] labels = new String[stepCatalog.length];
+        boolean[] checked = new boolean[stepCatalog.length];
+        for (int i = 0; i < stepCatalog.length; i++) {
+            labels[i] = stepCatalog[i][1];
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.garden_macro_composer_title)
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    StringBuilder steps = new StringBuilder();
+                    for (int i = 0; i < checked.length; i++) {
+                        if (checked[i]) {
+                            if (steps.length() > 0) steps.append(",");
+                            steps.append(stepCatalog[i][0]);
+                        }
+                    }
+                    if (steps.length() == 0) {
+                        Toast.makeText(this, R.string.garden_macro_pick_one, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    promptMacroNameAndTrigger(steps.toString());
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void promptMacroNameAndTrigger(@NonNull String macroSteps) {
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setPadding(pad, pad / 2, pad, 0);
+
+        android.widget.EditText nameInput = new android.widget.EditText(this);
+        nameInput.setHint(R.string.garden_macro_name_hint);
+        nameInput.setSingleLine(true);
+
+        android.widget.EditText triggerInput = new android.widget.EditText(this);
+        triggerInput.setHint(R.string.garden_macro_trigger_hint);
+        triggerInput.setSingleLine(true);
+
+        box.addView(nameInput);
+        box.addView(triggerInput);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.garden_macro_name_title)
+                .setView(box)
+                .setPositiveButton(R.string.garden_macro_save, (d, w) -> {
+                    String label = nameInput.getText().toString().trim();
+                    String trigger = CustomVerbsStore.normalizeTrigger(triggerInput.getText().toString());
+                    if (trigger.isEmpty() || CustomVerbsStore.isReservedTrigger(trigger)) {
+                        Toast.makeText(this, R.string.garden_macro_invalid_trigger, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (label.isEmpty()) {
+                        label = "." + trigger + " macro";
+                    }
+                    CustomVerb verb = new CustomVerb(trigger, label, CustomVerb.Mode.MACRO, "",
+                            null, null, "", "", "", macroSteps);
+                    CustomVerbsStore.upsert(this, verb);
+                    Toast.makeText(this, getString(R.string.garden_macro_created, trigger), Toast.LENGTH_SHORT).show();
+                    loadGardenAsync();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void setupCategoryChips() {

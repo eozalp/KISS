@@ -55,6 +55,7 @@ import fr.neamar.kiss.dataprovider.simpleprovider.MediaProvider;
 public final class ZenGlanceController {
     public static final String PREF_PINNED_THOUGHT = "mindful-pinned-thought";
     public static final String PREF_ZEN_GLANCE = "mindful-zen-glance";
+    public static final String PREF_ZEN_DATE = "mindful-zen-date";
     public static final String PREF_TYPOGRAPHY = "mindful-typography";
     public static final String PREF_BREATHING = "mindful-breathing-room";
     public static final String PREF_CALM_DOCK = "mindful-calm-dock";
@@ -164,11 +165,17 @@ public final class ZenGlanceController {
             scrimBottom.setAlpha(isNightSofteningActive() ? 1.0f : 0.82f);
         }
 
-        // 1. Date (clean gallery format: "Mon, Dec 14")
-        Date now = new Date();
+        // 1. Date (clean gallery format: "Mon, Dec 14") — independently hideable while keeping .pin/whisper
+        boolean showDate = prefs.getBoolean(PREF_ZEN_DATE, true);
         if (dateView != null) {
-            SimpleDateFormat fmt = new SimpleDateFormat("EEE, MMM d", Locale.getDefault());
-            dateView.setText(fmt.format(now));
+            if (showDate) {
+                Date now = new Date();
+                SimpleDateFormat fmt = new SimpleDateFormat("EEE, MMM d", Locale.getDefault());
+                dateView.setText(fmt.format(now));
+                dateView.setVisibility(View.VISIBLE);
+            } else {
+                dateView.setVisibility(View.GONE);
+            }
         }
 
         // 2. Battery telemetry (single sticky broadcast read, zero wakeups)

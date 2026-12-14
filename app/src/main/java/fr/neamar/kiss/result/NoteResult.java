@@ -114,6 +114,7 @@ public class NoteResult extends Result<NotePojo> {
     @Override
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isCaptureAction && !pojo.isEmptyNotice) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_peek));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_share));
             adapter.add(new ListPopup.Item(context, R.string.notes_menu_open_file));
             adapter.add(new ListPopup.Item(context, R.string.notes_menu_delete));
@@ -123,7 +124,10 @@ public class NoteResult extends Result<NotePojo> {
 
     @Override
     protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.files_menu_share) {
+        if (stringId == R.string.files_menu_peek) {
+            fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(context, pojo.timestamp.isEmpty() ? "Note" : pojo.timestamp, pojo.noteText, null);
+            return true;
+        } else if (stringId == R.string.files_menu_share) {
             Intent share = new Intent(Intent.ACTION_SEND);
             share.setType("text/plain");
             share.putExtra(Intent.EXTRA_TEXT, pojo.noteText);

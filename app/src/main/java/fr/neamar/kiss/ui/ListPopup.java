@@ -32,6 +32,8 @@ public class ListPopup extends PopupWindow {
         ScrollView scrollView = new ScrollView(context);
         scrollView.addView(layout);
         setContentView(scrollView);
+        setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.bg_glass_popup));
+        setElevation(8f * context.getResources().getDisplayMetrics().density);
         setWidth(LinearLayout.LayoutParams.WRAP_CONTENT);
         setHeight(LinearLayout.LayoutParams.WRAP_CONTENT);
         mItemClickListener = null;

@@ -328,14 +328,25 @@ public class FileResult extends Result<FilePojo> {
     @Override
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isDirectory) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_peek));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_beam));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_open_with));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_share));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_move));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_copy));
+            if ("zip".equals(pojo.extension)) {
+                adapter.add(new ListPopup.Item(context, R.string.files_menu_extract));
+            } else {
+                adapter.add(new ListPopup.Item(context, R.string.files_menu_zip));
+            }
             adapter.add(new ListPopup.Item(context, R.string.files_menu_details));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_rename));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_name));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_delete));
         } else if (pojo.isDirectory) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_pin_folder));
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_new_folder));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_details));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
         }
@@ -344,7 +355,34 @@ public class FileResult extends Result<FilePojo> {
 
     @Override
     protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.files_menu_open_with) {
+        if (stringId == R.string.files_menu_peek) {
+            fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
+                    context, new File(pojo.path), pojo.mimeType,
+                    () -> openFile(context, false),
+                    () -> shareFile(context));
+            return true;
+        } else if (stringId == R.string.files_menu_beam) {
+            fr.neamar.kiss.command.FileBeamServer.showBeamDialog(context, new File(pojo.path), pojo.mimeType);
+            return true;
+        } else if (stringId == R.string.files_menu_move) {
+            showTransferDialog(context, parent, true);
+            return true;
+        } else if (stringId == R.string.files_menu_copy) {
+            showTransferDialog(context, parent, false);
+            return true;
+        } else if (stringId == R.string.files_menu_zip) {
+            compressToZip(context);
+            return true;
+        } else if (stringId == R.string.files_menu_extract) {
+            extractZip(context);
+            return true;
+        } else if (stringId == R.string.files_menu_pin_folder) {
+            togglePinFolder(context);
+            return true;
+        } else if (stringId == R.string.files_menu_new_folder) {
+            showNewFolderDialog(context);
+            return true;
+        } else if (stringId == R.string.files_menu_open_with) {
             openFile(context, true);
             return true;
         } else if (stringId == R.string.files_menu_share) {
@@ -441,6 +479,169 @@ public class FileResult extends Result<FilePojo> {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    private void togglePinFolder(@NonNull Context context) {
+        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        java.util.Set<String> current = new java.util.HashSet<>(
+                prefs.getStringSet(FilesProvider.PREF_PINNED_FOLDERS, java.util.Collections.emptySet()));
+        boolean pinned;
+        if (current.contains(pojo.relativePath)) {
+            current.remove(pojo.relativePath);
+            pinned = false;
+        } else {
+            current.add(pojo.relativePath);
+            pinned = true;
+        }
+        prefs.edit().putStringSet(FilesProvider.PREF_PINNED_FOLDERS, current).apply();
+        Toast.makeText(context, pinned ? R.string.files_folder_pinned : R.string.files_folder_unpinned, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showNewFolderDialog(@NonNull Context context) {
+        android.widget.EditText input = new android.widget.EditText(context);
+        input.setHint(R.string.files_new_folder_hint);
+        input.setSingleLine(true);
+        int pad = fr.neamar.kiss.utils.DrawableUtils.dpToPx(context, 20);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(context);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.files_menu_new_folder)
+                .setView(container)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty() || name.contains("/")) return;
+                    File created = new File(pojo.path, name);
+                    if (created.mkdirs()) {
+                        Toast.makeText(context, R.string.files_folder_created, Toast.LENGTH_SHORT).show();
+                        KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showTransferDialog(@NonNull Context context, @NonNull RecordAdapter parent, boolean isMove) {
+        File root = android.os.Environment.getExternalStorageDirectory();
+        java.util.List<File> targets = new java.util.ArrayList<>();
+        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        java.util.Set<String> pinned = prefs.getStringSet(FilesProvider.PREF_PINNED_FOLDERS, java.util.Collections.emptySet());
+        if (pinned != null) {
+            for (String rel : pinned) {
+                File f = new File(root, rel);
+                if (f.isDirectory()) targets.add(f);
+            }
+        }
+        String[] common = new String[]{"Download", "Documents", "Pictures", "Music", "Movies", "DCIM"};
+        for (String name : common) {
+            File f = new File(root, name);
+            if (f.isDirectory() && !targets.contains(f)) {
+                targets.add(f);
+            }
+        }
+        String[] labels = new String[targets.size()];
+        for (int i = 0; i < targets.size(); i++) {
+            labels[i] = targets.get(i).getName();
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(isMove ? R.string.files_menu_move : R.string.files_menu_copy)
+                .setItems(labels, (d, which) -> {
+                    File src = new File(pojo.path);
+                    File dst = new File(targets.get(which), src.getName());
+                    boolean ok = copyFileBytes(src, dst);
+                    if (ok && isMove) {
+                        if (src.delete()) {
+                            parent.removeResult(this);
+                        }
+                    }
+                    if (ok) {
+                        KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+                        Toast.makeText(context, isMove ? R.string.files_moved_toast : R.string.files_copied_toast, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(context, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
+
+    private static boolean copyFileBytes(@NonNull File src, @NonNull File dst) {
+        if (src.equals(dst)) return false;
+        try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src));
+             java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(dst))) {
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return true;
+        } catch (java.io.IOException e) {
+            Log.w(TAG, "File transfer failed", e);
+            return false;
+        }
+    }
+
+    private void compressToZip(@NonNull Context context) {
+        File src = new File(pojo.path);
+        File zipFile = new File(src.getParentFile(), src.getName() + ".zip");
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
+                new java.io.BufferedOutputStream(new java.io.FileOutputStream(zipFile)));
+             java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src))) {
+            zos.putNextEntry(new java.util.zip.ZipEntry(src.getName()));
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                zos.write(buf, 0, n);
+            }
+            zos.closeEntry();
+            KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+            Toast.makeText(context, context.getString(R.string.files_zipped_toast, zipFile.getName()), Toast.LENGTH_SHORT).show();
+        } catch (java.io.IOException e) {
+            Toast.makeText(context, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void extractZip(@NonNull Context context) {
+        File src = new File(pojo.path);
+        String baseName = src.getName().replaceAll("(?i)\\.zip$", "");
+        File outDir = new File(src.getParentFile(), baseName);
+        if (!outDir.exists() && !outDir.mkdirs()) {
+            Toast.makeText(context, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+                new java.io.BufferedInputStream(new java.io.FileInputStream(src)))) {
+            String canonicalDest = outDir.getCanonicalPath() + File.separator;
+            java.util.zip.ZipEntry entry;
+            byte[] buf = new byte[16 * 1024];
+            while ((entry = zis.getNextEntry()) != null) {
+                File outFile = new File(outDir, entry.getName());
+                if (!outFile.getCanonicalPath().startsWith(canonicalDest)) {
+                    continue; // Zip-Slip guard
+                }
+                if (entry.isDirectory()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    outFile.mkdirs();
+                } else {
+                    File parentDir = outFile.getParentFile();
+                    if (parentDir != null && !parentDir.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        parentDir.mkdirs();
+                    }
+                    try (java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile))) {
+                        int n;
+                        while ((n = zis.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                    }
+                }
+                zis.closeEntry();
+            }
+            KissApplication.getApplication(context).getDataHandler().reload(ProviderName.FILES);
+            Toast.makeText(context, context.getString(R.string.files_extracted_toast, outDir.getName()), Toast.LENGTH_SHORT).show();
+        } catch (java.io.IOException e) {
+            Toast.makeText(context, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
