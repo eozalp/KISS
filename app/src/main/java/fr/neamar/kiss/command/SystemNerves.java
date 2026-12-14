@@ -4,21 +4,37 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.LauncherApps;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
+import android.media.session.MediaController;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Process;
+import android.os.StatFs;
 import android.provider.Settings;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Enumeration;
+import java.util.Locale;
+
 import fr.neamar.kiss.R;
+import fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider;
+import fr.neamar.kiss.dataprovider.simpleprovider.MediaProvider;
+import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.LockAccessibilityService;
 import fr.neamar.kiss.utils.Log;
 
@@ -45,6 +61,17 @@ public final class SystemNerves {
     public static final String NERVE_RECENTS = "OPEN_RECENTS";
     public static final String NERVE_POWER_MENU = "POWER_MENU";
     public static final String NERVE_SPLIT_SCREEN = "SPLIT_SCREEN";
+    public static final String NERVE_BATTERY_INFO = "BATTERY_INFO";
+    public static final String NERVE_STORAGE_INFO = "STORAGE_INFO";
+    public static final String NERVE_LOCAL_IP = "LOCAL_IP";
+    public static final String NERVE_BRIGHT_LOW = "BRIGHT_LOW";
+    public static final String NERVE_BRIGHT_HIGH = "BRIGHT_HIGH";
+    public static final String NERVE_BRIGHT_AUTO = "BRIGHT_AUTO";
+    public static final String NERVE_AWAKE_TOGGLE = "AWAKE_TOGGLE";
+    public static final String NERVE_MEDIA_NEXT = "MEDIA_NEXT";
+    public static final String NERVE_MEDIA_PREV = "MEDIA_PREV";
+    public static final String NERVE_MEDIA_STOP = "MEDIA_STOP";
+    public static final String NERVE_COPY_TIMESTAMP = "COPY_TIMESTAMP";
 
     private static volatile boolean torchOn = false;
 
@@ -85,6 +112,28 @@ public final class SystemNerves {
                 return runAccessibilityAction(context, LockAccessibilityService.ACTION_POWER_DIALOG);
             case NERVE_SPLIT_SCREEN:
                 return runAccessibilityAction(context, LockAccessibilityService.ACTION_SPLIT_SCREEN);
+            case NERVE_BATTERY_INFO:
+                return showBatteryTelemetry(context);
+            case NERVE_STORAGE_INFO:
+                return showStorageTelemetry(context);
+            case NERVE_LOCAL_IP:
+                return showAndCopyLocalIp(context);
+            case NERVE_BRIGHT_LOW:
+                return setBrightness(context, 38, false);
+            case NERVE_BRIGHT_HIGH:
+                return setBrightness(context, 255, false);
+            case NERVE_BRIGHT_AUTO:
+                return setBrightness(context, 128, true);
+            case NERVE_AWAKE_TOGGLE:
+                return toggleScreenAwakeTimeout(context);
+            case NERVE_MEDIA_NEXT:
+                return sendMediaTransport(context, 1);
+            case NERVE_MEDIA_PREV:
+                return sendMediaTransport(context, -1);
+            case NERVE_MEDIA_STOP:
+                return sendMediaTransport(context, 0);
+            case NERVE_COPY_TIMESTAMP:
+                return copyCurrentTimestamp(context);
             default:
                 return false;
         }
@@ -253,6 +302,149 @@ public final class SystemNerves {
         Intent intent = new Intent(context, LockAccessibilityService.class);
         intent.setAction(action);
         context.startService(intent);
+        return true;
+    }
+
+    private static boolean showBatteryTelemetry(@NonNull Context context) {
+        Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery == null) {
+            return false;
+        }
+        int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        int pct = scale > 0 ? Math.round((level * 100f) / scale) : level;
+        int tempTenths = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+        double tempC = tempTenths / 10.0;
+        int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+        String state = context.getString(charging ? R.string.nerve_battery_charging : R.string.nerve_battery_discharging);
+        Toast.makeText(context, context.getString(R.string.nerve_battery_toast, pct, state, tempC), Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    private static boolean showStorageTelemetry(@NonNull Context context) {
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+            long avail = stat.getAvailableBytes();
+            long total = stat.getTotalBytes();
+            Toast.makeText(context, context.getString(
+                    R.string.nerve_storage_toast,
+                    FilesProvider.formatFileSize(avail),
+                    FilesProvider.formatFileSize(total)), Toast.LENGTH_LONG).show();
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to read storage stats", e);
+            return false;
+        }
+    }
+
+    private static boolean showAndCopyLocalIp(@NonNull Context context) {
+        String ip = findLocalIpv4();
+        if (ip == null) {
+            Toast.makeText(context, R.string.nerve_ip_none, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        ClipboardUtils.setClipboard(context, ip);
+        Toast.makeText(context, context.getString(R.string.nerve_ip_copied, ip), Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    private static String findLocalIpv4() {
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface iface = ifaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback()) {
+                    continue;
+                }
+                Enumeration<InetAddress> addrs = iface.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                        return addr.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to read local IP", e);
+        }
+        return null;
+    }
+
+    private static boolean setBrightness(@NonNull Context context, int value, boolean auto) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) {
+            requestWriteSettings(context);
+            return false;
+        }
+        try {
+            if (auto) {
+                Settings.System.putInt(context.getContentResolver(),
+                        Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+                Toast.makeText(context, R.string.nerve_bright_auto, Toast.LENGTH_SHORT).show();
+            } else {
+                Settings.System.putInt(context.getContentResolver(),
+                        Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+                Settings.System.putInt(context.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, value);
+                Toast.makeText(context, value < 100 ? R.string.nerve_bright_low : R.string.nerve_bright_high, Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to set brightness", e);
+            return false;
+        }
+    }
+
+    private static boolean toggleScreenAwakeTimeout(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) {
+            requestWriteSettings(context);
+            return false;
+        }
+        try {
+            int current = Settings.System.getInt(context.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 60_000);
+            int next = current >= 300_000 ? 60_000 : 600_000;
+            Settings.System.putInt(context.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, next);
+            Toast.makeText(context, next >= 300_000 ? R.string.nerve_awake_on : R.string.nerve_awake_off, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to toggle screen timeout", e);
+            return false;
+        }
+    }
+
+    private static void requestWriteSettings(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return;
+        }
+        Intent perm = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS);
+        perm.setData(Uri.parse("package:" + context.getPackageName()));
+        perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(perm);
+            Toast.makeText(context, R.string.nerve_write_settings_prompt, Toast.LENGTH_LONG).show();
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+
+    private static boolean sendMediaTransport(@NonNull Context context, int action) {
+        MediaController controller = MediaProvider.getPrimaryController(context);
+        if (controller == null) {
+            Toast.makeText(context, R.string.media_none_playing, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        if (action > 0) {
+            controller.getTransportControls().skipToNext();
+        } else if (action < 0) {
+            controller.getTransportControls().skipToPrevious();
+        } else {
+            controller.getTransportControls().pause();
+        }
+        return true;
+    }
+
+    private static boolean copyCurrentTimestamp(@NonNull Context context) {
+        String ts = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        ClipboardUtils.setClipboard(context, ts);
+        Toast.makeText(context, context.getString(R.string.nerve_timestamp_copied, ts), Toast.LENGTH_SHORT).show();
         return true;
     }
 }

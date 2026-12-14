@@ -701,5 +701,19 @@
     <string name="nerve_dnd_off">Do Not Disturb OFF</string>
     <string name="nerve_rotate_on">Auto-rotate ON</string>
     <string name="nerve_rotate_off">Auto-rotate OFF</string>
-    <string name="nerve_write_settings_prompt">Allow Modify system settings to toggle Auto-rotate</string>
+    <string name="nerve_write_settings_prompt">Allow Modify system settings to control display &amp; rotation</string>
+
+    <!-- v1.5.0: Ultimate Nerve Mesh -->
+    <string name="nerve_battery_charging">Charging</string>
+    <string name="nerve_battery_discharging">On battery</string>
+    <string name="nerve_battery_toast">Battery: %1$d%% (%2$s) • %3$.1f°C</string>
+    <string name="nerve_storage_toast">Storage: %1$s free of %2$s</string>
+    <string name="nerve_ip_none">No active Wi-Fi or local IP found</string>
+    <string name="nerve_ip_copied">Local IP copied: %1$s</string>
+    <string name="nerve_bright_auto">Auto brightness restored</string>
+    <string name="nerve_bright_low">Brightness set to 15%%</string>
+    <string name="nerve_bright_high">Brightness set to 100%%</string>
+    <string name="nerve_awake_on">Keep screen awake: 10 min</string>
+    <string name="nerve_awake_off">Screen timeout restored: 1 min</string>
+    <string name="nerve_timestamp_copied">Copied %1$s</string>
 </resources>

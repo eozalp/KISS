@@ -30,8 +30,13 @@ public final class VerbIntentBuilder {
     public static final String MACRO_SAVE_QUERY_TO_NOTE = "SAVE_QUERY_TO_NOTE";
     public static final String MACRO_SILENT_RINGER = "SILENT_RINGER";
     public static final String MACRO_VIBRATE_RINGER = "VIBRATE_RINGER";
+    public static final String MACRO_NORMAL_RINGER = "NORMAL_RINGER";
     public static final String MACRO_TOGGLE_DND = "TOGGLE_DND";
     public static final String MACRO_MUTE_MEDIA = "MUTE_MEDIA";
+    public static final String MACRO_BRIGHT_LOW = "BRIGHT_LOW";
+    public static final String MACRO_BRIGHT_HIGH = "BRIGHT_HIGH";
+    public static final String MACRO_BRIGHT_AUTO = "BRIGHT_AUTO";
+    public static final String MACRO_AWAKE_TOGGLE = "AWAKE_TOGGLE";
 
     private VerbIntentBuilder() {
     }
@@ -242,12 +247,32 @@ public final class VerbIntentBuilder {
                     SystemNerves.executeNerve(context, SystemNerves.NERVE_VIBRATE);
                     executed++;
                     break;
+                case MACRO_NORMAL_RINGER:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_NORMAL);
+                    executed++;
+                    break;
                 case MACRO_TOGGLE_DND:
                     SystemNerves.executeNerve(context, SystemNerves.NERVE_DND_TOGGLE);
                     executed++;
                     break;
                 case MACRO_MUTE_MEDIA:
                     SystemNerves.executeNerve(context, SystemNerves.NERVE_MUTE_MEDIA);
+                    executed++;
+                    break;
+                case MACRO_BRIGHT_LOW:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_BRIGHT_LOW);
+                    executed++;
+                    break;
+                case MACRO_BRIGHT_HIGH:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_BRIGHT_HIGH);
+                    executed++;
+                    break;
+                case MACRO_BRIGHT_AUTO:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_BRIGHT_AUTO);
+                    executed++;
+                    break;
+                case MACRO_AWAKE_TOGGLE:
+                    SystemNerves.executeNerve(context, SystemNerves.NERVE_AWAKE_TOGGLE);
                     executed++;
                     break;
                 default:

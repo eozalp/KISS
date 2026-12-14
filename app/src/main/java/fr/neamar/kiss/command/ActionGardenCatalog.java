@@ -8,6 +8,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.AlarmClock;
 import android.provider.MediaStore;
@@ -170,6 +171,33 @@ public final class ActionGardenCatalog {
                         "", "", "", VerbIntentBuilder.MACRO_SAVE_CLIPBOARD_TO_NOTE + "," + VerbIntentBuilder.MACRO_CLEAR_CLIPBOARD),
                 null, R.drawable.ic_functions
         ));
+        items.add(new GardenItem(
+                "macro:sun", Category.MACROS,
+                "Outdoor / Sunlight",
+                "Max screen brightness and restore normal ringer for outdoors",
+                "sun",
+                new CustomVerb("sun", "Outdoor mode", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_BRIGHT_HIGH + "," + VerbIntentBuilder.MACRO_NORMAL_RINGER),
+                null, R.drawable.setting_display
+        ));
+        items.add(new GardenItem(
+                "macro:read", Category.MACROS,
+                "Reading mode",
+                "Dim brightness, keep screen awake 10m, and toggle Do Not Disturb",
+                "read",
+                new CustomVerb("read", "Reading mode", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_BRIGHT_LOW + "," + VerbIntentBuilder.MACRO_AWAKE_TOGGLE + "," + VerbIntentBuilder.MACRO_TOGGLE_DND),
+                null, R.drawable.setting_display
+        ));
+        items.add(new GardenItem(
+                "macro:morning", Category.MACROS,
+                "Morning start",
+                "Switch to auto-brightness and restore normal ringer",
+                "morn",
+                new CustomVerb("morn", "Morning start", CustomVerb.Mode.MACRO, "", null, null,
+                        "", "", "", VerbIntentBuilder.MACRO_BRIGHT_AUTO + "," + VerbIntentBuilder.MACRO_NORMAL_RINGER),
+                null, R.drawable.setting_display
+        ));
 
         // 3. Everyday Quick Actions
         addEverydayIfSupported(context, items, "everyday:map", "Open in Maps",
@@ -213,6 +241,9 @@ public final class ActionGardenCatalog {
 
         // 4c. Exported Deep App Screens (QR scanners, Downloads, Compose, Bookmarks, Settings, etc.)
         discoverDeepAppScreens(context, items);
+
+        // 4d. Per-App Specialized Capabilities (Maps, Email, Browser, Create Note)
+        discoverSpecializedAppNerves(context, items);
 
         // 5. Auto-discovered Text Tools (ACTION_PROCESS_TEXT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -292,6 +323,28 @@ public final class ActionGardenCatalog {
                 "Raise media volume with on-screen slider", "vu", R.drawable.setting_volume);
         addSystemNerve(out, SystemNerves.NERVE_VOL_DOWN, "Volume down",
                 "Lower media volume with on-screen slider", "vd", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_MEDIA_NEXT, "Next track",
+                "Skip to the next song or podcast chapter", "next", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_MEDIA_PREV, "Previous track",
+                "Jump back to the previous track", "prev", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_MEDIA_STOP, "Pause / Stop media",
+                "Immediately pause active audio playback", "stop", R.drawable.setting_volume);
+        addSystemNerve(out, SystemNerves.NERVE_BRIGHT_LOW, "Dim brightness (15%)",
+                "Drop screen brightness for dark rooms or reading", "dim", R.drawable.setting_display);
+        addSystemNerve(out, SystemNerves.NERVE_BRIGHT_HIGH, "Max brightness (100%)",
+                "Boost screen brightness for bright sunlight", "maxb", R.drawable.setting_display);
+        addSystemNerve(out, SystemNerves.NERVE_BRIGHT_AUTO, "Auto brightness",
+                "Restore adaptive automatic screen brightness", "bauto", R.drawable.setting_display);
+        addSystemNerve(out, SystemNerves.NERVE_AWAKE_TOGGLE, "Keep screen awake (10m)",
+                "Toggle screen timeout between 10 minutes and 1 minute", "awake", R.drawable.setting_display);
+        addSystemNerve(out, SystemNerves.NERVE_BATTERY_INFO, "Battery & thermal status",
+                "Read live battery %, charging state, and temperature", "bstat", R.drawable.setting_battery);
+        addSystemNerve(out, SystemNerves.NERVE_STORAGE_INFO, "Free storage check",
+                "Check available internal storage right in a toast", "space", R.drawable.setting_storage);
+        addSystemNerve(out, SystemNerves.NERVE_LOCAL_IP, "Copy local IP address",
+                "Read your Wi-Fi / LAN IPv4 address and copy it", "ip", R.drawable.setting_wifi);
+        addSystemNerve(out, SystemNerves.NERVE_COPY_TIMESTAMP, "Copy timestamp",
+                "Copy current date & time (YYYY-MM-DD HH:MM) to clipboard", "now", R.drawable.ic_timer);
         addSystemNerve(out, SystemNerves.NERVE_LOCK, "Lock screen",
                 "Lock your phone screen immediately", "lock", R.drawable.setting_accessibility);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -375,6 +428,12 @@ public final class ActionGardenCatalog {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             addSystemActionIfResolvable(context, out, "cap:alarms", "Show Alarms",
                     "View and toggle all your alarms", "alarms", AlarmClock.ACTION_SHOW_ALARMS, R.drawable.ic_timer);
+            addSystemActionIfResolvable(context, out, "cap:timer", "Set Timer",
+                    "Open your clock app to start a countdown timer", "timer", AlarmClock.ACTION_SET_TIMER, R.drawable.ic_timer);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            addSystemActionIfResolvable(context, out, "cap:timers", "Show Timers",
+                    "View all active countdown timers", "timers", AlarmClock.ACTION_SHOW_TIMERS, R.drawable.ic_timer);
         }
         // Deep Android System Screens
         addSystemActionIfResolvable(context, out, "sys:air", "Airplane mode settings",
@@ -394,11 +453,25 @@ public final class ActionGardenCatalog {
                     "Manage apps allowed to read notifications", "nacc", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, R.drawable.ic_message);
             addSystemActionIfResolvable(context, out, "sys:ovr", "Display over other apps",
                     "Manage floating overlay permissions", "ovr", Settings.ACTION_MANAGE_OVERLAY_PERMISSION, R.drawable.setting_display);
+            addSystemActionIfResolvable(context, out, "sys:batopt", "Battery optimization",
+                    "Exempt apps from background battery restrictions", "bopt", Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, R.drawable.setting_battery);
+            addSystemActionIfResolvable(context, out, "sys:usage", "Usage access",
+                    "Manage apps allowed to read app usage stats", "usage", Settings.ACTION_USAGE_ACCESS_SETTINGS, R.drawable.setting_info);
+            addSystemActionIfResolvable(context, out, "sys:dndrules", "Do Not Disturb rules",
+                    "Configure priority callers and DND schedules", "dndr", Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS, R.drawable.setting_volume);
+            addSystemActionIfResolvable(context, out, "sys:vinput", "Default voice assistant",
+                    "Choose your default digital assistant & voice input", "assist", Settings.ACTION_VOICE_INPUT_SETTINGS, R.drawable.setting_accessibility);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             addSystemActionIfResolvable(context, out, "sys:allnotif", "All app notifications",
                     "Manage notification channels across apps", "notifs", Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS, R.drawable.ic_message);
+            addSystemActionIfResolvable(context, out, "sys:pip", "Picture-in-Picture",
+                    "Manage apps allowed to float in mini-player windows", "pip", "android.settings.PICTURE_IN_PICTURE_SETTINGS", R.drawable.setting_display);
         }
+        addSystemActionIfResolvable(context, out, "sys:nhist", "Notification history",
+                "Browse dismissed and recent Android notifications", "nhist", "android.settings.NOTIFICATION_HISTORY", R.drawable.ic_message);
+        addSystemActionIfResolvable(context, out, "sys:update", "System update",
+                "Check for Android OS and security updates", "upd", "android.settings.SYSTEM_UPDATE_SETTINGS", R.drawable.setting_info);
     }
 
     private static void addSystemNerve(
@@ -605,6 +678,120 @@ public final class ActionGardenCatalog {
         return sb.toString().trim();
     }
 
+    private static void discoverSpecializedAppNerves(@NonNull Context context, @NonNull List<GardenItem> out) {
+        // 1. Per-app Map / Navigation handlers (Google Maps, OsmAnd, Waze, Organic Maps, etc.)
+        Intent mapProbe = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=test"));
+        discoverUriTemplateApps(context, mapProbe, "map", "geo:0,0?q={q}",
+                "Navigate in %s", "Search places or directions directly in %s", out);
+
+        // 2. Per-app Email compose handlers (Gmail, K-9, Thunderbird, Outlook, ProtonMail, etc.)
+        Intent mailProbe = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:test@example.com"));
+        discoverUriTemplateApps(context, mailProbe, "mail", "mailto:{1}?subject={2}",
+                "Email via %s", "Compose an email directly in %s", out);
+
+        // 3. Per-app Browser handlers (Chrome, Firefox, Brave, Vivaldi, DuckDuckGo, etc.)
+        Intent webProbe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"));
+        discoverUriTemplateApps(context, webProbe, "web", "https://www.google.com/search?q={q}",
+                "Browse in %s", "Open web search directly inside %s", out);
+
+        // 4. Per-app Create Note handlers (Google Keep, Notes apps implementing GMS CREATE_NOTE)
+        Intent noteProbe = new Intent("com.google.android.gms.actions.CREATE_NOTE");
+        noteProbe.setType("text/plain");
+        discoverCustomActionApps(context, noteProbe, "com.google.android.gms.actions.CREATE_NOTE", "text/plain",
+                "android.intent.extra.TEXT={raw}",
+                "New note in %s", "Create a new note directly inside %s", out);
+    }
+
+    private static void discoverUriTemplateApps(
+            @NonNull Context context,
+            @NonNull Intent probe,
+            @NonNull String kindKey,
+            @NonNull String uriTemplate,
+            @NonNull String titleFormat,
+            @NonNull String descFormat,
+            @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        List<ResolveInfo> handlers = VerbIntentBuilder.queryHandlers(context, probe);
+        String selfPkg = context.getPackageName();
+        Map<String, ResolveInfo> byPackage = new HashMap<>();
+        for (ResolveInfo info : handlers) {
+            if (info.activityInfo == null) {
+                continue;
+            }
+            String pkg = info.activityInfo.packageName;
+            if (selfPkg.equals(pkg) || byPackage.containsKey(pkg)) {
+                continue;
+            }
+            byPackage.put(pkg, info);
+        }
+        List<ResolveInfo> unique = new ArrayList<>(byPackage.values());
+        unique.sort(Comparator.comparing(ri -> resolveAppName(pm, ri.activityInfo.packageName).toLowerCase(Locale.ROOT)));
+        for (ResolveInfo info : unique) {
+            String pkg = info.activityInfo.packageName;
+            String appLabel = resolveAppName(pm, pkg);
+            String suggested = suggestTrigger(appLabel);
+            String title = String.format(Locale.getDefault(), titleFormat, appLabel);
+            String desc = String.format(Locale.getDefault(), descFormat, appLabel);
+            CustomVerb verb = new CustomVerb(suggested, title, CustomVerb.Mode.URI_TEMPLATE, uriTemplate, pkg, null);
+            out.add(new GardenItem(
+                    "spec:" + kindKey + ":" + pkg,
+                    Category.EVERYDAY,
+                    title,
+                    desc,
+                    suggested,
+                    verb,
+                    pkg,
+                    R.drawable.ic_public
+            ));
+        }
+    }
+
+    private static void discoverCustomActionApps(
+            @NonNull Context context,
+            @NonNull Intent probe,
+            @NonNull String action,
+            @NonNull String mimeType,
+            @NonNull String extrasSpec,
+            @NonNull String titleFormat,
+            @NonNull String descFormat,
+            @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        List<ResolveInfo> handlers = VerbIntentBuilder.queryHandlers(context, probe);
+        String selfPkg = context.getPackageName();
+        Map<String, ResolveInfo> byPackage = new HashMap<>();
+        for (ResolveInfo info : handlers) {
+            if (info.activityInfo == null) {
+                continue;
+            }
+            String pkg = info.activityInfo.packageName;
+            if (selfPkg.equals(pkg) || byPackage.containsKey(pkg)) {
+                continue;
+            }
+            byPackage.put(pkg, info);
+        }
+        List<ResolveInfo> unique = new ArrayList<>(byPackage.values());
+        unique.sort(Comparator.comparing(ri -> resolveAppName(pm, ri.activityInfo.packageName).toLowerCase(Locale.ROOT)));
+        for (ResolveInfo info : unique) {
+            String pkg = info.activityInfo.packageName;
+            String appLabel = resolveAppName(pm, pkg);
+            String suggested = suggestTrigger(appLabel);
+            String title = String.format(Locale.getDefault(), titleFormat, appLabel);
+            String desc = String.format(Locale.getDefault(), descFormat, appLabel);
+            CustomVerb verb = new CustomVerb(suggested, title, CustomVerb.Mode.CUSTOM_INTENT, "", pkg, null,
+                    action, mimeType, extrasSpec, "");
+            out.add(new GardenItem(
+                    "spec:act:" + action + ":" + pkg,
+                    Category.EVERYDAY,
+                    title,
+                    desc,
+                    suggested,
+                    verb,
+                    pkg,
+                    R.drawable.ic_functions
+            ));
+        }
+    }
+
     private static void addEverydayIfSupported(
             @NonNull Context context,
             @NonNull List<GardenItem> out,
@@ -705,8 +892,21 @@ public final class ActionGardenCatalog {
                             && item.templateVerb.targetPackage != null
                             && item.templateVerb.targetPackage.equals(saved.targetPackage);
                 }
-                return !item.templateVerb.customAction.isEmpty()
+                if (item.templateVerb.targetPackage != null) {
+                    return item.templateVerb.targetPackage.equals(saved.targetPackage)
+                            && item.templateVerb.customAction.equals(saved.customAction);
+                }
+                return saved.targetPackage == null
+                        && !item.templateVerb.customAction.isEmpty()
                         && item.templateVerb.customAction.equals(saved.customAction);
+            case URI_TEMPLATE:
+                if (item.templateVerb.targetPackage != null) {
+                    return item.templateVerb.targetPackage.equals(saved.targetPackage)
+                            && item.templateVerb.template.equals(saved.template);
+                }
+                return saved.targetPackage == null
+                        && !item.templateVerb.template.isEmpty()
+                        && item.templateVerb.template.equals(saved.template);
             default:
                 if (item.templateVerb.targetPackage != null) {
                     return item.templateVerb.targetPackage.equals(saved.targetPackage);
