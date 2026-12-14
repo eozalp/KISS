@@ -11,17 +11,27 @@ public class PackageControlPojo extends Pojo {
     public final String packageName;
     @NonNull
     public final String versionName;
+    public final long firstInstallTime;
+    @NonNull
+    public final String sourceDir;
+    public final boolean isUserApp;
     @NonNull
     public final StringNormalizer.Result normalizedPackage;
 
     public PackageControlPojo(
             @NonNull String appName,
             @NonNull String packageName,
-            @NonNull String versionName) {
+            @NonNull String versionName,
+            long firstInstallTime,
+            @NonNull String sourceDir,
+            boolean isUserApp) {
         super(SCHEME + packageName);
         setName(appName);
         this.packageName = packageName;
         this.versionName = versionName;
+        this.firstInstallTime = firstInstallTime;
+        this.sourceDir = sourceDir;
+        this.isUserApp = isUserApp;
         this.normalizedPackage = StringNormalizer.normalizeWithResult(packageName, false);
     }
 }

@@ -123,7 +123,8 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                 Telephony.Sms._ID,
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
-                Telephony.Sms.DATE
+                Telephony.Sms.DATE,
+                Telephony.Sms.READ
         };
         try (Cursor cursor = context.getContentResolver().query(
                 Telephony.Sms.CONTENT_URI,
@@ -136,6 +137,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                 int addrCol = cursor.getColumnIndex(Telephony.Sms.ADDRESS);
                 int bodyCol = cursor.getColumnIndex(Telephony.Sms.BODY);
                 int dateCol = cursor.getColumnIndex(Telephony.Sms.DATE);
+                int readCol = cursor.getColumnIndex(Telephony.Sms.READ);
 
                 while (cursor.moveToNext() && loaded.size() < MAX_MESSAGES) {
                     long id = idCol >= 0 ? cursor.getLong(idCol) : loaded.size();
@@ -144,6 +146,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                     String body = bodyCol >= 0 && cursor.getString(bodyCol) != null
                             ? cursor.getString(bodyCol).trim() : "";
                     long date = dateCol >= 0 ? cursor.getLong(dateCol) : 0L;
+                    boolean unread = readCol >= 0 && cursor.getInt(readCol) == 0;
                     if (body.isEmpty() && address.isEmpty()) {
                         continue;
                     }
@@ -154,6 +157,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                             sender,
                             body,
                             date,
+                            unread,
                             false,
                             false));
                 }

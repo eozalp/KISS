@@ -35,13 +35,15 @@ public class PackageControlResult extends Result<PackageControlPojo> {
     @NonNull
     @Override
     public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
-        if (view == null) {
-            view = inflateFromId(context, R.layout.item_command_row, parent);
+        if (view == null || view.findViewById(R.id.item_file_quick_1) == null) {
+            view = inflateFromId(context, R.layout.item_file_row, parent);
         }
 
         TextView titleView = view.findViewById(R.id.item_command_title);
         TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
         ImageView iconView = view.findViewById(R.id.item_command_icon);
+        ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
+        ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
         displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
         String subtitle = pojo.versionName.isEmpty()
@@ -49,6 +51,24 @@ public class PackageControlResult extends Result<PackageControlPojo> {
                 : (pojo.packageName + " • v" + pojo.versionName);
         subtitleView.setText(subtitle);
         subtitleView.setVisibility(View.VISIBLE);
+
+        int tint = getThemeFillColor(context);
+        if (!pojo.sourceDir.isEmpty()) {
+            quick1.setImageResource(R.drawable.ic_action_share);
+            quick1.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+            quick1.setVisibility(View.VISIBLE);
+            quick1.setOnClickListener(v -> shareApk(context));
+        } else {
+            quick1.setVisibility(View.GONE);
+        }
+        quick2.setImageResource(R.drawable.ic_close);
+        quick2.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+        quick2.setVisibility(View.VISIBLE);
+        quick2.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pojo.packageName));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startSafely(context, intent);
+        });
 
         if (!isHideIcons(context)) {
             Drawable icon = null;
@@ -97,6 +117,7 @@ public class PackageControlResult extends Result<PackageControlPojo> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             adapter.add(new ListPopup.Item(context, R.string.pkg_menu_notifications));
         }
+        adapter.add(new ListPopup.Item(context, R.string.pkg_menu_share_apk));
         adapter.add(new ListPopup.Item(context, R.string.pkg_menu_store));
         adapter.add(new ListPopup.Item(context, R.string.pkg_menu_copy_pkg));
         adapter.add(new ListPopup.Item(context, R.string.pkg_menu_uninstall));
@@ -110,6 +131,9 @@ public class PackageControlResult extends Result<PackageControlPojo> {
             intent.putExtra(Settings.EXTRA_APP_PACKAGE, pojo.packageName);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startSafely(context, intent);
+            return true;
+        } else if (stringId == R.string.pkg_menu_share_apk) {
+            shareApk(context);
             return true;
         } else if (stringId == R.string.pkg_menu_store) {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pojo.packageName));
@@ -127,6 +151,41 @@ public class PackageControlResult extends Result<PackageControlPojo> {
             return true;
         }
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
+    }
+
+    private void shareApk(@NonNull Context context) {
+        if (pojo.sourceDir.isEmpty()) {
+            Toast.makeText(context, R.string.files_not_found, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        java.io.File src = new java.io.File(pojo.sourceDir);
+        if (!src.exists()) {
+            Toast.makeText(context, R.string.files_not_found, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String safeName = pojo.getName().replaceAll("[^a-zA-Z0-9._-]", "_")
+                + (pojo.versionName.isEmpty() ? "" : ("_" + pojo.versionName.replaceAll("[^a-zA-Z0-9._-]", "_")))
+                + ".apk";
+        java.io.File outFile = new java.io.File(context.getCacheDir(), safeName);
+        try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src));
+             java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile))) {
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                    context, context.getPackageName() + ".fileprovider", outFile);
+            Intent intent = new Intent(Intent.ACTION_SEND);
+            intent.setType("application/vnd.android.package-archive");
+            intent.putExtra(Intent.EXTRA_STREAM, uri);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(intent, context.getString(R.string.pkg_menu_share_apk));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(chooser);
+        } catch (Exception e) {
+            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void startSafely(@NonNull Context context, @NonNull Intent intent) {

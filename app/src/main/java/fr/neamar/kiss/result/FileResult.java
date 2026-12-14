@@ -72,8 +72,20 @@ public class FileResult extends Result<FilePojo> {
                 quick1.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
                 quick1.setVisibility(View.VISIBLE);
                 quick1.setOnClickListener(v -> togglePinFolder(context));
-                quick2.setVisibility(View.GONE);
+
+                quick2.setImageResource(R.drawable.ic_action_share);
+                quick2.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
+                quick2.setVisibility(View.VISIBLE);
+                quick2.setOnClickListener(v -> fr.neamar.kiss.command.FileBeamServer.showFolderGalleryDialog(
+                        context, new File(pojo.path)));
             } else {
+                boolean isSelected = (context instanceof MainActivity)
+                        && ((MainActivity) context).isFileSelected(pojo.path);
+                view.setAlpha(isSelected ? 0.72f : 1f);
+                if (isSelected) {
+                    titleView.setText("✓ " + pojo.getName());
+                }
+
                 quick1.setImageResource(R.drawable.ic_action_peek);
                 quick1.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
                 quick1.setVisibility(View.VISIBLE);
@@ -303,6 +315,11 @@ public class FileResult extends Result<FilePojo> {
             return;
         }
 
+        if (!pojo.isDirectory && context instanceof MainActivity && ((MainActivity) context).hasSelectedFiles()) {
+            ((MainActivity) context).toggleFileSelection(pojo.path);
+            return;
+        }
+
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                 .getBoolean("files-preview-on-tap", true)) {
             fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
@@ -362,6 +379,7 @@ public class FileResult extends Result<FilePojo> {
     @Override
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         if (!pojo.isPermissionPrompt && !pojo.isDirectory) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_select));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_peek));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_beam));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_open_with));
@@ -379,6 +397,7 @@ public class FileResult extends Result<FilePojo> {
             adapter.add(new ListPopup.Item(context, R.string.files_menu_copy_path));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_delete));
         } else if (pojo.isDirectory) {
+            adapter.add(new ListPopup.Item(context, R.string.files_menu_beam_folder));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_pin_folder));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_new_folder));
             adapter.add(new ListPopup.Item(context, R.string.files_menu_details));
@@ -389,7 +408,15 @@ public class FileResult extends Result<FilePojo> {
 
     @Override
     protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.files_menu_peek) {
+        if (stringId == R.string.files_menu_select) {
+            if (context instanceof MainActivity) {
+                ((MainActivity) context).toggleFileSelection(pojo.path);
+            }
+            return true;
+        } else if (stringId == R.string.files_menu_beam_folder) {
+            fr.neamar.kiss.command.FileBeamServer.showFolderGalleryDialog(context, new File(pojo.path));
+            return true;
+        } else if (stringId == R.string.files_menu_peek) {
             fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
                     context, new File(pojo.path), pojo.mimeType,
                     () -> openFile(context, false),

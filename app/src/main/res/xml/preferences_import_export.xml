@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     app:title="@string/title_backup_restore">
+    <Preference
+        app:key="export-backup-file"
+        app:summary="@string/backup_file_export_desc"
+        app:title="@string/backup_file_export_title" />
+    <Preference
+        app:key="import-backup-file"
+        app:summary="@string/backup_file_import_desc"
+        app:title="@string/backup_file_import_title" />
     <fr.neamar.kiss.preference.DialogShowingPreference
         app:dialogMessage="@string/clipboard_warning_dialog"
         app:key="export-settings"

@@ -14,6 +14,7 @@ public class MessagePojo extends Pojo {
     @NonNull
     public final String body;
     public final long timestamp;
+    public final boolean isUnread;
     public final boolean isPermissionPrompt;
     public final boolean isEmptyNotice;
     @NonNull
@@ -25,6 +26,7 @@ public class MessagePojo extends Pojo {
             @NonNull String senderName,
             @NonNull String body,
             long timestamp,
+            boolean isUnread,
             boolean isPermissionPrompt,
             boolean isEmptyNotice) {
         super(id);
@@ -32,6 +34,7 @@ public class MessagePojo extends Pojo {
         this.senderName = senderName;
         this.body = body;
         this.timestamp = timestamp;
+        this.isUnread = isUnread;
         this.isPermissionPrompt = isPermissionPrompt;
         this.isEmptyNotice = isEmptyNotice;
         this.normalizedBody = StringNormalizer.normalizeWithResult(body, false);
@@ -39,10 +42,10 @@ public class MessagePojo extends Pojo {
     }
 
     public static MessagePojo permissionPrompt(@NonNull String title, @NonNull String subtitle) {
-        return new MessagePojo(SCHEME + "__permission__", "", title, subtitle, 0L, true, false);
+        return new MessagePojo(SCHEME + "__permission__", "", title, subtitle, 0L, false, true, false);
     }
 
     public static MessagePojo emptyNotice(@NonNull String title, @NonNull String subtitle) {
-        return new MessagePojo(SCHEME + "__empty__", "", title, subtitle, 0L, false, true);
+        return new MessagePojo(SCHEME + "__empty__", "", title, subtitle, 0L, false, false, true);
     }
 }

@@ -21,10 +21,13 @@ import android.os.UserHandle;
 import android.text.TextUtils;
 import android.view.ContextMenu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -179,7 +182,8 @@ class Widgets extends Forwarder {
      */
     private void removePendingWidget() {
         for (int i = 0; i < widgetArea.getChildCount(); i++) {
-            if (((AppWidgetHostView) widgetArea.getChildAt(i)).getAppWidgetId() == pendingAppWidgetId) {
+            View child = widgetArea.getChildAt(i);
+            if (child instanceof AppWidgetHostView && ((AppWidgetHostView) child).getAppWidgetId() == pendingAppWidgetId) {
                 widgetArea.removeViewAt(i);
                 break;
             }
@@ -216,13 +220,17 @@ class Widgets extends Forwarder {
     private void serializeState() {
         List<String> builder = new ArrayList<>(widgetArea.getChildCount());
         for (int i = 0; i < widgetArea.getChildCount(); i++) {
-            AppWidgetHostView view = (AppWidgetHostView) widgetArea.getChildAt(i);
+            View child = widgetArea.getChildAt(i);
+            if (!(child instanceof AppWidgetHostView)) {
+                continue;
+            }
+            AppWidgetHostView view = (AppWidgetHostView) child;
             int appWidgetId = view.getAppWidgetId();
             AppWidgetProviderInfo appWidgetInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
             if (appWidgetInfo != null) {
                 WidgetLayoutSpec spec = getSpec(view);
                 builder.add(appWidgetId + "-" + spec.heightDp + "-" + spec.widthPct + "-" + spec.gravity
-                        + "-" + spec.alphaPct + "-" + spec.scalePct);
+                        + "-" + spec.alphaPct + "-" + spec.scalePct + "-" + spec.xPct + "-" + spec.yDp);
             } else {
                 Log.w(TAG, "Unable to retrieve widget by id " + appWidgetId);
             }
@@ -238,8 +246,10 @@ class Widgets extends Forwarder {
         int gravity;
         int alphaPct;
         int scalePct;
+        int xPct;
+        int yDp;
 
-        WidgetLayoutSpec(int heightDp, int widthPct, int gravity, int alphaPct, int scalePct) {
+        WidgetLayoutSpec(int heightDp, int widthPct, int gravity, int alphaPct, int scalePct, int xPct, int yDp) {
             // Migrate legacy line-count configs (1..12) seamlessly to dp
             int resolvedH = heightDp <= 12 ? (heightDp * 50) : heightDp;
             this.heightDp = Math.max(MIN_WIDGET_HEIGHT_DP, Math.min(MAX_WIDGET_HEIGHT_DP, resolvedH));
@@ -248,6 +258,8 @@ class Widgets extends Forwarder {
                     ? gravity : DEFAULT_GRAVITY;
             this.alphaPct = Math.max(30, Math.min(100, alphaPct));
             this.scalePct = Math.max(75, Math.min(125, scalePct));
+            this.xPct = Math.max(0, Math.min(100 - this.widthPct, xPct));
+            this.yDp = Math.max(0, Math.min(1200, yDp));
         }
     }
 
@@ -257,7 +269,8 @@ class Widgets extends Forwarder {
         if (tag instanceof WidgetLayoutSpec) {
             return (WidgetLayoutSpec) tag;
         }
-        return new WidgetLayoutSpec(DEFAULT_HEIGHT_DP, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY, DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT);
+        return new WidgetLayoutSpec(DEFAULT_HEIGHT_DP, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY,
+                DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT, 0, 0);
     }
 
     /**
@@ -275,6 +288,7 @@ class Widgets extends Forwarder {
         widgetArea.removeAllViews();
         String[] widgetsConf = widgetsConfString.split(";");
         Set<Integer> idsUsed = new HashSet<>();
+        int autoStackYDp = 0;
         for (String widgetConf : widgetsConf) {
             if (widgetConf.isEmpty()) {
                 continue;
@@ -290,8 +304,14 @@ class Widgets extends Forwarder {
                 int gravity = conf.length >= 4 ? Integer.parseInt(conf[3]) : DEFAULT_GRAVITY;
                 int alphaPct = conf.length >= 5 ? Integer.parseInt(conf[4]) : DEFAULT_ALPHA_PCT;
                 int scalePct = conf.length >= 6 ? Integer.parseInt(conf[5]) : DEFAULT_SCALE_PCT;
+                int defaultX = gravity == android.view.Gravity.END ? Math.max(0, 100 - widthPct)
+                        : (gravity == android.view.Gravity.CENTER_HORIZONTAL ? Math.max(0, (100 - widthPct) / 2) : 0);
+                int xPct = conf.length >= 7 ? Integer.parseInt(conf[6]) : defaultX;
+                int yDp = conf.length >= 8 ? Integer.parseInt(conf[7]) : autoStackYDp;
                 idsUsed.add(id);
-                addWidget(id, new WidgetLayoutSpec(heightVal, widthPct, gravity, alphaPct, scalePct));
+                WidgetLayoutSpec spec = new WidgetLayoutSpec(heightVal, widthPct, gravity, alphaPct, scalePct, xPct, yDp);
+                addWidget(id, spec);
+                autoStackYDp = Math.max(autoStackYDp, spec.yDp + spec.heightDp + 10);
             } catch (NumberFormatException e) {
                 Log.w(TAG, "Skipping malformed widget config: " + widgetConf, e);
             }
@@ -313,7 +333,16 @@ class Widgets extends Forwarder {
     }
 
     private void addWidget(int appWidgetId, int heightDp) {
-        addWidget(appWidgetId, new WidgetLayoutSpec(heightDp, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY, DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT));
+        int nextY = 0;
+        for (int i = 0; i < widgetArea.getChildCount(); i++) {
+            View child = widgetArea.getChildAt(i);
+            if (child instanceof AppWidgetHostView) {
+                WidgetLayoutSpec s = getSpec((AppWidgetHostView) child);
+                nextY = Math.max(nextY, s.yDp + s.heightDp + 10);
+            }
+        }
+        addWidget(appWidgetId, new WidgetLayoutSpec(heightDp, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY,
+                DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT, 0, nextY));
     }
 
     private void addWidget(int appWidgetId, @NonNull WidgetLayoutSpec spec) {
@@ -339,6 +368,7 @@ class Widgets extends Forwarder {
     }
 
     private void applyWidgetSpec(@NonNull AppWidgetHostView hostView, @NonNull WidgetLayoutSpec spec) {
+        spec.xPct = Math.max(0, Math.min(100 - spec.widthPct, spec.xPct));
         hostView.setTag(R.id.widgetLayout, spec);
         int heightPx = DrawableUtils.dpToPx(mainActivity, spec.heightDp);
         hostView.setMinimumHeight(heightPx);
@@ -351,15 +381,29 @@ class Widgets extends Forwarder {
                 ? ViewGroup.LayoutParams.MATCH_PARENT
                 : Math.max(DrawableUtils.dpToPx(mainActivity, 96), (availableWidth * spec.widthPct) / 100);
 
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(widthParam, heightPx);
-        params.gravity = spec.gravity;
-        params.bottomMargin = getWidgetSpacingPx();
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(widthParam, heightPx);
+        params.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+        params.leftMargin = (availableWidth * spec.xPct) / 100;
+        params.topMargin = DrawableUtils.dpToPx(mainActivity, spec.yDp);
         hostView.setLayoutParams(params);
         hostView.setAlpha(spec.alphaPct / 100f);
         float scale = spec.scalePct / 100f;
         hostView.setScaleX(scale);
         hostView.setScaleY(scale);
         hostView.requestLayout();
+        updateCanvasHeight();
+    }
+
+    private void updateCanvasHeight() {
+        int maxBottomDp = 420;
+        for (int i = 0; i < widgetArea.getChildCount(); i++) {
+            View child = widgetArea.getChildAt(i);
+            if (child instanceof AppWidgetHostView) {
+                WidgetLayoutSpec s = getSpec((AppWidgetHostView) child);
+                maxBottomDp = Math.max(maxBottomDp, s.yDp + s.heightDp + 48);
+            }
+        }
+        widgetArea.setMinimumHeight(DrawableUtils.dpToPx(mainActivity, maxBottomDp));
     }
 
     /**
@@ -419,7 +463,7 @@ class Widgets extends Forwarder {
                     applyWidgetSpec(hostView, spec);
                 }, this::serializeState);
 
-        // 5. Horizontal Position + Reorder row
+        // 5. Horizontal Position + Quick Snap row
         LinearLayout alignRow = new LinearLayout(mainActivity);
         alignRow.setOrientation(LinearLayout.HORIZONTAL);
         alignRow.setPadding(0, DrawableUtils.dpToPx(mainActivity, 8), 0, 0);
@@ -433,20 +477,21 @@ class Widgets extends Forwarder {
             }
             pill.setOnClickListener(v -> {
                 spec.gravity = g;
+                spec.xPct = g == android.view.Gravity.START ? 0
+                        : (g == android.view.Gravity.END ? Math.max(0, 100 - spec.widthPct)
+                        : Math.max(0, (100 - spec.widthPct) / 2));
                 applyWidgetSpec(hostView, spec);
                 serializeState();
             });
             alignRow.addView(pill);
         }
-        android.widget.TextView upPill = makeStudioMiniPill("↑", false);
-        ((LinearLayout.LayoutParams) upPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
-        upPill.setOnClickListener(v -> moveWidgetOrder(hostView, -1));
-        alignRow.addView(upPill);
-
-        android.widget.TextView downPill = makeStudioMiniPill("↓", false);
-        ((LinearLayout.LayoutParams) downPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
-        downPill.setOnClickListener(v -> moveWidgetOrder(hostView, 1));
-        alignRow.addView(downPill);
+        android.widget.TextView dragPill = makeStudioMiniPill(mainActivity.getString(R.string.widget_studio_free_drag), true);
+        ((LinearLayout.LayoutParams) dragPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+        dragPill.setOnClickListener(v -> {
+            sheet.dialog.dismiss();
+            enterFreeDragMode(hostView);
+        });
+        alignRow.addView(dragPill);
         container.addView(alignRow);
 
         sheet.body.addView(container);
@@ -522,16 +567,129 @@ class Widgets extends Forwarder {
         return pill;
     }
 
-    private void moveWidgetOrder(@NonNull AppWidgetHostView hostView, int delta) {
-        ViewGroup parent = (ViewGroup) hostView.getParent();
-        if (parent == null) return;
-        int idx = parent.indexOfChild(hostView);
-        int next = idx + delta;
-        if (next >= 0 && next < parent.getChildCount()) {
-            parent.removeViewAt(idx);
-            parent.addView(hostView, next);
-            serializeState();
+    private void enterFreeDragMode(@NonNull AppWidgetHostView hostView) {
+        WidgetLayoutSpec spec = getSpec(hostView);
+        int canvasW = widgetArea.getWidth();
+        if (canvasW <= 0) {
+            canvasW = mainActivity.getResources().getDisplayMetrics().widthPixels - DrawableUtils.dpToPx(mainActivity, 32);
         }
+        final int availW = canvasW;
+        final float density = mainActivity.getResources().getDisplayMetrics().density;
+
+        FrameLayout overlay = new FrameLayout(mainActivity);
+        android.graphics.drawable.GradientDrawable border = new android.graphics.drawable.GradientDrawable();
+        border.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        border.setColor(0x22FFFFFF);
+        border.setStroke(Math.round(2 * density), 0xCCFFFFFF);
+        border.setCornerRadius(Math.round(18 * density));
+        overlay.setBackground(border);
+
+        Runnable syncOverlay = () -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hostView.getLayoutParams();
+            int wPx = lp.width == ViewGroup.LayoutParams.MATCH_PARENT ? availW : lp.width;
+            FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(wPx, lp.height);
+            olp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            olp.leftMargin = lp.leftMargin;
+            olp.topMargin = lp.topMargin;
+            overlay.setLayoutParams(olp);
+        };
+        syncOverlay.run();
+
+        // Floating Done pill at top-right of overlay
+        TextView doneBtn = new TextView(mainActivity);
+        doneBtn.setText(R.string.widget_studio_done);
+        doneBtn.setTextColor(0xFFFFFFFF);
+        doneBtn.setTextSize(12f);
+        doneBtn.setBackgroundResource(R.drawable.bg_glass_action_pill);
+        doneBtn.setPadding(Math.round(12 * density), Math.round(5 * density), Math.round(12 * density), Math.round(5 * density));
+        FrameLayout.LayoutParams doneLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.END);
+        int m = Math.round(6 * density);
+        doneLp.setMargins(m, m, m, m);
+        doneBtn.setLayoutParams(doneLp);
+        doneBtn.setOnClickListener(v -> {
+            widgetArea.removeView(overlay);
+            serializeState();
+            Toast.makeText(mainActivity, R.string.widget_studio_saved, Toast.LENGTH_SHORT).show();
+        });
+        overlay.addView(doneBtn);
+
+        // Corner resize handle at bottom-right
+        TextView resizeHandle = new TextView(mainActivity);
+        resizeHandle.setText("⤢");
+        resizeHandle.setTextColor(0xFFFFFFFF);
+        resizeHandle.setTextSize(14f);
+        resizeHandle.setGravity(android.view.Gravity.CENTER);
+        resizeHandle.setBackgroundResource(R.drawable.bg_glass_action_pill);
+        int handleSz = Math.round(32 * density);
+        FrameLayout.LayoutParams handleLp = new FrameLayout.LayoutParams(
+                handleSz, handleSz, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        handleLp.setMargins(m, m, m, m);
+        resizeHandle.setLayoutParams(handleLp);
+        overlay.addView(resizeHandle);
+
+        // Drag anywhere on overlay to move widget in 2D
+        final float[] dragStart = new float[4]; // rawX, rawY, startXPct, startYDp
+        overlay.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    overlay.getParent().requestDisallowInterceptTouchEvent(true);
+                    dragStart[0] = ev.getRawX();
+                    dragStart[1] = ev.getRawY();
+                    dragStart[2] = spec.xPct;
+                    dragStart[3] = spec.yDp;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dxPx = ev.getRawX() - dragStart[0];
+                    float dyPx = ev.getRawY() - dragStart[1];
+                    int dxPct = Math.round((dxPx * 100f) / Math.max(1, availW));
+                    int dyDp = Math.round(dyPx / density);
+                    spec.xPct = Math.max(0, Math.min(100 - spec.widthPct, Math.round(dragStart[2]) + dxPct));
+                    spec.yDp = Math.max(0, Math.min(1200, Math.round(dragStart[3]) + dyDp));
+                    applyWidgetSpec(hostView, spec);
+                    syncOverlay.run();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    serializeState();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        // Drag corner handle to freely resize width & height
+        final float[] resizeStart = new float[4]; // rawX, rawY, startWPct, startHDp
+        resizeHandle.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    overlay.getParent().requestDisallowInterceptTouchEvent(true);
+                    resizeStart[0] = ev.getRawX();
+                    resizeStart[1] = ev.getRawY();
+                    resizeStart[2] = spec.widthPct;
+                    resizeStart[3] = spec.heightDp;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dxPx = ev.getRawX() - resizeStart[0];
+                    float dyPx = ev.getRawY() - resizeStart[1];
+                    int dwPct = Math.round((dxPx * 100f) / Math.max(1, availW));
+                    int dhDp = Math.round(dyPx / density);
+                    spec.widthPct = Math.max(30, Math.min(100 - spec.xPct, Math.round(resizeStart[2]) + dwPct));
+                    spec.heightDp = Math.max(MIN_WIDGET_HEIGHT_DP, Math.min(MAX_WIDGET_HEIGHT_DP, Math.round(resizeStart[3]) + dhDp));
+                    applyWidgetSpec(hostView, spec);
+                    syncOverlay.run();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    serializeState();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        widgetArea.addView(overlay);
     }
 
     private void scrollIntoView(View view) {

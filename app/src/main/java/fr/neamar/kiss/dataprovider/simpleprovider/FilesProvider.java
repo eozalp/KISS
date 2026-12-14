@@ -213,6 +213,48 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         long now = System.currentTimeMillis();
 
+        // Special smart vaults: .f.big (largest first), .f.dup (exact duplicates), .f.r (recent 30)
+        if ("big".equals(facet) || "b".equals(facet)) {
+            List<FilePojo> bySize = new ArrayList<>();
+            for (FilePojo pojo : cachedFiles) {
+                if (!pojo.isDirectory && pojo.sizeBytes >= 1024L * 1024L) {
+                    bySize.add(pojo);
+                }
+            }
+            bySize.sort((a, b) -> Long.compare(b.sizeBytes, a.sizeBytes));
+            int relevance = 1000;
+            int limit = Math.min(35, bySize.size());
+            for (int i = 0; i < limit; i++) {
+                if (searcher.isCancelled()) return;
+                FilePojo p = bySize.get(i);
+                if (!searchPart.isEmpty() && !p.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                p.relevance = relevance--;
+                if (!searcher.addResult(p)) return;
+            }
+            return;
+        }
+        if ("dup".equals(facet) || "dups".equals(facet) || "duplicates".equals(facet)) {
+            emitDuplicates(cachedFiles, searchPart, searcher);
+            return;
+        }
+        if ("r".equals(facet) || "recent".equals(facet)) {
+            int relevance = 1000;
+            int added = 0;
+            for (FilePojo pojo : cachedFiles) {
+                if (searcher.isCancelled()) return;
+                if (pojo.isDirectory) continue;
+                if (!searchPart.isEmpty() && !pojo.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                pojo.relevance = relevance--;
+                if (!searcher.addResult(pojo)) return;
+                if (++added >= 30) return;
+            }
+            return;
+        }
+
         // Empty searchPart -> key traversable storage folders + recent files (so both are always visible!)
         if (searchPart.isEmpty()) {
             int relevance = 1000;
@@ -299,6 +341,76 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
         }
     }
 
+    private void emitDuplicates(@NonNull List<FilePojo> files, @NonNull String searchPart, @NonNull Searcher searcher) {
+        java.util.Map<Long, List<FilePojo>> bySize = new java.util.HashMap<>();
+        for (FilePojo p : files) {
+            if (p.isDirectory || p.sizeBytes < 4096L) continue;
+            String lower = p.relativePath.toLowerCase(Locale.ROOT);
+            if (!lower.contains("download") && !lower.contains("document") && !lower.contains("dcim") && !lower.contains("picture")) {
+                continue;
+            }
+            if (!searchPart.isEmpty() && !p.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            List<FilePojo> group = bySize.get(p.sizeBytes);
+            if (group == null) {
+                group = new ArrayList<>();
+                bySize.put(p.sizeBytes, group);
+            }
+            group.add(p);
+        }
+        java.util.Map<String, List<FilePojo>> byHash = new java.util.HashMap<>();
+        for (List<FilePojo> group : bySize.values()) {
+            if (group.size() < 2) continue;
+            for (FilePojo p : group) {
+                if (searcher.isCancelled()) return;
+                String fp = quickFingerprint(new File(p.path), p.sizeBytes);
+                if (fp == null) continue;
+                List<FilePojo> same = byHash.get(fp);
+                if (same == null) {
+                    same = new ArrayList<>();
+                    byHash.put(fp, same);
+                }
+                same.add(p);
+            }
+        }
+        int relevance = 1000;
+        int emitted = 0;
+        for (List<FilePojo> dups : byHash.values()) {
+            if (dups.size() < 2) continue;
+            for (FilePojo p : dups) {
+                if (searcher.isCancelled()) return;
+                p.relevance = relevance--;
+                if (!searcher.addResult(p)) return;
+                if (++emitted >= 40) return;
+            }
+        }
+    }
+
+    @Nullable
+    private static String quickFingerprint(@NonNull File file, long size) {
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "r")) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[8192];
+            int r1 = raf.read(buf);
+            if (r1 > 0) md.update(buf, 0, r1);
+            if (size > 8192L) {
+                raf.seek(Math.max(0L, size - 8192L));
+                int r2 = raf.read(buf);
+                if (r2 > 0) md.update(buf, 0, r2);
+            }
+            byte[] digest = md.digest();
+            StringBuilder sb = new StringBuilder(digest.length * 2 + 12);
+            sb.append(size).append(':');
+            for (byte b : digest) {
+                sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void emitFileFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
         int relevance = 1000;
         // 1. Storage radar summary
@@ -342,6 +454,12 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         // 3. Virtual Smart Vaults
         CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "f/r", ".f.r — " + context.getString(R.string.file_filter_recent),
+                        context.getString(R.string.file_filter_recent_desc), ".f.r ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "f/big", ".f.big — " + context.getString(R.string.file_filter_big),
+                        context.getString(R.string.file_filter_big_desc), ".f.big ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "f/dup", ".f.dup — " + context.getString(R.string.file_filter_dup),
+                        context.getString(R.string.file_filter_dup_desc), ".f.dup ", R.drawable.setting_storage),
                 new CommandPojo(CommandPojo.SCHEME + "f/s", ".f.s — " + context.getString(R.string.file_filter_screenshots),
                         context.getString(R.string.file_filter_screenshots_desc), ".f.s ", R.drawable.ic_file_image),
                 new CommandPojo(CommandPojo.SCHEME + "f/dl", ".f.dl — " + context.getString(R.string.file_filter_downloads),

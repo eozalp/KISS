@@ -57,7 +57,20 @@ public class MessageResult extends Result<MessagePojo> {
             quick1.setVisibility(View.GONE);
             quick2.setVisibility(View.GONE);
         } else {
-            displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
+            if (pojo.isUnread) {
+                titleView.setText("● " + pojo.getName());
+            } else {
+                displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
+            }
+            // Tap sender name to instantly filter conversation thread right inside the glass vessel
+            titleView.setOnClickListener(v -> {
+                if (context instanceof fr.neamar.kiss.MainActivity) {
+                    fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+                    String next = ".s " + pojo.getName();
+                    act.searchEditText.setText(next);
+                    act.searchEditText.setSelection(next.length());
+                }
+            });
             CharSequence relTime = DateUtils.getRelativeTimeSpanString(
                     pojo.timestamp,
                     System.currentTimeMillis(),

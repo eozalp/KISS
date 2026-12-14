@@ -72,6 +72,10 @@ public final class ProactiveContextEngine {
         public final int iconRes;
         @NonNull
         public final Runnable onAction;
+        @Nullable
+        public final String secondaryLabel;
+        @Nullable
+        public final Runnable onSecondaryAction;
 
         public Suggestion(
                 @NonNull String id,
@@ -79,11 +83,24 @@ public final class ProactiveContextEngine {
                 @NonNull String actionLabel,
                 @DrawableRes int iconRes,
                 @NonNull Runnable onAction) {
+            this(id, title, actionLabel, iconRes, onAction, null, null);
+        }
+
+        public Suggestion(
+                @NonNull String id,
+                @NonNull String title,
+                @NonNull String actionLabel,
+                @DrawableRes int iconRes,
+                @NonNull Runnable onAction,
+                @Nullable String secondaryLabel,
+                @Nullable Runnable onSecondaryAction) {
             this.id = id;
             this.title = title;
             this.actionLabel = actionLabel;
             this.iconRes = iconRes;
             this.onAction = onAction;
+            this.secondaryLabel = secondaryLabel;
+            this.onSecondaryAction = onSecondaryAction;
         }
     }
 
@@ -237,7 +254,10 @@ public final class ProactiveContextEngine {
                                 } catch (ActivityNotFoundException e) {
                                     Toast.makeText(activity, R.string.application_not_found, Toast.LENGTH_SHORT).show();
                                 }
-                            }
+                            },
+                            activity.getString(R.string.qr_short_label),
+                            () -> fr.neamar.kiss.utils.QrCodeEncoder.showQrSheet(
+                                    activity, activity.getString(R.string.qr_link_title), rawUrl)
                     );
                 }
             }

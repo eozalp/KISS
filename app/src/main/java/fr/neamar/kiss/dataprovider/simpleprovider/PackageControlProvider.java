@@ -12,7 +12,6 @@ import androidx.preference.PreferenceManager;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -56,9 +55,21 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
             CharSequence labelCs = pm.getApplicationLabel(appInfo);
             String label = labelCs != null ? labelCs.toString().trim() : pkgInfo.packageName;
             String version = pkgInfo.versionName != null ? pkgInfo.versionName : "";
-            all.add(new PackageControlPojo(label, pkgInfo.packageName, version));
+            boolean isUser = (appInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+            String src = appInfo.sourceDir != null ? appInfo.sourceDir : "";
+            all.add(new PackageControlPojo(label, pkgInfo.packageName, version, pkgInfo.firstInstallTime, src, isUser));
         }
-        all.sort(Comparator.comparing(p -> p.getName().toLowerCase(Locale.ROOT)));
+        // User-installed apps newest first (instant bloat cleanup!), then system apps alphabetically
+        all.sort((a, b) -> {
+            if (a.isUserApp != b.isUserApp) {
+                return a.isUserApp ? -1 : 1;
+            }
+            if (a.isUserApp) {
+                int timeCmp = Long.compare(b.firstInstallTime, a.firstInstallTime);
+                if (timeCmp != 0) return timeCmp;
+            }
+            return a.getName().toLowerCase(Locale.ROOT).compareTo(b.getName().toLowerCase(Locale.ROOT));
+        });
         List<PackageControlPojo> immutable = Collections.unmodifiableList(all);
         cachedPackages = immutable;
         lastLoadedAt = now;
