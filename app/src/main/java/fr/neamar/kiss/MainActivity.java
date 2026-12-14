@@ -192,10 +192,14 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private ForwarderManager forwarderManager;
     private Permission permissionManager;
     private OnBackPressedCallback onBackPressedCallback;
+    private fr.neamar.kiss.ui.ZenGlanceController zenGlanceController;
+    private View dotQuickStrip;
+    private boolean dotStripPopulated = false;
 
     /**
      * Called when the activity is first created.
      */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -262,6 +266,17 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.launcherButton = findViewById(R.id.launcherButton);
         this.whiteLauncherButton = findViewById(R.id.whiteLauncherButton);
         this.clearButton = findViewById(R.id.clearButton);
+        this.dotQuickStrip = findViewById(R.id.dotQuickStrip);
+        this.zenGlanceController = new fr.neamar.kiss.ui.ZenGlanceController(findViewById(R.id.mainRoot), prefs);
+
+        View focusVeil = findViewById(R.id.focusVeil);
+        if (focusVeil != null) {
+            focusVeil.setOnClickListener(v -> {
+                clearSearchText();
+                hideKeyboard();
+                hideDotQuickStrip();
+            });
+        }
 
         /*
          * Initialize components behavior
@@ -300,9 +315,42 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         // Display menu
         menuButton.setOnClickListener(this::onMenuButtonClicked);
 
-        // Display KISS menu
+        // Display KISS menu (long-press opens one-handed Dot Quick Strip)
         launcherButton.setOnClickListener(this::onLauncherButtonClicked);
+        launcherButton.setOnLongClickListener(v -> {
+            toggleDotQuickStrip();
+            return true;
+        });
         whiteLauncherButton.setOnClickListener(this::onLauncherButtonClicked);
+
+        // Swipe right on search pill opens Dot Quick Strip; swipe left clears & returns to stillness
+        View searchBarContainer = findViewById(R.id.searchEditLayout);
+        if (searchBarContainer != null) {
+            final android.view.GestureDetector pillGestures = new android.view.GestureDetector(this,
+                    new android.view.GestureDetector.SimpleOnGestureListener() {
+                        @Override
+                        public boolean onFling(MotionEvent e1, @NonNull MotionEvent e2, float velocityX, float velocityY) {
+                            if (e1 == null) return false;
+                            float dx = e2.getX() - e1.getX();
+                            float dy = e2.getY() - e1.getY();
+                            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 70) {
+                                if (dx > 0) {
+                                    toggleDotQuickStrip();
+                                } else {
+                                    hideDotQuickStrip();
+                                    clearSearchText();
+                                    hideKeyboard();
+                                }
+                                return true;
+                            }
+                            return false;
+                        }
+                    });
+            searchBarContainer.setOnTouchListener((v, event) -> {
+                pillGestures.onTouchEvent(event);
+                return false;
+            });
+        }
 
         // Display empty list view when having no results
         this.adapter.registerDataSetObserver(new DataSetObserver() {
@@ -314,13 +362,65 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     listContainer.setVisibility(View.GONE);
                     emptyListView.setVisibility(View.VISIBLE);
                 } else {
-                    // Otherwise, display results
+                    // Otherwise, display results with crisp ink-drop entrance
+                    boolean wasHidden = listContainer.getVisibility() != View.VISIBLE;
                     listContainer.setVisibility(View.VISIBLE);
+                    if (wasHidden) {
+                        float slidePx = 10f * getResources().getDisplayMetrics().density;
+                        listContainer.animate().cancel();
+                        listContainer.setAlpha(0f);
+                        listContainer.setTranslationY(slidePx);
+                        listContainer.animate()
+                                .alpha(1f)
+                                .translationY(0f)
+                                .setDuration(145)
+                                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f))
+                                .start();
+                    }
                     emptyListView.setVisibility(View.GONE);
                 }
 
                 forwarderManager.onDataSetChanged();
 
+            }
+        });
+
+        // Live syntax highlighting for .dot commands inside SearchEditText
+        searchEditText.addTextChangedListener(new android.text.TextWatcher() {
+            private android.text.style.ForegroundColorSpan activeColorSpan;
+            private android.text.style.StyleSpan activeStyleSpan;
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                if (activeColorSpan != null) {
+                    s.removeSpan(activeColorSpan);
+                    activeColorSpan = null;
+                }
+                if (activeStyleSpan != null) {
+                    s.removeSpan(activeStyleSpan);
+                    activeStyleSpan = null;
+                }
+                if (s.length() > 0 && s.charAt(0) == '.') {
+                    int end = s.length();
+                    for (int i = 1; i < s.length(); i++) {
+                        if (Character.isWhitespace(s.charAt(i))) {
+                            end = i;
+                            break;
+                        }
+                    }
+                    activeColorSpan = new android.text.style.ForegroundColorSpan(UIColors.getPrimaryColor(MainActivity.this));
+                    activeStyleSpan = new android.text.style.StyleSpan(android.graphics.Typeface.BOLD);
+                    s.setSpan(activeColorSpan, 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    s.setSpan(activeStyleSpan, 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
             }
         });
 
@@ -355,6 +455,20 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
 
             String currentText = v.getText().toString();
+            String trimmedEnter = currentText.trim();
+            if (trimmedEnter.equalsIgnoreCase(".pin") || trimmedEnter.toLowerCase(java.util.Locale.ROOT).startsWith(".pin ")) {
+                String thought = trimmedEnter.length() > 4 ? trimmedEnter.substring(4).trim() : "";
+                fr.neamar.kiss.ui.ZenGlanceController.setPinnedThought(prefs, thought);
+                clearSearchText();
+                hideKeyboard();
+                if (zenGlanceController != null) {
+                    zenGlanceController.confirmHaptic(v);
+                    zenGlanceController.refresh();
+                    zenGlanceController.showWhisper(getString(thought.isEmpty()
+                            ? R.string.mindful_pin_cleared : R.string.mindful_pin_saved));
+                }
+                return true;
+            }
             if (prefs.getBoolean("always-default-web-search-on-enter", false)
                     && !fr.neamar.kiss.command.CommandParser.isDotCommand(currentText)) {
                 SearchPojo pojo = SearchProvider.getDefaultSearch(currentText, MainActivity.this, prefs);
@@ -470,6 +584,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
 
         forwarderManager.onResume();
 
+        if (zenGlanceController != null) {
+            zenGlanceController.applyTypographyAndRhythm(findViewById(R.id.mainRoot), searchEditText, favoritesBar);
+            zenGlanceController.refresh();
+        }
+
         // Pasting shared text via intent-filter into kiss search bar
         Intent receivedIntent = getIntent();
         String receivedIntentAction = receivedIntent.getAction();
@@ -498,6 +617,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     @Override
     protected void onStop() {
         super.onStop();
+        // Memory of Stillness: settle search canvas while paused so returning home greets you calmly on Frame 1
+        if (searchEditText != null && !TextUtils.isEmpty(searchEditText.getText())) {
+            clearSearchText();
+        }
+        hideDotQuickStrip();
         forwarderManager.onStop();
     }
 
@@ -515,6 +639,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (forwarderManager == null) {
             // onCreate() bailed out early, nothing to clean up
             return;
+        }
+        if (zenGlanceController != null) {
+            zenGlanceController.destroy();
         }
         onBackPressedCallback.remove();
         KissApplication.getApplication(this).getDataHandler().removeMainActivity(this);
@@ -932,9 +1059,105 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             systemUiVisibilityHelper.resetScroll();
             displayClearOnInput();
             refreshProactiveBar();
+            if (adapter != null) {
+                adapter.setSpotlightTopRow(false);
+            }
+            if (zenGlanceController != null) {
+                zenGlanceController.setSearchActive(false);
+            }
+            if (prefs.getBoolean(fr.neamar.kiss.ui.ZenGlanceController.PREF_AUTO_HIDE_FAVS, true)
+                    && prefs.getBoolean("enable-favorites-bar", true)
+                    && !prefs.getBoolean("favorites-hide", false)) {
+                setFavoritesBarVisible(true);
+            }
         } else {
             hideProactiveBar();
+            hideDotQuickStrip();
+            if (adapter != null) {
+                adapter.setSpotlightTopRow(true);
+            }
+            if (zenGlanceController != null) {
+                zenGlanceController.setSearchActive(true);
+            }
+            if (prefs.getBoolean(fr.neamar.kiss.ui.ZenGlanceController.PREF_AUTO_HIDE_FAVS, true)) {
+                setFavoritesBarVisible(false);
+            }
             search(Searcher.Type.QUERY, query, false);
+        }
+    }
+
+    private void toggleDotQuickStrip() {
+        if (dotQuickStrip == null) {
+            return;
+        }
+        if (dotQuickStrip.getVisibility() == View.VISIBLE) {
+            hideDotQuickStrip();
+            return;
+        }
+        if (!dotStripPopulated) {
+            dotStripPopulated = true;
+            android.widget.LinearLayout row = findViewById(R.id.dotQuickStripContent);
+            if (row != null) {
+                String[][] chips = new String[][]{
+                        {".f", "Files"},
+                        {".n", "Notifs"},
+                        {".c", "Cal"},
+                        {".i", "Notes"},
+                        {".m", "Media"},
+                        {".v", "Clip"},
+                        {".pin", "Pin"},
+                        {".h", "Help"}
+                };
+                float density = getResources().getDisplayMetrics().density;
+                int padH = Math.round(12 * density);
+                int padV = Math.round(6 * density);
+                int gap = Math.round(6 * density);
+                int primary = UIColors.getPrimaryColor(this);
+                for (String[] pair : chips) {
+                    TextView chip = new TextView(this);
+                    String chipLabel = pair[0] + " " + pair[1];
+                    chip.setText(chipLabel);
+                    chip.setTextSize(12f);
+                    chip.setTextColor(primary);
+                    chip.setBackgroundResource(R.drawable.bg_dot_chip);
+                    chip.setPadding(padH, padV, padH, padV);
+                    android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+                    lp.setMarginEnd(gap);
+                    chip.setLayoutParams(lp);
+                    final String prefix = pair[0] + " ";
+                    chip.setOnClickListener(v -> {
+                        if (zenGlanceController != null) {
+                            zenGlanceController.tickHaptic(v);
+                        }
+                        hideDotQuickStrip();
+                        searchEditText.setText(prefix);
+                        searchEditText.setSelection(prefix.length());
+                        showKeyboard();
+                    });
+                    row.addView(chip);
+                }
+            }
+        }
+        if (zenGlanceController != null) {
+            zenGlanceController.tickHaptic(dotQuickStrip);
+        }
+        dotQuickStrip.setAlpha(0f);
+        dotQuickStrip.setTranslationY(8f * getResources().getDisplayMetrics().density);
+        dotQuickStrip.setVisibility(View.VISIBLE);
+        dotQuickStrip.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(150)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f))
+                .start();
+    }
+
+    private void hideDotQuickStrip() {
+        if (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE) {
+            dotQuickStrip.animate().cancel();
+            dotQuickStrip.setVisibility(View.GONE);
         }
     }
 

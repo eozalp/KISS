@@ -287,4 +287,24 @@
         <item>6</item>
         <item>8</item>
     </string-array>
+    <string-array name="mindfulTypographyEntries">
+        <item>@string/mindful_type_humanist</item>
+        <item>@string/mindful_type_editorial</item>
+        <item>@string/mindful_type_terminal</item>
+    </string-array>
+    <string-array name="mindfulTypographyValues" translatable="false">
+        <item>humanist</item>
+        <item>editorial</item>
+        <item>terminal</item>
+    </string-array>
+    <string-array name="mindfulBreathingEntries">
+        <item>@string/mindful_breath_focused</item>
+        <item>@string/mindful_breath_airy</item>
+        <item>@string/mindful_breath_zen</item>
+    </string-array>
+    <string-array name="mindfulBreathingValues" translatable="false">
+        <item>focused</item>
+        <item>airy</item>
+        <item>zen</item>
+    </string-array>
 </resources>

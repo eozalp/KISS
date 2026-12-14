@@ -716,4 +716,31 @@
     <string name="nerve_awake_on">Keep screen awake: 10 min</string>
     <string name="nerve_awake_off">Screen timeout restored: 1 min</string>
     <string name="nerve_timestamp_copied">Copied %1$s</string>
+
+    <!-- v1.6.0: Mindful Minimalist Home -->
+    <string name="ui_empty_zen_whisper">Type to search · .h for commands</string>
+    <string name="mindful_home_category">Mindful Home</string>
+    <string name="mindful_zen_glance_title">Zen Glance header</string>
+    <string name="mindful_zen_glance_summary">Calm date, Sun-Arc hairline, pinned thought (.pin), media &amp; next alarm</string>
+    <string name="mindful_typography_title">Typography mood</string>
+    <string name="mindful_type_humanist">Humanist (Clean Sans)</string>
+    <string name="mindful_type_editorial">Editorial (Serif Date + Sans)</string>
+    <string name="mindful_type_terminal">Terminal (Monospace CLI)</string>
+    <string name="mindful_breathing_title">Breathing room (Ma)</string>
+    <string name="mindful_breath_focused">Focused (12dp edges)</string>
+    <string name="mindful_breath_airy">Airy (16dp edges)</string>
+    <string name="mindful_breath_zen">Zen (22dp edges)</string>
+    <string name="mindful_calm_dock_title">Calm Dock (muted icons)</string>
+    <string name="mindful_calm_dock_summary">Softly desaturate idle favorites to reduce visual noise</string>
+    <string name="mindful_auto_hide_favs_title">Auto-collapse favorites while typing</string>
+    <string name="mindful_auto_hide_favs_summary">Gives search results extra breathing room above the keyboard</string>
+    <string name="mindful_night_softening_title">Circadian night softening</string>
+    <string name="mindful_night_softening_summary">Gently softens home contrast between 22:00 and 06:00</string>
+    <string name="mindful_widget_frame_title">Widget gallery framing</string>
+    <string name="mindful_widget_frame_summary">Clips widgets to concentric 22dp rounded corners</string>
+    <string name="mindful_haptics_title">Subtle micro-haptics</string>
+    <string name="mindful_haptics_summary">Gentle tactile feedback for dot commands and gestures</string>
+    <string name="mindful_next_alarm">Alarm %1$s</string>
+    <string name="mindful_pin_saved">Pinned to Zen Glance</string>
+    <string name="mindful_pin_cleared">Pinned thought cleared</string>
 </resources>

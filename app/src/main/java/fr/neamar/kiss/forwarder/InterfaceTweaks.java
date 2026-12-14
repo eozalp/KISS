@@ -284,7 +284,7 @@ public class InterfaceTweaks extends Forwarder {
             mainActivity.findViewById(R.id.searchEditLayout).setBackgroundResource(R.drawable.rounded_search_bar);
         }
 
-        if (prefs.getBoolean("pref-rounded-list", false)) {
+        if (prefs.getBoolean("pref-rounded-list", true)) {
             mainActivity.findViewById(R.id.resultLayout).setBackgroundResource(R.drawable.rounded_result_layout);
             mainActivity.findViewById(R.id.main_empty).setBackgroundResource(R.drawable.rounded_result_layout);
             // clip list content to rounded corners

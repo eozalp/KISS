@@ -6,15 +6,19 @@ import static android.content.res.Configuration.UI_MODE_NIGHT_YES;
 
 import android.appwidget.AppWidgetHostView;
 import android.content.Context;
+import android.graphics.Outline;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import androidx.preference.PreferenceManager;
 
 import java.util.Collections;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -59,6 +63,17 @@ public class WidgetView extends AppWidgetHostView {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             setOnLightBackground(context.getResources().getConfiguration().uiMode);
+        }
+        // Optional concentric 22dp Gallery Framing so third-party widgets obey launcher geometry
+        if (PreferenceManager.getDefaultSharedPreferences(context).getBoolean(ZenGlanceController.PREF_WIDGET_FRAME, true)) {
+            final float radiusPx = 22f * context.getResources().getDisplayMetrics().density;
+            setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                }
+            });
+            setClipToOutline(true);
         }
     }
 

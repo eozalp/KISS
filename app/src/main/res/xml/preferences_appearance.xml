@@ -104,7 +104,7 @@
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/shapes">
         <SwitchPreference
-            app:defaultValue="false"
+            app:defaultValue="true"
             app:key="pref-rounded-list"
             app:title="@string/rounded_list">
             <extra
