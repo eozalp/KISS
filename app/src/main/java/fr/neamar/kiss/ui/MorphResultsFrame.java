@@ -48,8 +48,25 @@ public class MorphResultsFrame extends FrameLayout {
             visibleH = getResources().getDisplayMetrics().heightPixels;
         }
 
-        // Always reserve room for the bottom Search Pill (~50dp), margins, and divider
-        int reservedPx = Math.round(84f * density);
+        // Always reserve room for the bottom Search Pill (~50dp), margins, divider,
+        // AND any other visible sibling strips inside livingGlassVessel (actionHintBar, fileBatchBar, etc.)
+        int extraSiblingsPx = 0;
+        if (getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vessel = (android.view.ViewGroup) getParent();
+            for (int i = 0; i < vessel.getChildCount(); i++) {
+                View sibling = vessel.getChildAt(i);
+                if (sibling == this || sibling.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                int id = sibling.getId();
+                if (id == fr.neamar.kiss.R.id.searchEditLayout || id == fr.neamar.kiss.R.id.vesselDivider) {
+                    continue;
+                }
+                int h = sibling.getMeasuredHeight();
+                extraSiblingsPx += (h > 0 ? h : Math.round(48f * density));
+            }
+        }
+        int reservedPx = Math.round(88f * density) + extraSiblingsPx;
         int maxAvailable = Math.max(Math.round(110f * density), visibleH - reservedPx);
 
         float ratio = getUserHeightRatio();
