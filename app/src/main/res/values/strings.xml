@@ -823,4 +823,10 @@
     <string name="mindful_height_balanced">Balanced</string>
     <string name="mindful_height_tall">Tall</string>
     <string name="mindful_height_full">Full screen</string>
+
+    <!-- v2.1.0: Zoom, Fullscreen & Top-Docked Minimize -->
+    <string name="files_peek_minimize">Minimize</string>
+    <string name="files_peek_fullscreen">Fullscreen</string>
+    <string name="files_peek_exit_fullscreen">Compact</string>
+    <string name="files_peek_restore">Open</string>
 </resources>

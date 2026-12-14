@@ -87,13 +87,21 @@ public final class QuickLookSheet {
 
     public static final class GlassSheet {
         public final Dialog dialog;
-        public final View root;
+        public final ViewGroup root;
         public final TextView titleView;
         public final TextView subtitleView;
         public final FrameLayout body;
         public final LinearLayout actions;
+        private final TextView minimizeBtn;
+        private final TextView fullscreenBtn;
         private final Context context;
         private final SharedPreferences prefs;
+        private boolean isFullscreen = false;
+        @Nullable
+        private View scalableContentView;
+        private int compactContentHeightPx;
+        @Nullable
+        private Runnable onMinimizeRestore;
 
         private GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
             this.context = context;
@@ -101,12 +109,14 @@ public final class QuickLookSheet {
             this.dialog = new Dialog(context);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-            View wrapper = LayoutInflater.from(context).inflate(R.layout.sheet_quick_look, null, false);
+            ViewGroup wrapper = (ViewGroup) LayoutInflater.from(context).inflate(R.layout.sheet_quick_look, null, false);
             this.root = wrapper;
             this.titleView = wrapper.findViewById(R.id.quickLookTitle);
             this.subtitleView = wrapper.findViewById(R.id.quickLookSubtitle);
             this.body = wrapper.findViewById(R.id.quickLookBody);
             this.actions = wrapper.findViewById(R.id.quickLookActions);
+            this.minimizeBtn = wrapper.findViewById(R.id.quickLookMinimize);
+            this.fullscreenBtn = wrapper.findViewById(R.id.quickLookFullscreen);
             View closeBtn = wrapper.findViewById(R.id.quickLookClose);
 
             titleView.setText(title);
@@ -117,6 +127,20 @@ public final class QuickLookSheet {
             }
             closeBtn.setOnClickListener(v -> dialog.dismiss());
             KineticMotion.attachPressCompression(closeBtn, prefs);
+            KineticMotion.attachPressCompression(minimizeBtn, prefs);
+            KineticMotion.attachPressCompression(fullscreenBtn, prefs);
+
+            minimizeBtn.setVisibility(View.GONE);
+            fullscreenBtn.setVisibility(View.GONE);
+
+            fullscreenBtn.setOnClickListener(v -> toggleFullscreen());
+            minimizeBtn.setOnClickListener(v -> {
+                if (onMinimizeRestore != null && context instanceof fr.neamar.kiss.MainActivity) {
+                    dialog.dismiss();
+                    ((fr.neamar.kiss.MainActivity) context).showMinimizedPreview(
+                            titleView.getText().toString(), onMinimizeRestore);
+                }
+            });
 
             dialog.setContentView(wrapper);
             dialog.setCanceledOnTouchOutside(true);
@@ -132,6 +156,36 @@ public final class QuickLookSheet {
                     window.setBackgroundBlurRadius(36);
                 }
             }
+        }
+
+        public void enableFullscreen(@NonNull View targetView, int compactHeightPx) {
+            this.scalableContentView = targetView;
+            this.compactContentHeightPx = compactHeightPx;
+            this.fullscreenBtn.setVisibility(View.VISIBLE);
+        }
+
+        public void enableMinimize(@NonNull Runnable onRestore) {
+            if (context instanceof fr.neamar.kiss.MainActivity) {
+                this.onMinimizeRestore = onRestore;
+                this.minimizeBtn.setVisibility(View.VISIBLE);
+            }
+        }
+
+        private void toggleFullscreen() {
+            if (scalableContentView == null) {
+                return;
+            }
+            isFullscreen = !isFullscreen;
+            KineticMotion.beginGlassMorph(root, prefs);
+            ViewGroup.LayoutParams lp = scalableContentView.getLayoutParams();
+            if (lp != null) {
+                int screenH = context.getResources().getDisplayMetrics().heightPixels;
+                int fullH = Math.round(screenH * 0.66f);
+                lp.height = isFullscreen ? fullH : compactContentHeightPx;
+                scalableContentView.setLayoutParams(lp);
+            }
+            fullscreenBtn.setText(isFullscreen
+                    ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen);
         }
 
         public void addActionPill(@NonNull String label, boolean primary, @NonNull Runnable onClick) {
@@ -287,13 +341,15 @@ public final class QuickLookSheet {
         LinearLayout stage = new LinearLayout(context);
         stage.setOrientation(LinearLayout.VERTICAL);
 
-        ImageView pageView = new ImageView(context);
+        int compactH = dp(context, 320);
+        ZoomableImageView pageView = new ZoomableImageView(context);
         pageView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 340)));
-        pageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                ViewGroup.LayoutParams.MATCH_PARENT, compactH));
         pageView.setBackgroundColor(0xFFF6F6F4);
         clipRounded(pageView, dp(context, 18));
         stage.addView(pageView);
+        sheet.enableFullscreen(pageView, compactH);
+        sheet.enableMinimize(() -> showPdfStream(context, file, mimeType, onOpen, onShare));
 
         LinearLayout nav = new LinearLayout(context);
         nav.setOrientation(LinearLayout.HORIZONTAL);
@@ -402,11 +458,14 @@ public final class QuickLookSheet {
         LinearLayout stage = new LinearLayout(context);
         stage.setOrientation(LinearLayout.VERTICAL);
 
+        int compactH = dp(context, 240);
         TextureView textureView = new TextureView(context);
         textureView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 240)));
+                ViewGroup.LayoutParams.MATCH_PARENT, compactH));
         clipRounded(textureView, dp(context, 18));
         stage.addView(textureView);
+        sheet.enableFullscreen(textureView, compactH);
+        sheet.enableMinimize(() -> showVideoStream(context, file, mimeType, onOpen, onShare));
 
         SeekBar scrubber = new SeekBar(context);
         scrubber.setPadding(0, dp(context, 10), 0, dp(context, 4));
@@ -667,13 +726,15 @@ public final class QuickLookSheet {
         int pad = dp(context, 8);
         stage.setPadding(pad, pad, pad, pad);
 
-        ImageView imgView = new ImageView(context);
+        int compactH = dp(context, 280);
+        ZoomableImageView imgView = new ZoomableImageView(context);
         imgView.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 280)));
-        imgView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                ViewGroup.LayoutParams.MATCH_PARENT, compactH));
         clipRounded(imgView, dp(context, 14));
         stage.addView(imgView);
         sheet.body.addView(stage);
+        sheet.enableFullscreen(imgView, compactH);
+        sheet.enableMinimize(() -> showImagePeek(context, file, mimeType, onOpen, onShare));
 
         final Bitmap[] bmpHolder = new Bitmap[1];
         final boolean[] closed = new boolean[]{false};
@@ -753,12 +814,15 @@ public final class QuickLookSheet {
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
 
+        int compactH = dp(context, 270);
         ScrollView scroll = new ScrollView(context);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 280)));
+                ViewGroup.LayoutParams.MATCH_PARENT, compactH));
         scroll.setBackground(makeStageBg(context));
         int pad = dp(context, 14);
         scroll.setPadding(pad, pad, pad, pad);
+        sheet.enableFullscreen(scroll, compactH);
+        sheet.enableMinimize(() -> showChunkedTextStream(context, file, mimeType, ext, onOpen, onShare));
 
         TextView textView = new TextView(context);
         textView.setTextColor(0xE8FFFFFF);

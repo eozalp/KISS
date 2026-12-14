@@ -200,6 +200,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private TextView instantAnswerAction;
     private View dotQuickStrip;
     private boolean dotStripPopulated = false;
+    private View minimizedPreviewDock;
+    private TextView minimizedPreviewTitle;
+    private View minimizedPreviewClose;
 
     /**
      * Called when the activity is first created.
@@ -277,7 +280,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.instantAnswerValue = findViewById(R.id.instantAnswerValue);
         this.instantAnswerAction = findViewById(R.id.instantAnswerAction);
         this.dotQuickStrip = findViewById(R.id.dotQuickStrip);
+        this.minimizedPreviewDock = findViewById(R.id.minimizedPreviewDock);
+        this.minimizedPreviewTitle = findViewById(R.id.minimizedPreviewTitle);
+        this.minimizedPreviewClose = findViewById(R.id.minimizedPreviewClose);
         this.zenGlanceController = new fr.neamar.kiss.ui.ZenGlanceController(findViewById(R.id.mainRoot), prefs);
+        fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.minimizedPreviewDock, prefs);
         fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.proactiveContextBar, prefs);
         fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.instantAnswerRow, prefs);
 
@@ -1571,6 +1578,40 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         forwarderManager.onConfigurationChanged(newConfig);
         recreate();
         Log.d(TAG, "onConfigurationChanged, uiMode = " + (newConfig.uiMode & UI_MODE_NIGHT_MASK));
+    }
+
+    public void showMinimizedPreview(@NonNull String title, @NonNull Runnable onRestore) {
+        if (minimizedPreviewDock == null || minimizedPreviewTitle == null) {
+            return;
+        }
+        minimizedPreviewTitle.setText(title);
+        minimizedPreviewDock.setOnClickListener(v -> {
+            if (zenGlanceController != null) {
+                zenGlanceController.tickHaptic(v);
+            }
+            hideMinimizedPreview();
+            onRestore.run();
+        });
+        if (minimizedPreviewClose != null) {
+            minimizedPreviewClose.setOnClickListener(v -> {
+                if (zenGlanceController != null) {
+                    zenGlanceController.tickHaptic(v);
+                }
+                hideMinimizedPreview();
+            });
+        }
+        android.view.ViewGroup root = findViewById(R.id.mainRoot);
+        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(root, prefs);
+        minimizedPreviewDock.setVisibility(View.VISIBLE);
+        minimizedPreviewDock.bringToFront();
+    }
+
+    public void hideMinimizedPreview() {
+        if (minimizedPreviewDock != null && minimizedPreviewDock.getVisibility() == View.VISIBLE) {
+            android.view.ViewGroup root = findViewById(R.id.mainRoot);
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(root, prefs);
+            minimizedPreviewDock.setVisibility(View.GONE);
+        }
     }
 
     public void setFavoritesBarVisible(boolean isVisible) {
