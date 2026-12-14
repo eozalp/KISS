@@ -202,7 +202,11 @@ public class ActionGardenActivity extends AppCompatActivity {
                 .setView(box)
                 .setPositiveButton(R.string.garden_macro_save, (d, w) -> {
                     String label = nameInput.getText().toString().trim();
-                    String trigger = CustomVerbsStore.normalizeTrigger(triggerInput.getText().toString());
+                    String rawTrig = triggerInput.getText().toString().trim().toLowerCase(Locale.ROOT);
+                    if (rawTrig.startsWith(".")) {
+                        rawTrig = rawTrig.substring(1);
+                    }
+                    String trigger = rawTrig.replaceAll("[^a-z0-9]", "");
                     if (trigger.isEmpty() || CustomVerbsStore.isReservedTrigger(trigger)) {
                         Toast.makeText(this, R.string.garden_macro_invalid_trigger, Toast.LENGTH_SHORT).show();
                         return;
@@ -212,7 +216,10 @@ public class ActionGardenActivity extends AppCompatActivity {
                     }
                     CustomVerb verb = new CustomVerb(trigger, label, CustomVerb.Mode.MACRO, "",
                             null, null, "", "", "", macroSteps);
-                    CustomVerbsStore.upsert(this, verb);
+                    List<CustomVerb> updated = new ArrayList<>(CustomVerbsStore.load(this));
+                    updated.removeIf(v -> v.trigger.equalsIgnoreCase(trigger));
+                    updated.add(verb);
+                    CustomVerbsStore.save(this, updated);
                     Toast.makeText(this, getString(R.string.garden_macro_created, trigger), Toast.LENGTH_SHORT).show();
                     loadGardenAsync();
                 })
