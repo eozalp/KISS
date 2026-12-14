@@ -52,36 +52,80 @@ public class PickAppWidgetActivity extends AppCompatActivity {
         // Do it here to make the transition as smooth as possible
         ExperienceTweaks.setRequestedOrientation(this, prefs);
 
-        InterfaceTweaks.applyTheme(this, prefs);
+        InterfaceTweaks.applySettingsTheme(this, prefs);
         setContentView(R.layout.widget_picker);
+        InterfaceTweaks.applySystemBarInsets(findViewById(R.id.widgetPickerRoot), findViewById(R.id.widgetPickerHeader));
+
+        View backBtn = findViewById(R.id.widgetPickerBack);
+        if (backBtn != null) {
+            backBtn.setOnClickListener(v -> finish());
+        }
+        TextView countLabel = findViewById(R.id.widgetPickerCount);
+        TextView emptyLabel = findViewById(R.id.widgetPickerEmpty);
+        android.widget.EditText searchInput = findViewById(R.id.widgetSearchInput);
+        View clearBtn = findViewById(R.id.widgetSearchClear);
 
         View progressContainer = findViewById(R.id.progressContainer);
         progressContainer.setVisibility(View.VISIBLE);
         RecyclerView widgetView = findViewById(R.id.widgetView);
         final WidgetListAdapter adapter = new WidgetListAdapter();
         widgetView.setAdapter(adapter);
-        final Context context = getApplicationContext();
-        Utilities.<List<WidgetInfo>>runAsync(t -> {
-            // get widget list
-            List<WidgetInfo> widgetList = getWidgetList(context);
+        final List<WidgetInfo> allWidgets = new ArrayList<>();
 
-            // sort list
-            Collections.sort(widgetList, Comparator.comparing(o -> o.appName));
-
-            // assuming the list is sorted by apps, add titles with app name
-            List<WidgetInfo> adapterList = new ArrayList<>();
+        Runnable applyFilter = () -> {
+            String q = searchInput != null ? searchInput.getText().toString().trim().toLowerCase(java.util.Locale.ROOT) : "";
+            if (clearBtn != null) {
+                clearBtn.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+            List<WidgetInfo> grouped = new ArrayList<>();
             String lastApp = null;
-            for (WidgetInfo item : widgetList) {
+            int matches = 0;
+            for (WidgetInfo item : allWidgets) {
+                if (!q.isEmpty()) {
+                    boolean hit = item.appName.toLowerCase(java.util.Locale.ROOT).contains(q)
+                            || item.widgetName.toLowerCase(java.util.Locale.ROOT).contains(q)
+                            || (item.widgetDesc != null && item.widgetDesc.toLowerCase(java.util.Locale.ROOT).contains(q));
+                    if (!hit) {
+                        continue;
+                    }
+                }
                 if (!item.appName.equals(lastApp)) {
                     lastApp = item.appName;
-                    adapterList.add(new WidgetInfo(item.appName, item.appName, null, null));
+                    grouped.add(new WidgetInfo(item.appName, item.appName, null, null));
                 }
-                adapterList.add(item);
+                grouped.add(item);
+                matches++;
             }
-            return adapterList;
-        }, (task, adapterList) -> {
+            adapter.setItems(grouped);
+            if (countLabel != null) {
+                countLabel.setText(getString(R.string.widget_picker_count, matches));
+            }
+            if (emptyLabel != null) {
+                emptyLabel.setVisibility(matches == 0 && !allWidgets.isEmpty() ? View.VISIBLE : View.GONE);
+            }
+        };
+
+        if (clearBtn != null && searchInput != null) {
+            clearBtn.setOnClickListener(v -> searchInput.setText(""));
+        }
+        if (searchInput != null) {
+            searchInput.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override public void afterTextChanged(android.text.Editable s) { applyFilter.run(); }
+            });
+        }
+
+        final Context context = getApplicationContext();
+        Utilities.<List<WidgetInfo>>runAsync(t -> {
+            List<WidgetInfo> widgetList = getWidgetList(context);
+            Collections.sort(widgetList, Comparator.comparing(o -> o.appName.toLowerCase(java.util.Locale.ROOT)));
+            return widgetList;
+        }, (task, widgetList) -> {
             progressContainer.setVisibility(View.GONE);
-            adapter.setItems(adapterList);
+            allWidgets.clear();
+            allWidgets.addAll(widgetList);
+            applyFilter.run();
         });
     }
 
@@ -125,10 +169,32 @@ public class PickAppWidgetActivity extends AppCompatActivity {
                 } catch (Exception e) {
                     Log.e(TAG, "get `" + providerInfo.provider.getPackageName() + "` label");
                 }
+                // Append clean cell-size badge (e.g. "Clock · 4×2") like One UI widget picker
+                String sizeBadge = formatCellSize(context, providerInfo);
+                if (!sizeBadge.isEmpty()) {
+                    label = label + "  ·  " + sizeBadge;
+                }
                 infoList.add(new WidgetInfo(appName, label, description, providerInfo));
             }
         }
         return infoList;
+    }
+
+    @NonNull
+    private static String formatCellSize(@NonNull Context context, @NonNull AppWidgetProviderInfo info) {
+        int cols;
+        int rows;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && info.targetCellWidth > 0 && info.targetCellHeight > 0) {
+            cols = info.targetCellWidth;
+            rows = info.targetCellHeight;
+        } else {
+            float density = context.getResources().getDisplayMetrics().density;
+            int minWdp = Math.round(info.minWidth / Math.max(1f, density));
+            int minHdp = Math.round(info.minHeight / Math.max(1f, density));
+            cols = Math.max(1, Math.min(5, (minWdp + 30) / 70));
+            rows = Math.max(1, Math.min(6, (minHdp + 30) / 70));
+        }
+        return cols + "×" + rows;
     }
 
     private static boolean isHiddenFromPicker(AppWidgetProviderInfo providerInfo) {

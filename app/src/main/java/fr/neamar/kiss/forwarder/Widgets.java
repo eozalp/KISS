@@ -58,11 +58,13 @@ class Widgets extends Forwarder {
 
     private static final String WIDGET_PREF_KEY = "widgets-conf";
 
-    private static final int INITIAL_WIDGET_LINE_SIZE = 2;
-    private static final int MIN_WIDGET_LINE_SIZE = 1;
-    private static final int MAX_WIDGET_LINE_SIZE = 12;
+    private static final int MIN_WIDGET_HEIGHT_DP = 60;
+    private static final int MAX_WIDGET_HEIGHT_DP = 520;
+    private static final int DEFAULT_HEIGHT_DP = 140;
     private static final int DEFAULT_WIDTH_PCT = 100;
     private static final int DEFAULT_GRAVITY = android.view.Gravity.CENTER_HORIZONTAL;
+    private static final int DEFAULT_ALPHA_PCT = 100;
+    private static final int DEFAULT_SCALE_PCT = 100;
 
     /**
      * Preference key: vertical spacing between widgets, in dp
@@ -197,8 +199,10 @@ class Widgets extends Forwarder {
     }
 
     void onCreateContextMenu(ContextMenu menu) {
-        if (!prefs.getBoolean("history-hide", false)) {
-            menu.findItem(R.id.add_widget).setVisible(false);
+        // Always keep "Add widget" reachable — zero hidden settings needed!
+        MenuItem addItem = menu.findItem(R.id.add_widget);
+        if (addItem != null) {
+            addItem.setVisible(true);
         }
     }
 
@@ -217,7 +221,8 @@ class Widgets extends Forwarder {
             AppWidgetProviderInfo appWidgetInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
             if (appWidgetInfo != null) {
                 WidgetLayoutSpec spec = getSpec(view);
-                builder.add(appWidgetId + "-" + spec.lineSize + "-" + spec.widthPct + "-" + spec.gravity);
+                builder.add(appWidgetId + "-" + spec.heightDp + "-" + spec.widthPct + "-" + spec.gravity
+                        + "-" + spec.alphaPct + "-" + spec.scalePct);
             } else {
                 Log.w(TAG, "Unable to retrieve widget by id " + appWidgetId);
             }
@@ -228,15 +233,21 @@ class Widgets extends Forwarder {
     }
 
     private static final class WidgetLayoutSpec {
-        int lineSize;
+        int heightDp;
         int widthPct;
         int gravity;
+        int alphaPct;
+        int scalePct;
 
-        WidgetLayoutSpec(int lineSize, int widthPct, int gravity) {
-            this.lineSize = Math.max(MIN_WIDGET_LINE_SIZE, Math.min(MAX_WIDGET_LINE_SIZE, lineSize));
-            this.widthPct = (widthPct == 50 || widthPct == 80 || widthPct == 100) ? widthPct : DEFAULT_WIDTH_PCT;
+        WidgetLayoutSpec(int heightDp, int widthPct, int gravity, int alphaPct, int scalePct) {
+            // Migrate legacy line-count configs (1..12) seamlessly to dp
+            int resolvedH = heightDp <= 12 ? (heightDp * 50) : heightDp;
+            this.heightDp = Math.max(MIN_WIDGET_HEIGHT_DP, Math.min(MAX_WIDGET_HEIGHT_DP, resolvedH));
+            this.widthPct = Math.max(30, Math.min(100, widthPct));
             this.gravity = (gravity == android.view.Gravity.START || gravity == android.view.Gravity.END || gravity == android.view.Gravity.CENTER_HORIZONTAL)
                     ? gravity : DEFAULT_GRAVITY;
+            this.alphaPct = Math.max(30, Math.min(100, alphaPct));
+            this.scalePct = Math.max(75, Math.min(125, scalePct));
         }
     }
 
@@ -246,25 +257,22 @@ class Widgets extends Forwarder {
         if (tag instanceof WidgetLayoutSpec) {
             return (WidgetLayoutSpec) tag;
         }
-        int lines = view.getLayoutParams() != null ? getLineSize(view.getLayoutParams().height) : INITIAL_WIDGET_LINE_SIZE;
-        return new WidgetLayoutSpec(lines, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY);
+        return new WidgetLayoutSpec(DEFAULT_HEIGHT_DP, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY, DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT);
     }
 
     /**
      * Display all widgets based on state
      */
     private void restoreWidgets() {
-        // only add widgets if in minimal mode
-        if (!prefs.getBoolean("history-hide", false)) {
+        String widgetsConfString = prefs.getString(WIDGET_PREF_KEY, "");
+        if (widgetsConfString.isEmpty() && !prefs.getBoolean("history-hide", false)) {
             return;
         }
 
         mAppWidgetHost.stopListening();
 
-        // remove empty list view when using widgets, this would block touches on the widget
         mainActivity.emptyListView.setVisibility(View.GONE);
         widgetArea.removeAllViews();
-        String widgetsConfString = prefs.getString(WIDGET_PREF_KEY, "");
         String[] widgetsConf = widgetsConfString.split(";");
         Set<Integer> idsUsed = new HashSet<>();
         for (String widgetConf : widgetsConf) {
@@ -277,11 +285,13 @@ class Widgets extends Forwarder {
             }
             try {
                 int id = Integer.parseInt(conf[0]);
-                int lineSize = Integer.parseInt(conf[1]);
+                int heightVal = Integer.parseInt(conf[1]);
                 int widthPct = conf.length >= 3 ? Integer.parseInt(conf[2]) : DEFAULT_WIDTH_PCT;
                 int gravity = conf.length >= 4 ? Integer.parseInt(conf[3]) : DEFAULT_GRAVITY;
+                int alphaPct = conf.length >= 5 ? Integer.parseInt(conf[4]) : DEFAULT_ALPHA_PCT;
+                int scalePct = conf.length >= 6 ? Integer.parseInt(conf[5]) : DEFAULT_SCALE_PCT;
                 idsUsed.add(id);
-                addWidget(id, new WidgetLayoutSpec(lineSize, widthPct, gravity));
+                addWidget(id, new WidgetLayoutSpec(heightVal, widthPct, gravity, alphaPct, scalePct));
             } catch (NumberFormatException e) {
                 Log.w(TAG, "Skipping malformed widget config: " + widgetConf, e);
             }
@@ -302,15 +312,8 @@ class Widgets extends Forwarder {
         listeningInstance = new WeakReference<>(this);
     }
 
-    /**
-     * Retrieve a view for specified widget,
-     * add context menu to it
-     *
-     * @param appWidgetId id of widget to add
-     * @param lineSize    height of widget given in lines
-     */
-    private void addWidget(int appWidgetId, int lineSize) {
-        addWidget(appWidgetId, new WidgetLayoutSpec(lineSize, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY));
+    private void addWidget(int appWidgetId, int heightDp) {
+        addWidget(appWidgetId, new WidgetLayoutSpec(heightDp, DEFAULT_WIDTH_PCT, DEFAULT_GRAVITY, DEFAULT_ALPHA_PCT, DEFAULT_SCALE_PCT));
     }
 
     private void addWidget(int appWidgetId, @NonNull WidgetLayoutSpec spec) {
@@ -327,215 +330,208 @@ class Widgets extends Forwarder {
 
         hostView.setLongClickable(true);
         hostView.setOnLongClickListener(v -> {
-            final AppWidgetHostView widgetWithMenuCurrentlyDisplayed = (AppWidgetHostView) v;
-            final AppWidgetProviderInfo currentAppWidgetInfo = mAppWidgetManager.getAppWidgetInfo(widgetWithMenuCurrentlyDisplayed.getAppWidgetId());
-
-            ArrayAdapter<ListPopup.Item> popupMenuAdapter = new ArrayAdapter<>(mainActivity, R.layout.popup_list_item);
-            buildPopupMenu(mainActivity, popupMenuAdapter, currentAppWidgetInfo, widgetWithMenuCurrentlyDisplayed);
-            ListPopup popupMenu = new ListPopup(mainActivity);
-            popupMenu.setAdapter(popupMenuAdapter);
-            popupMenu.setOnItemClickListener((adapter, view, position) -> {
-                @StringRes int stringId = ((ListPopup.Item) adapter.getItem(position)).stringId;
-                popupMenuClickHandler(stringId, widgetWithMenuCurrentlyDisplayed);
-            });
-            mainActivity.registerPopup(popupMenu);
-            popupMenu.show(hostView);
+            // Long-press opens the live One UI-inspired Free-Size Widget Studio directly!
+            showResizePositionDialog((AppWidgetHostView) v);
             return true;
         });
 
         widgetArea.addView(hostView);
     }
 
-    private void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter, AppWidgetProviderInfo currentAppWidgetInfo, AppWidgetHostView widgetWithMenuCurrentlyDisplayed) {
-        final ViewGroup parent = (ViewGroup) widgetWithMenuCurrentlyDisplayed.getParent();
-
-        if (isReconfigurable(currentAppWidgetInfo)) {
-            adapter.add(new ListPopup.Item(context, R.string.menu_widget_settings));
-        }
-        adapter.add(new ListPopup.Item(context, R.string.menu_widget_resize_position));
-        int lineSize = getSpec(widgetWithMenuCurrentlyDisplayed).lineSize;
-        if (canGrowTo(lineSize + 1, currentAppWidgetInfo)) {
-            adapter.add(new ListPopup.Item(context, R.string.menu_size_up));
-        }
-        if (canShrinkTo(lineSize - 1, currentAppWidgetInfo)) {
-            adapter.add(new ListPopup.Item(context, R.string.menu_size_down));
-        }
-        if (parent.indexOfChild(widgetWithMenuCurrentlyDisplayed) != 0) {
-            adapter.add(new ListPopup.Item(context, R.string.menu_widget_move_up));
-        }
-        if (parent.indexOfChild(widgetWithMenuCurrentlyDisplayed) != parent.getChildCount() - 1) {
-            adapter.add(new ListPopup.Item(context, R.string.menu_widget_move_down));
-        }
-        adapter.add(new ListPopup.Item(context, R.string.menu_widget_remove));
-    }
-
-    private void popupMenuClickHandler(@StringRes int stringId, AppWidgetHostView widgetWithMenuCurrentlyDisplayed) {
-        final ViewGroup parent = (ViewGroup) widgetWithMenuCurrentlyDisplayed.getParent();
-        if (parent == null) {
-            // widget was detached between long-press and menu-item click
-            return;
-        }
-        if (stringId == R.string.menu_widget_settings) {
-            reConfigureAppWidget(widgetWithMenuCurrentlyDisplayed.getAppWidgetId());
-        } else if (stringId == R.string.menu_widget_resize_position) {
-            showResizePositionDialog(widgetWithMenuCurrentlyDisplayed);
-        } else if (stringId == R.string.menu_widget_remove) {
-            parent.removeView(widgetWithMenuCurrentlyDisplayed);
-            mAppWidgetHost.deleteAppWidgetId(widgetWithMenuCurrentlyDisplayed.getAppWidgetId());
-            serializeState();
-        } else if (stringId == R.string.menu_size_up || stringId == R.string.menu_size_down) {
-            WidgetLayoutSpec spec = getSpec(widgetWithMenuCurrentlyDisplayed);
-            spec.lineSize = Math.max(MIN_WIDGET_LINE_SIZE, Math.min(MAX_WIDGET_LINE_SIZE,
-                    stringId == R.string.menu_size_up ? spec.lineSize + 1 : spec.lineSize - 1));
-            applyWidgetSpec(widgetWithMenuCurrentlyDisplayed, spec);
-            serializeState();
-        } else if (stringId == R.string.menu_widget_move_up) {
-            int currentIndex = parent.indexOfChild(widgetWithMenuCurrentlyDisplayed);
-            if (currentIndex >= 1) {
-                parent.removeViewAt(currentIndex);
-                parent.addView(widgetWithMenuCurrentlyDisplayed, currentIndex - 1);
-                serializeState();
-            }
-        } else if (stringId == R.string.menu_widget_move_down) {
-            int currentIndex = parent.indexOfChild(widgetWithMenuCurrentlyDisplayed);
-            if (currentIndex < parent.getChildCount() - 1) {
-                parent.removeViewAt(currentIndex);
-                parent.addView(widgetWithMenuCurrentlyDisplayed, currentIndex + 1);
-                serializeState();
-            }
-        }
-    }
-
-    /**
-     * Set new height to host view of widget.
-     *
-     * @param hostView host view for widget
-     * @param lineSize height of widget given in lines
-     */
     private void applyWidgetSpec(@NonNull AppWidgetHostView hostView, @NonNull WidgetLayoutSpec spec) {
         hostView.setTag(R.id.widgetLayout, spec);
-        int height = (int) (spec.lineSize * getLineHeight());
-        hostView.setMinimumHeight(height);
+        int heightPx = DrawableUtils.dpToPx(mainActivity, spec.heightDp);
+        hostView.setMinimumHeight(heightPx);
 
         int availableWidth = widgetArea.getWidth();
         if (availableWidth <= 0) {
-            availableWidth = mainActivity.getResources().getDisplayMetrics().widthPixels - DrawableUtils.dpToPx(mainActivity, 24);
+            availableWidth = mainActivity.getResources().getDisplayMetrics().widthPixels - DrawableUtils.dpToPx(mainActivity, 32);
         }
         int widthParam = spec.widthPct >= 100
                 ? ViewGroup.LayoutParams.MATCH_PARENT
-                : Math.max(DrawableUtils.dpToPx(mainActivity, 120), (availableWidth * spec.widthPct) / 100);
+                : Math.max(DrawableUtils.dpToPx(mainActivity, 96), (availableWidth * spec.widthPct) / 100);
 
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(widthParam, height);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(widthParam, heightPx);
         params.gravity = spec.gravity;
         params.bottomMargin = getWidgetSpacingPx();
         hostView.setLayoutParams(params);
+        hostView.setAlpha(spec.alphaPct / 100f);
+        float scale = spec.scalePct / 100f;
+        hostView.setScaleX(scale);
+        hostView.setScaleY(scale);
         hostView.requestLayout();
     }
 
+    /**
+     * One UI / Good Lock Home Up-inspired Live Frosted Glass Widget Studio.
+     * Zero backdrop dim so you watch the widget morph live right above the sheet!
+     */
     private void showResizePositionDialog(@NonNull AppWidgetHostView hostView) {
         WidgetLayoutSpec spec = getSpec(hostView);
+        AppWidgetProviderInfo info = mAppWidgetManager.getAppWidgetInfo(hostView.getAppWidgetId());
+        String widgetTitle = info != null && info.loadLabel(mainActivity.getPackageManager()) != null
+                ? info.loadLabel(mainActivity.getPackageManager())
+                : mainActivity.getString(R.string.widget_studio_title);
+
+        fr.neamar.kiss.ui.QuickLookSheet.GlassSheet sheet = fr.neamar.kiss.ui.QuickLookSheet.createSheet(
+                mainActivity, widgetTitle, mainActivity.getString(R.string.widget_studio_subtitle));
+        if (sheet.dialog.getWindow() != null) {
+            sheet.dialog.getWindow().setDimAmount(0.08f);
+        }
+
         LinearLayout container = new LinearLayout(mainActivity);
         container.setOrientation(LinearLayout.VERTICAL);
-        int pad = DrawableUtils.dpToPx(mainActivity, 20);
-        container.setPadding(pad, pad / 2, pad, pad / 2);
 
-        android.widget.TextView heightLabel = new android.widget.TextView(mainActivity);
-        heightLabel.setText(mainActivity.getString(R.string.widget_height_lines, spec.lineSize));
-        container.addView(heightLabel);
+        // 1. Free Height slider (60dp - 520dp)
+        addStudioSlider(container, mainActivity.getString(R.string.widget_studio_height, spec.heightDp),
+                (MAX_WIDGET_HEIGHT_DP - MIN_WIDGET_HEIGHT_DP) / 10,
+                (spec.heightDp - MIN_WIDGET_HEIGHT_DP) / 10,
+                (label, p) -> {
+                    spec.heightDp = MIN_WIDGET_HEIGHT_DP + (p * 10);
+                    label.setText(mainActivity.getString(R.string.widget_studio_height, spec.heightDp));
+                    applyWidgetSpec(hostView, spec);
+                }, this::serializeState);
 
-        android.widget.SeekBar heightSeek = new android.widget.SeekBar(mainActivity);
-        heightSeek.setMax(MAX_WIDGET_LINE_SIZE - MIN_WIDGET_LINE_SIZE);
-        heightSeek.setProgress(spec.lineSize - MIN_WIDGET_LINE_SIZE);
-        heightSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
-                spec.lineSize = progress + MIN_WIDGET_LINE_SIZE;
-                heightLabel.setText(mainActivity.getString(R.string.widget_height_lines, spec.lineSize));
-                applyWidgetSpec(hostView, spec);
-            }
+        // 2. Free Width slider (30% - 100%)
+        addStudioSlider(container, mainActivity.getString(R.string.widget_studio_width, spec.widthPct),
+                14, (spec.widthPct - 30) / 5,
+                (label, p) -> {
+                    spec.widthPct = 30 + (p * 5);
+                    label.setText(mainActivity.getString(R.string.widget_studio_width, spec.widthPct));
+                    applyWidgetSpec(hostView, spec);
+                }, this::serializeState);
 
-            @Override
-            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
-            }
+        // 3. Opacity slider (30% - 100%)
+        addStudioSlider(container, mainActivity.getString(R.string.widget_studio_opacity, spec.alphaPct),
+                14, (spec.alphaPct - 30) / 5,
+                (label, p) -> {
+                    spec.alphaPct = 30 + (p * 5);
+                    label.setText(mainActivity.getString(R.string.widget_studio_opacity, spec.alphaPct));
+                    applyWidgetSpec(hostView, spec);
+                }, this::serializeState);
 
-            @Override
-            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
-                serializeState();
-            }
-        });
-        container.addView(heightSeek);
+        // 4. Widget Scale slider (75% - 125%, Good Lock Home Up style)
+        addStudioSlider(container, mainActivity.getString(R.string.widget_studio_scale, spec.scalePct),
+                10, (spec.scalePct - 75) / 5,
+                (label, p) -> {
+                    spec.scalePct = 75 + (p * 5);
+                    label.setText(mainActivity.getString(R.string.widget_studio_scale, spec.scalePct));
+                    applyWidgetSpec(hostView, spec);
+                }, this::serializeState);
 
-        android.widget.TextView widthLabel = new android.widget.TextView(mainActivity);
-        widthLabel.setPadding(0, DrawableUtils.dpToPx(mainActivity, 14), 0, DrawableUtils.dpToPx(mainActivity, 6));
-        widthLabel.setText(R.string.widget_width_label);
-        container.addView(widthLabel);
-
-        com.google.android.material.chip.ChipGroup widthChips = new com.google.android.material.chip.ChipGroup(mainActivity);
-        widthChips.setSingleSelection(true);
-        widthChips.setSelectionRequired(true);
-        int[] widths = new int[]{100, 80, 50};
-        String[] widthNames = new String[]{"100%", "80%", "50%"};
-        for (int i = 0; i < widths.length; i++) {
-            final int pct = widths[i];
-            com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(mainActivity);
-            chip.setId(View.generateViewId());
-            chip.setText(widthNames[i]);
-            chip.setCheckable(true);
-            chip.setChecked(spec.widthPct == pct);
-            chip.setOnClickListener(v -> {
-                spec.widthPct = pct;
-                applyWidgetSpec(hostView, spec);
-                serializeState();
-            });
-            widthChips.addView(chip);
-        }
-        container.addView(widthChips);
-
-        android.widget.TextView alignLabel = new android.widget.TextView(mainActivity);
-        alignLabel.setPadding(0, DrawableUtils.dpToPx(mainActivity, 14), 0, DrawableUtils.dpToPx(mainActivity, 6));
-        alignLabel.setText(R.string.widget_align_label);
-        container.addView(alignLabel);
-
-        com.google.android.material.chip.ChipGroup alignChips = new com.google.android.material.chip.ChipGroup(mainActivity);
-        alignChips.setSingleSelection(true);
-        alignChips.setSelectionRequired(true);
+        // 5. Horizontal Position + Reorder row
+        LinearLayout alignRow = new LinearLayout(mainActivity);
+        alignRow.setOrientation(LinearLayout.HORIZONTAL);
+        alignRow.setPadding(0, DrawableUtils.dpToPx(mainActivity, 8), 0, 0);
         int[] gravities = new int[]{android.view.Gravity.START, android.view.Gravity.CENTER_HORIZONTAL, android.view.Gravity.END};
-        int[] alignRes = new int[]{R.string.widget_align_left, R.string.widget_align_center, R.string.widget_align_right};
+        int[] alignLabels = new int[]{R.string.widget_align_left, R.string.widget_align_center, R.string.widget_align_right};
         for (int i = 0; i < gravities.length; i++) {
             final int g = gravities[i];
-            com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(mainActivity);
-            chip.setId(View.generateViewId());
-            chip.setText(alignRes[i]);
-            chip.setCheckable(true);
-            chip.setChecked(spec.gravity == g);
-            chip.setOnClickListener(v -> {
+            android.widget.TextView pill = makeStudioMiniPill(mainActivity.getString(alignLabels[i]), spec.gravity == g);
+            if (i > 0) {
+                ((LinearLayout.LayoutParams) pill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+            }
+            pill.setOnClickListener(v -> {
                 spec.gravity = g;
                 applyWidgetSpec(hostView, spec);
                 serializeState();
             });
-            alignChips.addView(chip);
+            alignRow.addView(pill);
         }
-        container.addView(alignChips);
+        android.widget.TextView upPill = makeStudioMiniPill("↑", false);
+        ((LinearLayout.LayoutParams) upPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+        upPill.setOnClickListener(v -> moveWidgetOrder(hostView, -1));
+        alignRow.addView(upPill);
 
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(mainActivity)
-                .setTitle(R.string.menu_widget_resize_position)
-                .setView(container)
-                .setPositiveButton(android.R.string.ok, (d, w) -> serializeState())
-                .show();
+        android.widget.TextView downPill = makeStudioMiniPill("↓", false);
+        ((LinearLayout.LayoutParams) downPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+        downPill.setOnClickListener(v -> moveWidgetOrder(hostView, 1));
+        alignRow.addView(downPill);
+        container.addView(alignRow);
+
+        sheet.body.addView(container);
+
+        // Bottom Action Dock
+        sheet.addActionPill(mainActivity.getString(R.string.widget_studio_add), true, () -> {
+            sheet.dialog.dismiss();
+            requestAppWidgetPicked.launch(new Intent(mainActivity, PickAppWidgetActivity.class));
+        });
+        if (isReconfigurable(info)) {
+            sheet.addActionPill(mainActivity.getString(R.string.menu_widget_settings), false, () -> {
+                sheet.dialog.dismiss();
+                reConfigureAppWidget(hostView.getAppWidgetId());
+            });
+        }
+        sheet.addActionPill(mainActivity.getString(R.string.menu_widget_remove), false, () -> {
+            sheet.dialog.dismiss();
+            ViewGroup p = (ViewGroup) hostView.getParent();
+            if (p != null) {
+                p.removeView(hostView);
+                mAppWidgetHost.deleteAppWidgetId(hostView.getAppWidgetId());
+                serializeState();
+            }
+        });
+        sheet.show();
     }
 
-    /**
-     * @return true, if widget can be shrunk to given number of lines
-     */
-    private boolean canShrinkTo(int lineSize, AppWidgetProviderInfo appWidgetInfo) {
-        return lineSize >= MIN_WIDGET_LINE_SIZE && appWidgetInfo != null;
+    private interface SliderCallback {
+        void onValue(android.widget.TextView label, int progress);
     }
 
-    /**
-     * @return true, if widget can be grown to given number of lines
-     */
-    private boolean canGrowTo(int lineSize, AppWidgetProviderInfo appWidgetInfo) {
-        return lineSize <= MAX_WIDGET_LINE_SIZE && appWidgetInfo != null;
+    private void addStudioSlider(
+            @NonNull LinearLayout parent,
+            @NonNull String initialLabel,
+            int max,
+            int progress,
+            @NonNull SliderCallback onChange,
+            @NonNull Runnable onStop) {
+        android.widget.TextView label = new android.widget.TextView(mainActivity);
+        label.setText(initialLabel);
+        label.setTextColor(0xCCFFFFFF);
+        label.setTextSize(12f);
+        label.setPadding(0, DrawableUtils.dpToPx(mainActivity, 6), 0, 0);
+        parent.addView(label);
+
+        android.widget.SeekBar seek = new android.widget.SeekBar(mainActivity);
+        seek.setMax(max);
+        seek.setProgress(Math.max(0, Math.min(max, progress)));
+        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar sb, int p, boolean fromUser) {
+                if (fromUser) {
+                    onChange.onValue(label, p);
+                }
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar sb) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar sb) { onStop.run(); }
+        });
+        parent.addView(seek);
+    }
+
+    @NonNull
+    private android.widget.TextView makeStudioMiniPill(@NonNull String text, boolean active) {
+        android.widget.TextView pill = new android.widget.TextView(mainActivity);
+        pill.setText(text);
+        pill.setGravity(android.view.Gravity.CENTER);
+        pill.setTextSize(12f);
+        pill.setTextColor(active ? 0xFFFFFFFF : 0xCCFFFFFF);
+        pill.setBackgroundResource(R.drawable.bg_glass_action_pill);
+        int padV = DrawableUtils.dpToPx(mainActivity, 7);
+        pill.setPadding(0, padV, 0, padV);
+        pill.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return pill;
+    }
+
+    private void moveWidgetOrder(@NonNull AppWidgetHostView hostView, int delta) {
+        ViewGroup parent = (ViewGroup) hostView.getParent();
+        if (parent == null) return;
+        int idx = parent.indexOfChild(hostView);
+        int next = idx + delta;
+        if (next >= 0 && next < parent.getChildCount()) {
+            parent.removeViewAt(idx);
+            parent.addView(hostView, next);
+            serializeState();
+        }
     }
 
     private void scrollIntoView(View view) {
@@ -583,7 +579,8 @@ class Widgets extends Forwarder {
             return;
         }
 
-        addWidget(appWidgetId, Math.max(INITIAL_WIDGET_LINE_SIZE, getLineSize(getMinHeight(appWidgetInfo))));
+        int initialDp = Math.max(DEFAULT_HEIGHT_DP, getLineSize(getMinHeight(appWidgetInfo)) * 50);
+        addWidget(appWidgetId, initialDp);
         serializeState();
 
         // Scroll the new widget into view.  When content fits the viewport

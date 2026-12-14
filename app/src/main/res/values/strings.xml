@@ -843,4 +843,17 @@
     <string name="messages_menu_copy_otp">Copy code</string>
     <string name="messages_otp_copied">Code %1$s copied</string>
     <string name="messages_menu_reply">Reply</string>
+
+    <!-- v2.7.0: One UI-Inspired Widget Studio & Searchable Gallery -->
+    <string name="widget_picker_title">Widgets</string>
+    <string name="widget_picker_search_hint">Search widgets or apps…</string>
+    <string name="widget_picker_count">%1$d widgets</string>
+    <string name="widget_picker_no_results">No matching widgets</string>
+    <string name="widget_studio_title">Edit widget</string>
+    <string name="widget_studio_subtitle">Free size, opacity, scale &amp; position</string>
+    <string name="widget_studio_height">Height · %1$d</string>
+    <string name="widget_studio_width">Width · %1$d%%</string>
+    <string name="widget_studio_opacity">Opacity · %1$d%%</string>
+    <string name="widget_studio_scale">Scale · %1$d%%</string>
+    <string name="widget_studio_add">+ Add</string>
 </resources>
