@@ -37,21 +37,30 @@ public class ClipboardActionResult extends Result<ClipboardActionPojo> {
     @NonNull
     @Override
     public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
-        if (view == null) {
-            view = inflateFromId(context, R.layout.item_command_row, parent);
+        if (view == null || view.findViewById(R.id.item_file_quick_1) == null) {
+            view = inflateFromId(context, R.layout.item_file_row, parent);
         }
 
         TextView titleView = view.findViewById(R.id.item_command_title);
         TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
         ImageView iconView = view.findViewById(R.id.item_command_icon);
+        ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
+        ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
         displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
         if (pojo.previewText.isEmpty()) {
             subtitleView.setVisibility(View.GONE);
+            quick1.setVisibility(View.GONE);
         } else {
             subtitleView.setText(pojo.previewText);
             subtitleView.setVisibility(View.VISIBLE);
+            quick1.setImageResource(R.drawable.ic_action_peek);
+            quick1.setColorFilter(getThemeFillColor(context), PorterDuff.Mode.SRC_IN);
+            quick1.setVisibility(View.VISIBLE);
+            quick1.setOnClickListener(v -> fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                    context, pojo.getName(), pojo.previewText, null));
         }
+        quick2.setVisibility(View.GONE);
 
         if (!isHideIcons(context)) {
             Drawable drawable = ContextCompat.getDrawable(context, pojo.iconRes);

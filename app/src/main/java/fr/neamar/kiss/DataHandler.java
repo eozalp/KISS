@@ -192,6 +192,8 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 return new MediaProvider(context);
             case NOTES:
                 return new NotesProvider(context);
+            case MESSAGES:
+                return new fr.neamar.kiss.dataprovider.simpleprovider.MessagesProvider(context);
             case APP_CONTROL:
                 return new PackageControlProvider(context);
             case CUSTOM_VERBS:

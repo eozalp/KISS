@@ -17,6 +17,7 @@ public enum ProviderName {
     CLIPBOARD(false, "clipboard-actions"),
     MEDIA(false, "media-control"),
     NOTES(false, "notes"),
+    MESSAGES(false, "messages"),
     APP_CONTROL(false, "app-control"),
     CUSTOM_VERBS(false, "custom-verbs");
 

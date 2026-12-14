@@ -37,18 +37,40 @@ public class NoteResult extends Result<NotePojo> {
     @NonNull
     @Override
     public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
-        if (view == null) {
-            view = inflateFromId(context, R.layout.item_command_row, parent);
+        if (view == null || view.findViewById(R.id.item_file_quick_1) == null) {
+            view = inflateFromId(context, R.layout.item_file_row, parent);
         }
 
         TextView titleView = view.findViewById(R.id.item_command_title);
         TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
         ImageView iconView = view.findViewById(R.id.item_command_icon);
+        ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
+        ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
         if (pojo.isCaptureAction || pojo.isEmptyNotice) {
             titleView.setText(pojo.getName());
+            quick1.setVisibility(View.GONE);
+            quick2.setVisibility(View.GONE);
         } else {
             displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
+            int tint = getThemeFillColor(context);
+            quick1.setImageResource(R.drawable.ic_action_peek);
+            quick1.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+            quick1.setVisibility(View.VISIBLE);
+            quick1.setOnClickListener(v -> fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                    context, pojo.timestamp.isEmpty() ? "Note" : pojo.timestamp, pojo.noteText, null));
+
+            quick2.setImageResource(R.drawable.ic_action_share);
+            quick2.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+            quick2.setVisibility(View.VISIBLE);
+            quick2.setOnClickListener(v -> {
+                Intent share = new Intent(Intent.ACTION_SEND);
+                share.setType("text/plain");
+                share.putExtra(Intent.EXTRA_TEXT, pojo.noteText);
+                Intent chooser = Intent.createChooser(share, context.getString(R.string.files_menu_share));
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(chooser);
+            });
         }
 
         if (pojo.timestamp.isEmpty()) {

@@ -77,6 +77,12 @@ public final class CommandDefinition {
                     ProviderName.NOTIFICATIONS, "enable-notifications-search"
             ),
             new CommandDefinition(
+                    "s", "sms",
+                    R.string.cmd_messages_title, R.string.cmd_messages_desc,
+                    ".s ", R.drawable.ic_message,
+                    ProviderName.MESSAGES, "enable-messages"
+            ),
+            new CommandDefinition(
                     "c", "cal",
                     R.string.cmd_calendar_title, R.string.cmd_calendar_desc,
                     ".c ", R.drawable.ic_timer,

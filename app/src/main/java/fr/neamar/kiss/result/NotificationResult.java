@@ -41,13 +41,15 @@ public class NotificationResult extends Result<NotificationPojo> {
     @NonNull
     @Override
     public View display(Context context, View view, @NonNull ViewGroup parent, FuzzyScore fuzzyScore) {
-        if (view == null) {
-            view = inflateFromId(context, R.layout.item_command_row, parent);
+        if (view == null || view.findViewById(R.id.item_file_quick_1) == null) {
+            view = inflateFromId(context, R.layout.item_file_row, parent);
         }
 
         TextView titleView = view.findViewById(R.id.item_command_title);
         TextView subtitleView = view.findViewById(R.id.item_command_subtitle);
         ImageView iconView = view.findViewById(R.id.item_command_icon);
+        ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
+        ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
         if (pojo.isPermissionPrompt || pojo.isEmptyNotice) {
             titleView.setText(pojo.getName());
@@ -57,10 +59,38 @@ public class NotificationResult extends Result<NotificationPojo> {
                 subtitleView.setText(pojo.text);
                 subtitleView.setVisibility(View.VISIBLE);
             }
+            quick1.setVisibility(View.GONE);
+            quick2.setVisibility(View.GONE);
         } else {
             displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
             subtitleView.setText(buildSubtitle());
             subtitleView.setVisibility(View.VISIBLE);
+
+            int tint = getThemeFillColor(context);
+            quick1.setImageResource(R.drawable.ic_action_peek);
+            quick1.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+            quick1.setVisibility(View.VISIBLE);
+            quick1.setOnClickListener(v -> {
+                String fullText = pojo.text.isEmpty() ? pojo.getName() : (pojo.getName() + "\n\n" + pojo.text);
+                fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                        context,
+                        pojo.appName.isEmpty() ? pojo.getName() : pojo.appName,
+                        fullText,
+                        () -> openApp(context));
+            });
+
+            if (pojo.clearable) {
+                quick2.setImageResource(R.drawable.ic_close);
+                quick2.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
+                quick2.setVisibility(View.VISIBLE);
+                quick2.setOnClickListener(v -> {
+                    if (NotificationListener.dismissNotification(pojo.notificationKey) && context instanceof MainActivity) {
+                        ((MainActivity) context).updateSearchRecords();
+                    }
+                });
+            } else {
+                quick2.setVisibility(View.GONE);
+            }
         }
 
         if (!isHideIcons(context)) {

@@ -104,6 +104,8 @@ public abstract class Result<T extends Pojo> {
             return new CustomVerbResult((CustomVerbPojo) pojo);
         else if (pojo instanceof NotePojo)
             return new NoteResult((NotePojo) pojo);
+        else if (pojo instanceof fr.neamar.kiss.pojo.MessagePojo)
+            return new MessageResult((fr.neamar.kiss.pojo.MessagePojo) pojo);
         else if (pojo instanceof PackageControlPojo)
             return new PackageControlResult((PackageControlPojo) pojo);
 
@@ -143,6 +145,8 @@ public abstract class Result<T extends Pojo> {
             return 14;
         else if (result instanceof PackageControlResult)
             return 15;
+        else if (result instanceof MessageResult)
+            return 16;
         else
             return -1;
     }

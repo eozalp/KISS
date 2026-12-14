@@ -338,6 +338,7 @@ public final class QuickLookSheet {
         text.setTextIsSelectable(true);
         scroll.addView(text);
         sheet.body.addView(scroll);
+        sheet.enableLiveMinimize();
 
         sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
             ClipboardUtils.setClipboard(context, bodyText);

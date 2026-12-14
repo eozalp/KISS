@@ -832,4 +832,15 @@
     <string name="mindful_preview_position_title">Preview position</string>
     <string name="mindful_preview_pos_bottom">Bottom</string>
     <string name="mindful_preview_pos_top">Top</string>
+
+    <!-- v2.6.0: .s Messages & Universal Inline Preview Icons -->
+    <string name="cmd_messages_title">Messages</string>
+    <string name="cmd_messages_desc">Read, search &amp; preview SMS messages</string>
+    <string name="messages_permission_title">Allow Messages access</string>
+    <string name="messages_permission_subtitle">Tap to search and preview your SMS messages</string>
+    <string name="messages_empty_title">No messages found</string>
+    <string name="messages_empty_subtitle">Your recent SMS messages will appear here</string>
+    <string name="messages_menu_copy_otp">Copy code</string>
+    <string name="messages_otp_copied">Code %1$s copied</string>
+    <string name="messages_menu_reply">Reply</string>
 </resources>

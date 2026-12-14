@@ -1239,6 +1239,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             if (row != null) {
                 String[][] chips = new String[][]{
                         {".f", "Files"},
+                        {".s", "Msgs"},
                         {".n", "Notifs"},
                         {".c", "Cal"},
                         {".i", "Notes"},
