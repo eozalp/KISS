@@ -970,25 +970,30 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         }
         fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider filesProvider =
                 KissApplication.getApplication(this).getDataHandler().getFilesProvider();
-        fr.neamar.kiss.command.ProactiveContextEngine.Suggestion suggestion =
-                fr.neamar.kiss.command.ProactiveContextEngine.getTopSuggestion(this, filesProvider, dismissedProactiveId);
-        if (suggestion == null) {
-            proactiveContextBar.setVisibility(View.GONE);
-            return;
-        }
-        proactiveIcon.setImageResource(suggestion.iconRes);
-        proactiveTitle.setText(suggestion.title);
-        proactiveAction.setText(suggestion.actionLabel);
-        proactiveContextBar.setOnClickListener(v -> {
-            suggestion.onAction.run();
-            dismissedProactiveId = suggestion.id;
-            proactiveContextBar.setVisibility(View.GONE);
-        });
-        proactiveDismiss.setOnClickListener(v -> {
-            dismissedProactiveId = suggestion.id;
-            proactiveContextBar.setVisibility(View.GONE);
-        });
-        proactiveContextBar.setVisibility(View.VISIBLE);
+        fr.neamar.kiss.command.ProactiveContextEngine.getTopSuggestionAsync(
+                this, filesProvider, dismissedProactiveId, suggestion -> {
+                    if (proactiveContextBar == null || !TextUtils.isEmpty(searchEditText.getText()) || isViewingAllApps()) {
+                        hideProactiveBar();
+                        return;
+                    }
+                    if (suggestion == null) {
+                        proactiveContextBar.setVisibility(View.GONE);
+                        return;
+                    }
+                    proactiveIcon.setImageResource(suggestion.iconRes);
+                    proactiveTitle.setText(suggestion.title);
+                    proactiveAction.setText(suggestion.actionLabel);
+                    proactiveContextBar.setOnClickListener(v -> {
+                        suggestion.onAction.run();
+                        dismissedProactiveId = suggestion.id;
+                        proactiveContextBar.setVisibility(View.GONE);
+                    });
+                    proactiveDismiss.setOnClickListener(v -> {
+                        dismissedProactiveId = suggestion.id;
+                        proactiveContextBar.setVisibility(View.GONE);
+                    });
+                    proactiveContextBar.setVisibility(View.VISIBLE);
+                });
     }
 
     public void search(@NonNull Searcher.Type type, String query, boolean isRefresh) {

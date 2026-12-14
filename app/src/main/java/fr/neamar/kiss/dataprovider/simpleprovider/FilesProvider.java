@@ -20,7 +20,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import fr.neamar.kiss.R;
@@ -35,7 +37,7 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private static final int MAX_INDEXED_FILES = 10_000;
     private static final int MAX_DEPTH = 8;
     private static final int RECENT_LIMIT = 20;
-    private static final long CACHE_TTL_MS = 60_000L;
+    private static final long CACHE_TTL_MS = 5L * 60L * 1000L; // 5 minutes for battery efficiency
     private static final long LARGE_FILE_BYTES = 10L * 1024L * 1024L;
     private static final long DAY_MS = 24L * 60L * 60L * 1000L;
     private static final Set<String> DOC_EXTENSIONS = new HashSet<>(Arrays.asList(
@@ -50,7 +52,8 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     ));
 
     private final WeakReference<Context> contextReference;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = new ThreadPoolExecutor(
+            0, 1, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
     private final AtomicBoolean indexing = new AtomicBoolean(false);
 
     private volatile List<FilePojo> cachedFiles = Collections.emptyList();
@@ -58,7 +61,7 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
     public FilesProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
-        triggerBackgroundIndexIfPermitted();
+        // Lazy-indexed on first .f / .. query to keep cold startup & idle battery at 0%
     }
 
     @Override

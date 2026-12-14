@@ -11,33 +11,40 @@ import androidx.preference.PreferenceManager;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 import fr.neamar.kiss.command.MultiTokenMatcher;
+import fr.neamar.kiss.dataprovider.ReloadFilter;
 import fr.neamar.kiss.pojo.PackageControlPojo;
 import fr.neamar.kiss.searcher.Searcher;
 
 public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
     private static final int EMPTY_LIMIT = 25;
+    private static final long CACHE_TTL_MS = 5L * 60L * 1000L; // 5 minutes
     private final WeakReference<Context> contextReference;
+
+    private volatile List<PackageControlPojo> cachedPackages = Collections.emptyList();
+    private volatile long lastLoadedAt = 0L;
 
     public PackageControlProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
     }
 
     @Override
-    public void requestResults(String query, Searcher searcher) {
-        Context context = contextReference.get();
-        if (context == null) {
-            return;
-        }
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        if (!prefs.getBoolean("enable-app-control", true)) {
-            return;
-        }
+    public void reload(ReloadFilter filter) {
+        lastLoadedAt = 0L;
+    }
 
+    @NonNull
+    private List<PackageControlPojo> getInstalledPackagesCached(@NonNull Context context) {
+        long now = System.currentTimeMillis();
+        List<PackageControlPojo> cached = cachedPackages;
+        if (!cached.isEmpty() && (now - lastLoadedAt) <= CACHE_TTL_MS) {
+            return cached;
+        }
         PackageManager pm = context.getPackageManager();
         List<PackageInfo> packages = pm.getInstalledPackages(0);
         List<PackageControlPojo> all = new ArrayList<>(packages.size());
@@ -51,10 +58,28 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
             String version = pkgInfo.versionName != null ? pkgInfo.versionName : "";
             all.add(new PackageControlPojo(label, pkgInfo.packageName, version));
         }
+        all.sort(Comparator.comparing(p -> p.getName().toLowerCase(Locale.ROOT)));
+        List<PackageControlPojo> immutable = Collections.unmodifiableList(all);
+        cachedPackages = immutable;
+        lastLoadedAt = now;
+        return immutable;
+    }
+
+    @Override
+    public void requestResults(String query, Searcher searcher) {
+        Context context = contextReference.get();
+        if (context == null) {
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (!prefs.getBoolean("enable-app-control", true)) {
+            return;
+        }
+
+        List<PackageControlPojo> all = getInstalledPackagesCached(context);
 
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
-            all.sort(Comparator.comparing(p -> p.getName().toLowerCase(Locale.ROOT)));
             int count = Math.min(EMPTY_LIMIT, all.size());
             int relevance = 1000;
             for (int i = 0; i < count; i++) {

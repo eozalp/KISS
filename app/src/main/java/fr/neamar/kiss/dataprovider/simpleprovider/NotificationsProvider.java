@@ -10,6 +10,7 @@ import androidx.preference.PreferenceManager;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.command.MultiTokenMatcher;
@@ -112,12 +113,20 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> {
         );
     }
 
+    private static final ConcurrentHashMap<String, String> APP_NAME_CACHE = new ConcurrentHashMap<>();
+
     @NonNull
     private static String resolveAppName(@NonNull PackageManager pm, @NonNull String packageName) {
+        String cached = APP_NAME_CACHE.get(packageName);
+        if (cached != null) {
+            return cached;
+        }
         try {
             ApplicationInfo info = pm.getApplicationInfo(packageName, 0);
             CharSequence label = pm.getApplicationLabel(info);
-            return label != null ? label.toString() : packageName;
+            String resolved = label != null ? label.toString() : packageName;
+            APP_NAME_CACHE.put(packageName, resolved);
+            return resolved;
         } catch (PackageManager.NameNotFoundException e) {
             return packageName;
         }

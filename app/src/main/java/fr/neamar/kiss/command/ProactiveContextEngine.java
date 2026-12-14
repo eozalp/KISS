@@ -10,6 +10,8 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.CalendarContract;
 import android.widget.Toast;
 
@@ -20,8 +22,14 @@ import androidx.core.content.FileProvider;
 import androidx.preference.PreferenceManager;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import fr.neamar.kiss.MainActivity;
 import fr.neamar.kiss.R;
@@ -43,6 +51,15 @@ public final class ProactiveContextEngine {
     private static final long OTP_WINDOW_MS = TimeUnit.MINUTES.toMillis(3);
     private static final long EVENT_WINDOW_MS = TimeUnit.MINUTES.toMillis(20);
     private static final long RECENT_FILE_WINDOW_MS = TimeUnit.MINUTES.toMillis(3);
+    private static final long CALENDAR_POLL_TTL_MS = TimeUnit.SECONDS.toMillis(60);
+
+    private static final ExecutorService EXECUTOR = new ThreadPoolExecutor(
+            0, 1, 20L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static final AtomicInteger GENERATION = new AtomicInteger(0);
+
+    private static volatile long lastCalCheckMs = 0L;
+    private static volatile Suggestion cachedCalSuggestion = null;
 
     public static final class Suggestion {
         @NonNull
@@ -71,6 +88,29 @@ public final class ProactiveContextEngine {
     }
 
     private ProactiveContextEngine() {
+    }
+
+    public static void getTopSuggestionAsync(
+            @NonNull MainActivity activity,
+            @Nullable FilesProvider filesProvider,
+            @Nullable String dismissedId,
+            @NonNull Consumer<Suggestion> callback) {
+        final int gen = GENERATION.incrementAndGet();
+        final WeakReference<MainActivity> ref = new WeakReference<>(activity);
+        EXECUTOR.execute(() -> {
+            MainActivity act = ref.get();
+            if (act == null || act.isFinishing() || act.isDestroyed() || gen != GENERATION.get()) {
+                return;
+            }
+            Suggestion result = getTopSuggestion(act, filesProvider, dismissedId);
+            MAIN_HANDLER.post(() -> {
+                MainActivity uiAct = ref.get();
+                if (uiAct == null || uiAct.isFinishing() || uiAct.isDestroyed() || gen != GENERATION.get()) {
+                    return;
+                }
+                callback.accept(result);
+            });
+        });
     }
 
     @Nullable
@@ -231,6 +271,11 @@ public final class ProactiveContextEngine {
 
     @Nullable
     private static Suggestion findImminentEvent(@NonNull Context context, long now, @Nullable String dismissedId) {
+        if (lastCalCheckMs > 0L && (now - lastCalCheckMs) <= CALENDAR_POLL_TTL_MS) {
+            Suggestion cached = cachedCalSuggestion;
+            return (cached != null && !cached.id.equals(dismissedId)) ? cached : null;
+        }
+
         Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(builder, now);
         ContentUris.appendId(builder, now + EVENT_WINDOW_MS);
@@ -262,10 +307,7 @@ public final class ProactiveContextEngine {
                 }
                 long mins = Math.max(1L, TimeUnit.MILLISECONDS.toMinutes(begin - now));
                 String id = "cal:" + eventId + ":" + begin;
-                if (id.equals(dismissedId)) {
-                    return null;
-                }
-                return new Suggestion(
+                Suggestion found = new Suggestion(
                         id,
                         context.getString(R.string.proactive_event_title, title, mins),
                         context.getString(R.string.proactive_action_open),
@@ -283,10 +325,15 @@ public final class ProactiveContextEngine {
                             }
                         }
                 );
+                cachedCalSuggestion = found;
+                lastCalCheckMs = now;
+                return id.equals(dismissedId) ? null : found;
             }
         } catch (RuntimeException e) {
             Log.w(TAG, "Unable to query imminent calendar events", e);
         }
+        cachedCalSuggestion = null;
+        lastCalCheckMs = now;
         return null;
     }
 

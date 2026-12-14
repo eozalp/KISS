@@ -20,18 +20,32 @@ public final class CustomVerbsStore {
     public static final String PREF_KEY_CUSTOM_VERBS = "custom-verbs-json";
     private static final String TAG = CustomVerbsStore.class.getSimpleName();
 
+    private static volatile List<CustomVerb> cachedVerbs = null;
+    private static volatile String cachedJson = null;
+
     private CustomVerbsStore() {
     }
 
     @NonNull
     public static List<CustomVerb> load(@NonNull Context context) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        return fromJson(prefs.getString(PREF_KEY_CUSTOM_VERBS, "[]"));
+        String json = prefs.getString(PREF_KEY_CUSTOM_VERBS, "[]");
+        List<CustomVerb> cached = cachedVerbs;
+        if (cached != null && json.equals(cachedJson)) {
+            return cached;
+        }
+        List<CustomVerb> parsed = java.util.Collections.unmodifiableList(fromJson(json));
+        cachedJson = json;
+        cachedVerbs = parsed;
+        return parsed;
     }
 
     public static void save(@NonNull Context context, @NonNull List<CustomVerb> verbs) {
+        String json = toJson(verbs);
+        cachedJson = json;
+        cachedVerbs = java.util.Collections.unmodifiableList(new ArrayList<>(verbs));
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        prefs.edit().putString(PREF_KEY_CUSTOM_VERBS, toJson(verbs)).apply();
+        prefs.edit().putString(PREF_KEY_CUSTOM_VERBS, json).apply();
     }
 
     @NonNull

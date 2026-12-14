@@ -661,11 +661,30 @@ class Widgets extends Forwarder {
         return WidgetUtils.getMinHeight(appWidgetInfo.minHeight, targetCellHeight, getLineHeight());
     }
 
-    public void onDestroy() {
-        if (listeningInstance.get() == this) {
-            listeningInstance.clear();
-            mAppWidgetHost.stopListening();
+    public void onStart() {
+        if (mAppWidgetHost != null && widgetArea != null && widgetArea.getChildCount() > 0) {
+            try {
+                mAppWidgetHost.startListening();
+                listeningInstance = new WeakReference<>(this);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Unable to start widget host listening", e);
+            }
         }
+    }
+
+    public void onStop() {
+        if (listeningInstance.get() == this && mAppWidgetHost != null) {
+            listeningInstance.clear();
+            try {
+                mAppWidgetHost.stopListening();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Unable to stop widget host listening", e);
+            }
+        }
+    }
+
+    public void onDestroy() {
+        onStop();
     }
 
     public void onConfigurationChanged(Configuration newConfig) {

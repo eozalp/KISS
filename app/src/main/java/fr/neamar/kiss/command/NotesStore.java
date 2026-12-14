@@ -30,6 +30,10 @@ public final class NotesStore {
     private static final String TAG = NotesStore.class.getSimpleName();
     private static final String FILE_NAME = "kiss-notes.md";
 
+    private static volatile List<NoteEntry> cachedNotes = null;
+    private static volatile long cachedMtime = -1L;
+    private static volatile String cachedPath = null;
+
     public static final class NoteEntry {
         public final int lineIndex;
         @NonNull
@@ -96,6 +100,7 @@ public final class NotesStore {
         try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file, true), StandardCharsets.UTF_8)) {
             writer.write(line);
             writer.write('\n');
+            cachedMtime = -1L;
             return true;
         } catch (IOException e) {
             Log.w(TAG, "Unable to append note to " + file.getAbsolutePath(), e);
@@ -107,7 +112,16 @@ public final class NotesStore {
     public static List<NoteEntry> readNotes(@NonNull Context context) {
         File file = getNotesFile(context);
         if (!file.exists()) {
+            cachedNotes = Collections.emptyList();
+            cachedMtime = 0L;
+            cachedPath = file.getAbsolutePath();
             return Collections.emptyList();
+        }
+        long mtime = file.lastModified();
+        String path = file.getAbsolutePath();
+        List<NoteEntry> cached = cachedNotes;
+        if (cached != null && mtime == cachedMtime && path.equals(cachedPath)) {
+            return cached;
         }
         List<NoteEntry> entries = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
@@ -124,7 +138,11 @@ public final class NotesStore {
         }
         // Newest first
         Collections.reverse(entries);
-        return entries;
+        List<NoteEntry> result = Collections.unmodifiableList(entries);
+        cachedNotes = result;
+        cachedMtime = mtime;
+        cachedPath = path;
+        return result;
     }
 
     public static boolean deleteNote(@NonNull Context context, int targetLineIndex) {
@@ -152,6 +170,7 @@ public final class NotesStore {
                 writer.write(l);
                 writer.write('\n');
             }
+            cachedMtime = -1L;
             return true;
         } catch (IOException e) {
             Log.w(TAG, "Unable to rewrite notes file", e);

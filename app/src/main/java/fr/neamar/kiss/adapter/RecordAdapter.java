@@ -36,6 +36,7 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
     private final List<Result<?>> results;
     private boolean gridMode = false;
     private int maxGridItems = 0;
+    private final android.util.LruCache<String, android.graphics.drawable.Drawable> gridIconCache = new android.util.LruCache<>(64);
 
     // Mapping from letter to a position (only used for fast scroll, when viewing app list)
     private final HashMap<String, Integer> alphaIndexer = new HashMap<>();
@@ -114,9 +115,16 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
             android.widget.TextView title = tile.findViewById(fr.neamar.kiss.R.id.item_grid_title);
             android.widget.ImageView icon = tile.findViewById(fr.neamar.kiss.R.id.item_grid_icon);
             title.setText(item.getPojo().getName());
-            android.graphics.drawable.Drawable drawable = item.getGridIcon(context);
+            String key = item.getPojoId();
+            android.graphics.drawable.Drawable drawable = gridIconCache.get(key);
             if (drawable == null) {
-                drawable = androidx.core.content.ContextCompat.getDrawable(context, fr.neamar.kiss.R.drawable.ic_launcher_white);
+                drawable = item.getGridIcon(context);
+                if (drawable == null) {
+                    drawable = androidx.core.content.ContextCompat.getDrawable(context, fr.neamar.kiss.R.drawable.ic_launcher_white);
+                }
+                if (drawable != null) {
+                    gridIconCache.put(key, drawable);
+                }
             }
             icon.setImageDrawable(drawable);
             return tile;

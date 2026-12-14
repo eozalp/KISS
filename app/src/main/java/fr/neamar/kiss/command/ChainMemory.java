@@ -12,74 +12,96 @@ import java.util.Map;
 
 /**
  * Lightweight on-device 1-step Markov transition memory (A -> B) + frequency counter.
- * Learns the user's command chains locally in SharedPreferences with zero cloud/network use.
+ * Kept fully in memory with write debouncing so typing never causes repeated disk/parse overhead.
  */
 public final class ChainMemory {
     private static final String PREF_TRANSITIONS = "kiss-ext-chain-transitions";
     private static final String PREF_LAST_ACTION = "kiss-ext-chain-last-action";
     private static final String PREF_LAST_TIME = "kiss-ext-chain-last-time";
     private static final long CHAIN_WINDOW_MS = 10L * 60L * 1000L; // 10 minutes
+    private static final long SAME_ACTION_DEBOUNCE_MS = 5_000L;    // 5 seconds
     private static final int MAX_SCORE = 50;
 
+    private static final Object LOCK = new Object();
+    private static Map<String, Integer> cachedMap = null;
+    private static String cachedLastAction = "";
+    private static long cachedLastTime = 0L;
+
     private ChainMemory() {
+    }
+
+    private static void ensureLoadedLocked(@NonNull Context context) {
+        if (cachedMap != null) {
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        cachedMap = parseMap(prefs.getString(PREF_TRANSITIONS, ""));
+        cachedLastAction = prefs.getString(PREF_LAST_ACTION, "");
+        cachedLastTime = prefs.getLong(PREF_LAST_TIME, 0L);
     }
 
     public static void recordAction(@NonNull Context context, @NonNull String actionKey) {
         if (actionKey.isEmpty()) {
             return;
         }
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         long now = System.currentTimeMillis();
-        String lastAction = prefs.getString(PREF_LAST_ACTION, "");
-        long lastTime = prefs.getLong(PREF_LAST_TIME, 0L);
+        String serialized;
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            // Debounce repeated keystrokes within the same command (e.g. ".f", ".f a", ".f ab")
+            if (actionKey.equals(cachedLastAction) && (now - cachedLastTime) <= SAME_ACTION_DEBOUNCE_MS) {
+                return;
+            }
 
-        Map<String, Integer> map = parseMap(prefs.getString(PREF_TRANSITIONS, ""));
+            String freqKey = "freq:" + actionKey;
+            cachedMap.put(freqKey, Math.min(MAX_SCORE, cachedMap.getOrDefault(freqKey, 0) + 1));
 
-        // Increment overall frequency for this action
-        String freqKey = "freq:" + actionKey;
-        map.put(freqKey, Math.min(MAX_SCORE, map.getOrDefault(freqKey, 0) + 1));
+            if (!cachedLastAction.isEmpty() && !cachedLastAction.equals(actionKey) && (now - cachedLastTime) <= CHAIN_WINDOW_MS) {
+                String transKey = cachedLastAction + "->" + actionKey;
+                cachedMap.put(transKey, Math.min(MAX_SCORE, cachedMap.getOrDefault(transKey, 0) + 1));
+            }
 
-        // Record A -> B transition if within chain window and different action
-        if (!lastAction.isEmpty() && !lastAction.equals(actionKey) && (now - lastTime) <= CHAIN_WINDOW_MS) {
-            String transKey = lastAction + "->" + actionKey;
-            map.put(transKey, Math.min(MAX_SCORE, map.getOrDefault(transKey, 0) + 1));
+            cachedLastAction = actionKey;
+            cachedLastTime = now;
+            serialized = serializeMap(cachedMap);
         }
 
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         prefs.edit()
-                .putString(PREF_TRANSITIONS, serializeMap(map))
+                .putString(PREF_TRANSITIONS, serialized)
                 .putString(PREF_LAST_ACTION, actionKey)
                 .putLong(PREF_LAST_TIME, now)
                 .apply();
     }
 
     public static int getPredictionBoost(@NonNull Context context, @NonNull String candidateKey) {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        String lastAction = prefs.getString(PREF_LAST_ACTION, "");
-        long lastTime = prefs.getLong(PREF_LAST_TIME, 0L);
-        Map<String, Integer> map = parseMap(prefs.getString(PREF_TRANSITIONS, ""));
-        return computeBoost(map, lastAction, lastTime, System.currentTimeMillis(), candidateKey);
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            return computeBoost(cachedMap, cachedLastAction, cachedLastTime, System.currentTimeMillis(), candidateKey);
+        }
     }
 
     public static boolean isPredictedNext(@NonNull Context context, @NonNull String candidateKey) {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        String lastAction = prefs.getString(PREF_LAST_ACTION, "");
-        long lastTime = prefs.getLong(PREF_LAST_TIME, 0L);
-        if (lastAction.isEmpty() || lastAction.equals(candidateKey) || (System.currentTimeMillis() - lastTime) > CHAIN_WINDOW_MS) {
-            return false;
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            if (cachedLastAction.isEmpty()
+                    || cachedLastAction.equals(candidateKey)
+                    || (System.currentTimeMillis() - cachedLastTime) > CHAIN_WINDOW_MS) {
+                return false;
+            }
+            return cachedMap.getOrDefault(cachedLastAction + "->" + candidateKey, 0) > 0;
         }
-        Map<String, Integer> map = parseMap(prefs.getString(PREF_TRANSITIONS, ""));
-        return map.getOrDefault(lastAction + "->" + candidateKey, 0) > 0;
     }
 
     @Nullable
     public static String getLastAction(@NonNull Context context) {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        String last = prefs.getString(PREF_LAST_ACTION, "");
-        long lastTime = prefs.getLong(PREF_LAST_TIME, 0L);
-        if (last.isEmpty() || (System.currentTimeMillis() - lastTime) > CHAIN_WINDOW_MS) {
-            return null;
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            if (cachedLastAction.isEmpty() || (System.currentTimeMillis() - cachedLastTime) > CHAIN_WINDOW_MS) {
+                return null;
+            }
+            return cachedLastAction;
         }
-        return last;
     }
 
     public static int computeBoost(

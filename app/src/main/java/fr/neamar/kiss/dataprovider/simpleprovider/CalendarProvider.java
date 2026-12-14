@@ -12,11 +12,13 @@ import androidx.preference.PreferenceManager;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.command.MultiTokenMatcher;
+import fr.neamar.kiss.dataprovider.ReloadFilter;
 import fr.neamar.kiss.pojo.CalendarPojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Log;
@@ -25,12 +27,20 @@ import fr.neamar.kiss.utils.Permission;
 public class CalendarProvider extends SimpleProvider<CalendarPojo> {
     private static final String TAG = CalendarProvider.class.getSimpleName();
     private static final long LOOKAHEAD_MILLIS = TimeUnit.DAYS.toMillis(14);
+    private static final long CACHE_TTL_MS = 2L * 60L * 1000L; // 2 minutes
     private static final int MAX_EVENTS = 50;
 
     private final WeakReference<Context> contextReference;
+    private volatile List<CalendarPojo> cachedEvents = Collections.emptyList();
+    private volatile long lastQueriedAt = 0L;
 
     public CalendarProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
+    }
+
+    @Override
+    public void reload(ReloadFilter filter) {
+        lastQueriedAt = 0L;
     }
 
     @Override
@@ -102,8 +112,11 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
 
     @NonNull
     private List<CalendarPojo> queryUpcomingEvents(@NonNull Context context) {
-        List<CalendarPojo> results = new ArrayList<>();
         long now = System.currentTimeMillis();
+        if (lastQueriedAt > 0L && (now - lastQueriedAt) <= CACHE_TTL_MS) {
+            return cachedEvents;
+        }
+        List<CalendarPojo> results = new ArrayList<>();
         long end = now + LOOKAHEAD_MILLIS;
 
         Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
@@ -163,7 +176,10 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
             Log.w(TAG, "Unable to query calendar instances", e);
         }
 
-        return results;
+        List<CalendarPojo> immutable = Collections.unmodifiableList(results);
+        cachedEvents = immutable;
+        lastQueriedAt = now;
+        return immutable;
     }
 
     @NonNull
