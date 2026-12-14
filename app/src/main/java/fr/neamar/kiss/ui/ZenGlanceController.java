@@ -190,15 +190,20 @@ public final class ZenGlanceController {
             }
         }
 
-        // 3. 2dp Sun-Arc ambient hairline (tinted by hour of day, scaled gently by battery)
+        // 3. 2dp Sun-Arc ambient hairline (only shown when Date is visible so it never floats orphaned)
         if (hairlineView != null) {
-            int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-            hairlineView.setBackgroundColor(getSunArcColor(hour, batteryPct));
-            ViewGroup.LayoutParams lp = hairlineView.getLayoutParams();
-            if (lp != null) {
-                int targetDp = batteryPct >= 0 ? Math.max(24, Math.round(24 + (batteryPct * 0.44f))) : 52;
-                lp.width = dp(targetDp);
-                hairlineView.setLayoutParams(lp);
+            if (!showDate) {
+                hairlineView.setVisibility(View.GONE);
+            } else {
+                hairlineView.setVisibility(View.VISIBLE);
+                int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+                hairlineView.setBackgroundColor(getSunArcColor(hour, batteryPct));
+                ViewGroup.LayoutParams lp = hairlineView.getLayoutParams();
+                if (lp != null) {
+                    int targetDp = batteryPct >= 0 ? Math.max(24, Math.round(24 + (batteryPct * 0.44f))) : 52;
+                    lp.width = dp(targetDp);
+                    hairlineView.setLayoutParams(lp);
+                }
             }
         }
 

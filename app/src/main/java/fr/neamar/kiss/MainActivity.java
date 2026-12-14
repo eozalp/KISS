@@ -359,9 +359,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             public void onChanged() {
                 super.onChanged();
                 if (adapter.isEmpty()) {
-                    // Display help text when no results available
+                    // Display subtle empty whisper only when proactive chip isn't already occupying the space
                     listContainer.setVisibility(View.GONE);
-                    emptyListView.setVisibility(View.VISIBLE);
+                    boolean showEmpty = proactiveContextBar == null || proactiveContextBar.getVisibility() != View.VISIBLE;
+                    emptyListView.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
                 } else {
                     // Otherwise, display results with crisp ink-drop entrance
                     boolean wasHidden = listContainer.getVisibility() != View.VISIBLE;
@@ -1240,6 +1241,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         dismissedProactiveId = suggestion.id;
                         fr.neamar.kiss.ui.KineticMotion.animateMagneticDismiss(proactiveContextBar, prefs);
                     });
+                    if (emptyListView != null) {
+                        emptyListView.setVisibility(View.GONE);
+                    }
+                    proactiveContextBar.bringToFront();
                     fr.neamar.kiss.ui.KineticMotion.animateMagneticShow(proactiveContextBar, prefs);
                 });
     }
