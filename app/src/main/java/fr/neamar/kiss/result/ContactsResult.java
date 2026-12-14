@@ -427,9 +427,9 @@ public class ContactsResult extends CallResult<ContactsPojo> {
     public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
         java.util.List<QuickAction> actions = new java.util.ArrayList<>();
         if (!TextUtils.isEmpty(pojo.phone)) {
-            actions.add(new QuickAction('c', R.drawable.ic_phone, context.getString(R.string.menu_contact_call),
+            actions.add(new QuickAction('c', R.drawable.ic_phone, context.getString(R.string.peek_smart_call),
                     () -> launchCall(context, anchorView, pojo.phone)));
-            actions.add(new QuickAction('m', R.drawable.ic_message, context.getString(R.string.menu_contact_message),
+            actions.add(new QuickAction('m', R.drawable.ic_message, context.getString(R.string.messages_menu_reply),
                     () -> launchMessaging(context, anchorView, pojo.phone)));
             actions.add(new QuickAction('q', R.drawable.ic_smart_qr, context.getString(R.string.qr_sheet_title), () -> {
                 String vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:" + pojo.getName() + "\nTEL:" + pojo.phone + "\nEND:VCARD";

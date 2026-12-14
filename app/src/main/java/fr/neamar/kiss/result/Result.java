@@ -97,7 +97,7 @@ public abstract class Result<T extends Pojo> {
     public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @Nullable View anchorView) {
         java.util.List<QuickAction> list = new java.util.ArrayList<>(1);
         list.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
-                () -> launch(context, anchorView)));
+                () -> fastLaunch(context, anchorView)));
         return list;
     }
 

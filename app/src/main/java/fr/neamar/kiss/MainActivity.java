@@ -211,7 +211,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private boolean actionModeActive = false;
     private String actionModeBaseQuery = "";
     private boolean suppressActionTextWatcher = false;
-    private List<Result.QuickAction> activeQuickActions = Collections.emptyList();
+    private List<Result.QuickAction> activeQuickActions = java.util.Collections.emptyList();
     private int lastNightMode;
 
     /**
@@ -489,7 +489,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         });
 
         // Keyboard Action Mode (" ." or double-space) — Vimium-for-thumbs without breaking input bar
-        searchEditText.addTextChangedListener(new TextWatcher() {
+        searchEditText.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override
@@ -1298,7 +1298,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             return;
         }
         actionModeActive = false;
-        activeQuickActions = Collections.emptyList();
+        activeQuickActions = java.util.Collections.emptyList();
         if (adapter != null) {
             adapter.setSpotlightOffset(0);
         }
