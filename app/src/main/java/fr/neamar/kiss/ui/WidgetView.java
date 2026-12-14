@@ -38,6 +38,7 @@ public class WidgetView extends AppWidgetHostView {
     static {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             THREAD_POOL_EXECUTOR = new ThreadPoolExecutor(POOL_SIZE, POOL_SIZE, KEEP_ALIVE, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+            THREAD_POOL_EXECUTOR.allowCoreThreadTimeOut(true);
         } else {
             THREAD_POOL_EXECUTOR = null;
         }

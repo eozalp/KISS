@@ -502,6 +502,14 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN && adapter != null) {
+            adapter.clearGridIconCache();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (forwarderManager == null) {

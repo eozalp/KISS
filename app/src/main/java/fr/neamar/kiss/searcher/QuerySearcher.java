@@ -85,11 +85,16 @@ public class QuerySearcher extends Searcher {
         if (activity == null)
             return null;
 
-        // Have we ever made the same query and selected something?
-        knownIds = DBHelper.getHistory(activity, getMaxResultCount(), historyMode, query)
-                .stream()
-                .collect(Collectors.toMap(historyRecord -> historyRecord.record,
-                        historyRecord -> historyRecord.relevance));
+        // Dot commands don't use SQLite query history: skip DB read completely for instant response
+        if (fr.neamar.kiss.command.CommandParser.isDotCommand(query)) {
+            knownIds = java.util.Collections.emptyMap();
+        } else {
+            // Have we ever made the same query and selected something?
+            knownIds = DBHelper.getHistory(activity, getMaxResultCount(), historyMode, query)
+                    .stream()
+                    .collect(Collectors.toMap(historyRecord -> historyRecord.record,
+                            historyRecord -> historyRecord.relevance));
+        }
 
         // Request results via "addResult"
         KissApplication.getApplication(activity).getDataHandler().requestResults(query, this);

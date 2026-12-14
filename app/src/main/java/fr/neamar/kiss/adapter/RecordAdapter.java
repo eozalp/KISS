@@ -60,6 +60,10 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
         return gridMode;
     }
 
+    public void clearGridIconCache() {
+        gridIconCache.evictAll();
+    }
+
     @Override
     public int getViewTypeCount() {
         return 16;

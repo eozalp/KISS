@@ -3,6 +3,8 @@ package fr.neamar.kiss.searcher;
 
 import android.content.Context;
 import android.os.AsyncTask;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.CallSuper;
 
@@ -12,7 +14,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import fr.neamar.kiss.KissApplication;
 import fr.neamar.kiss.MainActivity;
@@ -50,13 +54,17 @@ public abstract class Searcher extends AsyncTask<Void, Result<?>, Void> {
         void execute(Searcher searcher, boolean isCancelled);
     }
 
-    // define a different thread than the default AsyncTask thread or else we will block everything else that uses AsyncTask while we search
-    public static final ExecutorService SEARCH_THREAD = Executors.newSingleThreadExecutor();
+    // Auto-terminating single search thread: consumes 0 RAM/CPU when launcher is idle in background
+    public static final ExecutorService SEARCH_THREAD = new ThreadPoolExecutor(
+            0, 1, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+    private static final long LOADER_DELAY_MS = 120L;
+    private static final Handler LOADER_HANDLER = new Handler(Looper.getMainLooper());
     protected static final int DEFAULT_MAX_RESULTS = 50;
     protected final WeakReference<MainActivity> activityWeakReference;
     private final PriorityQueue<Pojo> processedPojos;
     private long start;
     private SearchDoneCallback searchDoneCallback;
+    private Runnable pendingLoaderRunnable;
 
     /**
      * Set to true when we are simply refreshing current results (scroll will not be reset)
@@ -97,7 +105,12 @@ public abstract class Searcher extends AsyncTask<Void, Result<?>, Void> {
         if (isCancelled())
             return false;
 
-        return this.processedPojos.addAll(pojos);
+        boolean added = this.processedPojos.addAll(pojos);
+        int maxResults = getMaxResultCount();
+        while (this.processedPojos.size() > maxResults) {
+            this.processedPojos.poll();
+        }
+        return added;
     }
 
     @CallSuper
@@ -110,16 +123,36 @@ public abstract class Searcher extends AsyncTask<Void, Result<?>, Void> {
     }
 
     protected void displayActivityLoader() {
-        MainActivity activity = activityWeakReference.get();
-        if (activity == null)
-            return;
+        cancelPendingLoader();
+        pendingLoaderRunnable = () -> {
+            if (isCancelled()) {
+                return;
+            }
+            MainActivity activity = activityWeakReference.get();
+            if (activity != null) {
+                activity.displayLoader(true);
+            }
+        };
+        LOADER_HANDLER.postDelayed(pendingLoaderRunnable, LOADER_DELAY_MS);
+    }
 
-        activity.displayLoader(true);
+    private void cancelPendingLoader() {
+        if (pendingLoaderRunnable != null) {
+            LOADER_HANDLER.removeCallbacks(pendingLoaderRunnable);
+            pendingLoaderRunnable = null;
+        }
     }
 
     private void hideActivityLoader(MainActivity activity) {
+        cancelPendingLoader();
         // Loader should still be displayed until all the providers have finished loading
         activity.displayLoader(!KissApplication.getApplication(activity).getDataHandler().isAllProvidersLoaded());
+    }
+
+    @Override
+    protected void onCancelled() {
+        cancelPendingLoader();
+        super.onCancelled();
     }
 
     @Override

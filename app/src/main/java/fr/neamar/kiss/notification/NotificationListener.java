@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -120,6 +122,10 @@ public class NotificationListener extends NotificationListenerService {
         );
     }
 
+    private static final long RANKING_DEBOUNCE_MS = 1500L;
+    private final Handler rankingHandler = new Handler(Looper.getMainLooper());
+    private final Runnable debouncedRefresh = this::refreshAllNotifications;
+
     private SharedPreferences prefs;
 
     @Override
@@ -168,22 +174,28 @@ public class NotificationListener extends NotificationListenerService {
             notificationsByPackage.get(packageKey).add(sbn.getKey());
         }
 
-        // And synchronise this map with our SharedPreferences
-        // (an easier option would have been to .clear() the SharedPreferences,
-        // but then the listeners on SharedPreferences are not properly triggered)
+        // And synchronise this map with our SharedPreferences only when keys actually changed
         SharedPreferences.Editor editor = prefs.edit();
-        // allKeys contains all the package names either in preferences or in the current notifications
+        boolean changed = false;
         Set<String> allKeys = new HashSet<>(prefs.getAll().keySet());
         allKeys.addAll(notificationsByPackage.keySet());
         for (String packageKey : allKeys) {
             if (notificationsByPackage.containsKey(packageKey)) {
-                editor.putStringSet(packageKey, notificationsByPackage.get(packageKey));
+                Set<String> nextSet = notificationsByPackage.get(packageKey);
+                Set<String> prevSet = prefs.getStringSet(packageKey, null);
+                if (!nextSet.equals(prevSet)) {
+                    editor.putStringSet(packageKey, nextSet);
+                    changed = true;
+                }
             } else {
                 editor.remove(packageKey);
+                changed = true;
             }
         }
 
-        editor.apply();
+        if (changed) {
+            editor.apply();
+        }
 
         Log.v(TAG, "Refreshed all notifications for " + allKeys);
     }
@@ -191,6 +203,7 @@ public class NotificationListener extends NotificationListenerService {
     @Override
     public void onListenerDisconnected() {
         Log.i(TAG, "Notification listener disconnected");
+        rankingHandler.removeCallbacks(debouncedRefresh);
         activeInstance = new WeakReference<>(null);
         activeNotifications.clear();
 
@@ -213,8 +226,8 @@ public class NotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationRankingUpdate(RankingMap rankingMap) {
         super.onNotificationRankingUpdate(rankingMap);
-
-        refreshAllNotifications();
+        rankingHandler.removeCallbacks(debouncedRefresh);
+        rankingHandler.postDelayed(debouncedRefresh, RANKING_DEBOUNCE_MS);
     }
 
     @Override

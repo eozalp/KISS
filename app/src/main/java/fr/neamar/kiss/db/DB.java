@@ -33,6 +33,7 @@ class DB extends SQLiteOpenHelper {
     DB(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
         this.mContext = context;
+        setWriteAheadLoggingEnabled(true);
     }
 
     @Override
