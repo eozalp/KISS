@@ -829,4 +829,7 @@
     <string name="files_peek_fullscreen">Fullscreen</string>
     <string name="files_peek_exit_fullscreen">Compact</string>
     <string name="files_peek_restore">Open</string>
+    <string name="mindful_preview_position_title">Preview position</string>
+    <string name="mindful_preview_pos_bottom">Bottom</string>
+    <string name="mindful_preview_pos_top">Top</string>
 </resources>

@@ -203,6 +203,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private View minimizedPreviewDock;
     private TextView minimizedPreviewTitle;
     private View minimizedPreviewClose;
+    private Runnable minimizedPreviewDismissAction;
 
     /**
      * Called when the activity is first created.
@@ -664,6 +665,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         }
         if (zenGlanceController != null) {
             zenGlanceController.destroy();
+        }
+        if (minimizedPreviewDismissAction != null) {
+            minimizedPreviewDismissAction.run();
+            minimizedPreviewDismissAction = null;
         }
         onBackPressedCallback.remove();
         KissApplication.getApplication(this).getDataHandler().removeMainActivity(this);
@@ -1580,15 +1585,23 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         Log.d(TAG, "onConfigurationChanged, uiMode = " + (newConfig.uiMode & UI_MODE_NIGHT_MASK));
     }
 
-    public void showMinimizedPreview(@NonNull String title, @NonNull Runnable onRestore) {
+    public void showMinimizedPreview(@NonNull String title, @NonNull Runnable onRestore, @Nullable Runnable onDismiss) {
         if (minimizedPreviewDock == null || minimizedPreviewTitle == null) {
             return;
         }
+        // Cleanly release any previous minimized session before replacing
+        if (minimizedPreviewDismissAction != null) {
+            Runnable prev = minimizedPreviewDismissAction;
+            minimizedPreviewDismissAction = null;
+            prev.run();
+        }
+        minimizedPreviewDismissAction = onDismiss;
         minimizedPreviewTitle.setText(title);
         minimizedPreviewDock.setOnClickListener(v -> {
             if (zenGlanceController != null) {
                 zenGlanceController.tickHaptic(v);
             }
+            minimizedPreviewDismissAction = null;
             hideMinimizedPreview();
             onRestore.run();
         });
@@ -1597,7 +1610,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 if (zenGlanceController != null) {
                     zenGlanceController.tickHaptic(v);
                 }
+                Runnable dismiss = minimizedPreviewDismissAction;
+                minimizedPreviewDismissAction = null;
                 hideMinimizedPreview();
+                if (dismiss != null) {
+                    dismiss.run();
+                }
             });
         }
         android.view.ViewGroup root = findViewById(R.id.mainRoot);

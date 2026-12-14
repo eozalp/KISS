@@ -78,6 +78,13 @@
             app:key="files-preview-on-tap"
             app:summary="@string/files_preview_on_tap_summary"
             app:title="@string/files_preview_on_tap_title" />
+        <ListPreference
+            app:defaultValue="bottom"
+            app:entries="@array/mindfulPreviewPositionEntries"
+            app:entryValues="@array/mindfulPreviewPositionValues"
+            app:key="mindful-preview-position"
+            app:title="@string/mindful_preview_position_title"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             app:defaultValue="true"
             app:key="mindful-haptics"

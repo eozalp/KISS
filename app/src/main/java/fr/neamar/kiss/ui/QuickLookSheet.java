@@ -71,6 +71,7 @@ import fr.neamar.kiss.utils.Log;
  * and in-place text micro-expands (.n, .i, .v) with a thumb-reachable horizontal pill dock.
  */
 public final class QuickLookSheet {
+    public static final String PREF_PREVIEW_POSITION = "mindful-preview-position";
     private static final String TAG = "QuickLookSheet";
     private static final int TEXT_CHUNK_BYTES = 8 * 1024;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
@@ -100,8 +101,7 @@ public final class QuickLookSheet {
         @Nullable
         private View scalableContentView;
         private int compactContentHeightPx;
-        @Nullable
-        private Runnable onMinimizeRestore;
+        private boolean liveMinimizeEnabled = false;
 
         private GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
             this.context = context;
@@ -135,20 +135,31 @@ public final class QuickLookSheet {
 
             fullscreenBtn.setOnClickListener(v -> toggleFullscreen());
             minimizeBtn.setOnClickListener(v -> {
-                if (onMinimizeRestore != null && context instanceof fr.neamar.kiss.MainActivity) {
-                    dialog.dismiss();
+                if (liveMinimizeEnabled && context instanceof fr.neamar.kiss.MainActivity) {
+                    // Keep dialog + MediaPlayer/PdfRenderer alive in background; restore instantly on tap!
+                    dialog.hide();
                     ((fr.neamar.kiss.MainActivity) context).showMinimizedPreview(
-                            titleView.getText().toString(), onMinimizeRestore);
+                            titleView.getText().toString(),
+                            this::show,
+                            dialog::dismiss);
                 }
             });
 
             dialog.setContentView(wrapper);
             dialog.setCanceledOnTouchOutside(true);
 
+            boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
+            if (topAnchor) {
+                ViewGroup.LayoutParams rlp = wrapper.getLayoutParams();
+                if (rlp instanceof ViewGroup.MarginLayoutParams) {
+                    ((ViewGroup.MarginLayoutParams) rlp).topMargin = dp(context, 42);
+                }
+            }
+
             Window window = dialog.getWindow();
             if (window != null) {
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.setGravity(Gravity.BOTTOM);
+                window.setGravity(topAnchor ? Gravity.TOP : Gravity.BOTTOM);
                 window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
                 window.setDimAmount(0.55f);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -164,9 +175,9 @@ public final class QuickLookSheet {
             this.fullscreenBtn.setVisibility(View.VISIBLE);
         }
 
-        public void enableMinimize(@NonNull Runnable onRestore) {
+        public void enableLiveMinimize() {
             if (context instanceof fr.neamar.kiss.MainActivity) {
-                this.onMinimizeRestore = onRestore;
+                this.liveMinimizeEnabled = true;
                 this.minimizeBtn.setVisibility(View.VISIBLE);
             }
         }
@@ -349,7 +360,7 @@ public final class QuickLookSheet {
         clipRounded(pageView, dp(context, 18));
         stage.addView(pageView);
         sheet.enableFullscreen(pageView, compactH);
-        sheet.enableMinimize(() -> showPdfStream(context, file, mimeType, onOpen, onShare));
+        sheet.enableLiveMinimize();
 
         LinearLayout nav = new LinearLayout(context);
         nav.setOrientation(LinearLayout.HORIZONTAL);
@@ -368,6 +379,7 @@ public final class QuickLookSheet {
         nav.addView(nextBtn);
         stage.addView(nav);
         sheet.body.addView(stage);
+        sheet.enableLiveMinimize();
 
         addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
@@ -465,7 +477,7 @@ public final class QuickLookSheet {
         clipRounded(textureView, dp(context, 18));
         stage.addView(textureView);
         sheet.enableFullscreen(textureView, compactH);
-        sheet.enableMinimize(() -> showVideoStream(context, file, mimeType, onOpen, onShare));
+        sheet.enableLiveMinimize();
 
         SeekBar scrubber = new SeekBar(context);
         scrubber.setPadding(0, dp(context, 10), 0, dp(context, 4));
@@ -491,6 +503,7 @@ public final class QuickLookSheet {
         controls.addView(timeView);
         stage.addView(controls);
         sheet.body.addView(stage);
+        sheet.enableLiveMinimize();
 
         addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
@@ -521,6 +534,13 @@ public final class QuickLookSheet {
                 if (dismissed[0]) return;
                 Surface surface = new Surface(st);
                 surfaceHolder[0] = surface;
+                // Re-attach seamlessly if already playing in background while minimized!
+                if (playerHolder[0] != null) {
+                    try {
+                        playerHolder[0].setSurface(surface);
+                    } catch (IllegalStateException ignored) {}
+                    return;
+                }
                 try {
                     MediaPlayer mp = new MediaPlayer();
                     playerHolder[0] = mp;
@@ -543,7 +563,20 @@ public final class QuickLookSheet {
             }
 
             @Override public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture st, int w, int h) {}
-            @Override public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture st) { return true; }
+            @Override
+            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture st) {
+                // Detach surface cleanly so audio continues smoothly in background while minimized
+                if (playerHolder[0] != null && !dismissed[0]) {
+                    try {
+                        playerHolder[0].setSurface(null);
+                    } catch (IllegalStateException ignored) {}
+                }
+                if (surfaceHolder[0] != null) {
+                    surfaceHolder[0].release();
+                    surfaceHolder[0] = null;
+                }
+                return true;
+            }
             @Override public void onSurfaceTextureUpdated(@NonNull SurfaceTexture st) {}
         });
 
@@ -641,6 +674,7 @@ public final class QuickLookSheet {
         controls.addView(fwd10);
         stage.addView(controls);
         sheet.body.addView(stage);
+        sheet.enableLiveMinimize();
 
         addStandardFileActions(sheet, context, file, mimeType, onOpen, onShare);
 
@@ -734,7 +768,7 @@ public final class QuickLookSheet {
         stage.addView(imgView);
         sheet.body.addView(stage);
         sheet.enableFullscreen(imgView, compactH);
-        sheet.enableMinimize(() -> showImagePeek(context, file, mimeType, onOpen, onShare));
+        sheet.enableLiveMinimize();
 
         final Bitmap[] bmpHolder = new Bitmap[1];
         final boolean[] closed = new boolean[]{false};
@@ -822,7 +856,7 @@ public final class QuickLookSheet {
         int pad = dp(context, 14);
         scroll.setPadding(pad, pad, pad, pad);
         sheet.enableFullscreen(scroll, compactH);
-        sheet.enableMinimize(() -> showChunkedTextStream(context, file, mimeType, ext, onOpen, onShare));
+        sheet.enableLiveMinimize();
 
         TextView textView = new TextView(context);
         textView.setTextColor(0xE8FFFFFF);

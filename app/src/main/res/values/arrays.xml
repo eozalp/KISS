@@ -343,4 +343,12 @@
         <item>tall</item>
         <item>full</item>
     </string-array>
+    <string-array name="mindfulPreviewPositionEntries">
+        <item>@string/mindful_preview_pos_bottom</item>
+        <item>@string/mindful_preview_pos_top</item>
+    </string-array>
+    <string-array name="mindfulPreviewPositionValues" translatable="false">
+        <item>bottom</item>
+        <item>top</item>
+    </string-array>
 </resources>
