@@ -228,13 +228,17 @@ public final class QuickLookSheet {
             if (windowBar != null) windowBar.setVisibility(chromeVis);
             if (extraChromeView != null) extraChromeView.setVisibility(chromeVis);
 
-            int screenH = context.getResources().getDisplayMetrics().heightPixels;
+            android.graphics.Rect visibleFrame = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(visibleFrame);
+            int usableH = visibleFrame.height() > 0
+                    ? visibleFrame.height()
+                    : context.getResources().getDisplayMetrics().heightPixels;
             ViewGroup.LayoutParams lp = scalableContentView.getLayoutParams();
             if (lp != null) {
                 if (isFullscreen && immersiveChromeHidden) {
-                    lp.height = Math.round(screenH * 0.90f);
+                    lp.height = Math.round(usableH * 0.88f);
                 } else if (isFullscreen) {
-                    lp.height = Math.round(screenH * 0.60f);
+                    lp.height = Math.round(usableH * 0.50f);
                 } else {
                     lp.height = compactContentHeightPx;
                 }
@@ -242,8 +246,9 @@ public final class QuickLookSheet {
             }
 
             int padH = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 18);
-            int padV = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 12);
-            root.setPadding(padH, padV, padH, padV);
+            int padTop = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 12);
+            int padBottom = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 20);
+            root.setPadding(padH, padTop, padH, padBottom);
 
             fullscreenBtn.setText(isFullscreen
                     ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen);
@@ -472,18 +477,23 @@ public final class QuickLookSheet {
             }
         });
 
-        prevBtn.setOnClickListener(v -> {
+        Runnable goPrev = () -> {
             if (currentPage[0] > 0) {
                 currentPage[0]--;
+                pageView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 renderPage.run();
             }
-        });
-        nextBtn.setOnClickListener(v -> {
+        };
+        Runnable goNext = () -> {
             if (rendererHolder[0] != null && currentPage[0] < rendererHolder[0].getPageCount() - 1) {
                 currentPage[0]++;
+                pageView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 renderPage.run();
             }
-        });
+        };
+        prevBtn.setOnClickListener(v -> goPrev.run());
+        nextBtn.setOnClickListener(v -> goNext.run());
+        pageView.setOnSwipePageListeners(goNext, goPrev);
 
         sheet.dialog.setOnDismissListener(d -> {
             closed[0] = true;

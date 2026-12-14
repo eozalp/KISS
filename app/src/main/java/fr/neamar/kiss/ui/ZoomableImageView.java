@@ -33,6 +33,10 @@ public class ZoomableImageView extends AppCompatImageView {
     private boolean dragging = false;
     @Nullable
     private Runnable onSingleTapListener;
+    @Nullable
+    private Runnable onSwipeNextListener;
+    @Nullable
+    private Runnable onSwipePrevListener;
 
     public ZoomableImageView(@NonNull Context context) {
         this(context, null);
@@ -71,6 +75,25 @@ public class ZoomableImageView extends AppCompatImageView {
             }
 
             @Override
+            public boolean onFling(@Nullable MotionEvent e1, @NonNull MotionEvent e2, float velocityX, float velocityY) {
+                if (e1 == null || currentScale > 1.05f) {
+                    return false;
+                }
+                float dx = e2.getX() - e1.getX();
+                float dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 70f) {
+                    if (dx < 0 && onSwipeNextListener != null) {
+                        onSwipeNextListener.run();
+                        return true;
+                    } else if (dx > 0 && onSwipePrevListener != null) {
+                        onSwipePrevListener.run();
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
             public boolean onDoubleTap(@NonNull MotionEvent e) {
                 if (currentScale > 1.25f) {
                     fitToView();
@@ -100,6 +123,11 @@ public class ZoomableImageView extends AppCompatImageView {
 
     public void setOnSingleTapListener(@Nullable Runnable listener) {
         this.onSingleTapListener = listener;
+    }
+
+    public void setOnSwipePageListeners(@Nullable Runnable onNext, @Nullable Runnable onPrev) {
+        this.onSwipeNextListener = onNext;
+        this.onSwipePrevListener = onPrev;
     }
 
     public void fitToView() {
