@@ -201,9 +201,8 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private View dotQuickStrip;
     private boolean dotStripPopulated = false;
     private View minimizedPreviewDock;
-    private TextView minimizedPreviewTitle;
-    private View minimizedPreviewClose;
-    private Runnable minimizedPreviewDismissAction;
+    private android.widget.LinearLayout minimizedPreviewStrip;
+    private final List<Runnable> minimizedDismissCleanups = new ArrayList<>();
 
     /**
      * Called when the activity is first created.
@@ -282,10 +281,8 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         this.instantAnswerAction = findViewById(R.id.instantAnswerAction);
         this.dotQuickStrip = findViewById(R.id.dotQuickStrip);
         this.minimizedPreviewDock = findViewById(R.id.minimizedPreviewDock);
-        this.minimizedPreviewTitle = findViewById(R.id.minimizedPreviewTitle);
-        this.minimizedPreviewClose = findViewById(R.id.minimizedPreviewClose);
+        this.minimizedPreviewStrip = findViewById(R.id.minimizedPreviewStrip);
         this.zenGlanceController = new fr.neamar.kiss.ui.ZenGlanceController(findViewById(R.id.mainRoot), prefs);
-        fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.minimizedPreviewDock, prefs);
         fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.proactiveContextBar, prefs);
         fr.neamar.kiss.ui.KineticMotion.attachPressCompression(this.instantAnswerRow, prefs);
 
@@ -708,10 +705,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (zenGlanceController != null) {
             zenGlanceController.destroy();
         }
-        if (minimizedPreviewDismissAction != null) {
-            minimizedPreviewDismissAction.run();
-            minimizedPreviewDismissAction = null;
+        for (Runnable cleanup : new ArrayList<>(minimizedDismissCleanups)) {
+            cleanup.run();
         }
+        minimizedDismissCleanups.clear();
         onBackPressedCallback.remove();
         KissApplication.getApplication(this).getDataHandler().removeMainActivity(this);
         forwarderManager.onDestroy();
@@ -1633,40 +1630,86 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     }
 
     public void showMinimizedPreview(@NonNull String title, @NonNull Runnable onRestore, @Nullable Runnable onDismiss) {
-        if (minimizedPreviewDock == null || minimizedPreviewTitle == null) {
+        if (minimizedPreviewDock == null || minimizedPreviewStrip == null) {
             return;
         }
-        // Cleanly release any previous minimized session before replacing
-        if (minimizedPreviewDismissAction != null) {
-            Runnable prev = minimizedPreviewDismissAction;
-            minimizedPreviewDismissAction = null;
-            prev.run();
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(12 * density);
+        int padV = Math.round(5 * density);
+        int gap = Math.round(8 * density);
+
+        android.widget.LinearLayout chip = new android.widget.LinearLayout(this);
+        chip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        chip.setBackgroundResource(R.drawable.bg_proactive_chip);
+        chip.setPadding(padH, padV, Math.round(6 * density), padV);
+        android.widget.LinearLayout.LayoutParams chipLp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (minimizedPreviewStrip.getChildCount() > 0) {
+            chipLp.setMarginStart(gap);
         }
-        minimizedPreviewDismissAction = onDismiss;
-        minimizedPreviewTitle.setText(title);
-        minimizedPreviewDock.setOnClickListener(v -> {
+        chip.setLayoutParams(chipLp);
+
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        label.setMaxWidth(Math.round(135 * density));
+        label.setTextSize(12.5f);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setTextColor(UIColors.getPrimaryColor(this));
+        chip.addView(label);
+
+        ImageView close = new ImageView(this);
+        int closeSize = Math.round(24 * density);
+        android.widget.LinearLayout.LayoutParams closeLp = new android.widget.LinearLayout.LayoutParams(closeSize, closeSize);
+        closeLp.setMarginStart(Math.round(6 * density));
+        close.setLayoutParams(closeLp);
+        int closePad = Math.round(5 * density);
+        close.setPadding(closePad, closePad, closePad, closePad);
+        close.setImageResource(R.drawable.ic_close);
+        close.setColorFilter(0xAAFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+        chip.addView(close);
+
+        if (onDismiss != null) {
+            minimizedDismissCleanups.add(onDismiss);
+        }
+
+        Runnable removeChip = () -> {
+            android.view.ViewGroup root = findViewById(R.id.mainRoot);
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(root, prefs);
+            minimizedPreviewStrip.removeView(chip);
+            if (minimizedPreviewStrip.getChildCount() == 0) {
+                minimizedPreviewDock.setVisibility(View.GONE);
+            }
+        };
+
+        fr.neamar.kiss.ui.KineticMotion.attachPressCompression(chip, prefs);
+        chip.setOnClickListener(v -> {
             if (zenGlanceController != null) {
                 zenGlanceController.tickHaptic(v);
             }
-            minimizedPreviewDismissAction = null;
-            hideMinimizedPreview();
+            if (onDismiss != null) {
+                minimizedDismissCleanups.remove(onDismiss);
+            }
+            removeChip.run();
             onRestore.run();
         });
-        if (minimizedPreviewClose != null) {
-            minimizedPreviewClose.setOnClickListener(v -> {
-                if (zenGlanceController != null) {
-                    zenGlanceController.tickHaptic(v);
-                }
-                Runnable dismiss = minimizedPreviewDismissAction;
-                minimizedPreviewDismissAction = null;
-                hideMinimizedPreview();
-                if (dismiss != null) {
-                    dismiss.run();
-                }
-            });
-        }
+        close.setOnClickListener(v -> {
+            if (zenGlanceController != null) {
+                zenGlanceController.tickHaptic(v);
+            }
+            if (onDismiss != null) {
+                minimizedDismissCleanups.remove(onDismiss);
+                onDismiss.run();
+            }
+            removeChip.run();
+        });
+
         android.view.ViewGroup root = findViewById(R.id.mainRoot);
         fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(root, prefs);
+        minimizedPreviewStrip.addView(chip);
         minimizedPreviewDock.setVisibility(View.VISIBLE);
         minimizedPreviewDock.bringToFront();
     }
