@@ -66,7 +66,16 @@ public class MorphResultsFrame extends FrameLayout {
                 extraSiblingsPx += (h > 0 ? h : Math.round(48f * density));
             }
         }
-        int reservedPx = Math.round(88f * density) + extraSiblingsPx;
+        // Also reserve space for the Top Minimized Preview Dock when visible so results never collide with it
+        int topDockPx = 0;
+        View rootView = getRootView();
+        if (rootView != null) {
+            View dock = rootView.findViewById(fr.neamar.kiss.R.id.minimizedPreviewDock);
+            if (dock != null && dock.getVisibility() == View.VISIBLE) {
+                topDockPx = Math.round(68f * density);
+            }
+        }
+        int reservedPx = Math.round(88f * density) + extraSiblingsPx + topDockPx;
         int maxAvailable = Math.max(Math.round(110f * density), visibleH - reservedPx);
 
         float ratio = getUserHeightRatio();

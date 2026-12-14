@@ -2220,6 +2220,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 if (zen != null) {
                     zen.animate().alpha(1f).setDuration(140L).start();
                 }
+                if (listContainer != null) listContainer.requestLayout();
             }
         };
 
@@ -2254,6 +2255,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (zen != null) {
             zen.animate().alpha(0f).setDuration(140L).start();
         }
+        if (listContainer != null) listContainer.requestLayout();
     }
 
     public void hideMinimizedPreview() {
