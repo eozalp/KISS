@@ -148,6 +148,9 @@ public class ImportExportSettingsFragment extends BaseSettingsFragment {
             Iterator<String> keys = entries.keys();
             while (keys.hasNext()) {
                 String k = keys.next();
+                if ("widgets-conf".equals(k)) {
+                    continue; // Device-bound Android AppWidget IDs cannot transfer across devices
+                }
                 JSONObject item = entries.optJSONObject(k);
                 if (item == null) continue;
                 String t = item.optString("t", "");

@@ -212,6 +212,7 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
 
         this.results.clear();
         this.results.addAll(updatedResults);
+        this.spotlightOffsetFromBottom = 0;
         StringNormalizer.Result queryNormalized = StringNormalizer.normalizeWithResult(query, false);
 
         fuzzyScore = new FuzzyScore(queryNormalized.codePoints, true);

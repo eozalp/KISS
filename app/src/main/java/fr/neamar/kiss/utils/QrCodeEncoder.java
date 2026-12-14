@@ -318,6 +318,7 @@ public final class QrCodeEncoder {
         sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), false, () ->
                 shareBitmap(context, qrBmp, "kiss_qr.png"));
         sheet.dialog.setOnDismissListener(d -> {
+            qrView.setImageDrawable(null);
             if (!qrBmp.isRecycled()) {
                 qrBmp.recycle();
             }

@@ -843,8 +843,19 @@ class Widgets extends Forwarder {
     }
 
     public void onConfigurationChanged(Configuration newConfig) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            restoreWidgets();
+        if (widgetArea != null) {
+            widgetArea.post(() -> {
+                // Remove any temporary free-drag overlay cleanly and refit all widgets to new canvas width
+                for (int i = widgetArea.getChildCount() - 1; i >= 0; i--) {
+                    View child = widgetArea.getChildAt(i);
+                    if (child instanceof AppWidgetHostView) {
+                        AppWidgetHostView hv = (AppWidgetHostView) child;
+                        applyWidgetSpec(hv, getSpec(hv));
+                    } else {
+                        widgetArea.removeViewAt(i);
+                    }
+                }
+            });
         }
     }
 }

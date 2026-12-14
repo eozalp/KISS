@@ -722,6 +722,7 @@ public final class QuickLookSheet {
 
         sheet.dialog.setOnDismissListener(d -> {
             closed[0] = true;
+            pageView.setImageDrawable(null);
             WORKER.execute(() -> {
                 if (rendererHolder[0] != null) {
                     try { rendererHolder[0].close(); } catch (Exception ignored) {}
@@ -1044,16 +1045,22 @@ public final class QuickLookSheet {
         });
         back10.setOnClickListener(v -> {
             MediaPlayer mp = playerHolder[0];
-            if (mp != null) mp.seekTo(Math.max(0, mp.getCurrentPosition() - 10_000));
+            if (mp != null) {
+                try { mp.seekTo(Math.max(0, mp.getCurrentPosition() - 10_000)); } catch (IllegalStateException ignored) {}
+            }
         });
         fwd10.setOnClickListener(v -> {
             MediaPlayer mp = playerHolder[0];
-            if (mp != null) mp.seekTo(Math.min(mp.getDuration(), mp.getCurrentPosition() + 10_000));
+            if (mp != null) {
+                try { mp.seekTo(Math.min(mp.getDuration(), mp.getCurrentPosition() + 10_000)); } catch (IllegalStateException ignored) {}
+            }
         });
         scrubber.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
-                if (fromUser && playerHolder[0] != null) playerHolder[0].seekTo(p);
+                if (fromUser && playerHolder[0] != null) {
+                    try { playerHolder[0].seekTo(p); } catch (IllegalStateException ignored) {}
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar sb) {}
             @Override public void onStopTrackingTouch(SeekBar sb) {}
@@ -1162,6 +1169,7 @@ public final class QuickLookSheet {
 
         sheet.dialog.setOnDismissListener(d -> {
             closed[0] = true;
+            imgView.setImageDrawable(null);
             if (bmpHolder[0] != null && !bmpHolder[0].isRecycled()) {
                 bmpHolder[0].recycle();
             }
@@ -1370,13 +1378,43 @@ public final class QuickLookSheet {
 
         editToggle.setOnClickListener(v -> {
             if (!editing[0]) {
-                editing[0] = true;
-                textView.setVisibility(View.GONE);
-                editorView.setVisibility(View.VISIBLE);
-                editorView.setText(accumulated.toString());
-                editorView.requestFocus();
-                editToggle.setImageResource(R.drawable.ic_smart_save);
-                androidx.appcompat.widget.TooltipCompat.setTooltipText(editToggle, context.getString(R.string.peek_text_save));
+                if (file.length() > 512L * 1024L) {
+                    Toast.makeText(context, R.string.files_peek_unsupported, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Runnable openEditor = () -> {
+                    editing[0] = true;
+                    textView.setVisibility(View.GONE);
+                    moreBtn.setVisibility(View.GONE);
+                    editorView.setVisibility(View.VISIBLE);
+                    editorView.setText(accumulated.toString());
+                    editorView.requestFocus();
+                    editToggle.setImageResource(R.drawable.ic_smart_save);
+                    androidx.appcompat.widget.TooltipCompat.setTooltipText(editToggle, context.getString(R.string.peek_text_save));
+                };
+                if (offset[0] < file.length()) {
+                    // Load entire file first so saving can NEVER truncate unloaded chunks!
+                    WORKER.execute(() -> {
+                        try (java.io.FileInputStream fis = new java.io.FileInputStream(file)) {
+                            byte[] all = new byte[(int) file.length()];
+                            int pos = 0;
+                            while (pos < all.length) {
+                                int r = fis.read(all, pos, all.length - pos);
+                                if (r < 0) break;
+                                pos += r;
+                            }
+                            String full = new String(all, 0, pos, StandardCharsets.UTF_8);
+                            accumulated.setLength(0);
+                            accumulated.append(full);
+                            offset[0] = file.length();
+                            MAIN.post(openEditor);
+                        } catch (Exception e) {
+                            MAIN.post(() -> Toast.makeText(context, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show());
+                        }
+                    });
+                } else {
+                    openEditor.run();
+                }
             } else {
                 String updated = editorView.getText().toString();
                 WORKER.execute(() -> {

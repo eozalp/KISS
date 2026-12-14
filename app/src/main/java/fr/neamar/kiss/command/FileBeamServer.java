@@ -142,8 +142,10 @@ public final class FileBeamServer {
 
         int qrPx = Math.round(188 * density);
         Bitmap qrBmp = QrCodeEncoder.renderBitmap(url, qrPx);
+        final ImageView[] qrViewRef = new ImageView[1];
         if (qrBmp != null) {
             ImageView qrView = new ImageView(context);
+            qrViewRef[0] = qrView;
             LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(qrPx, qrPx);
             qrLp.bottomMargin = Math.round(12 * density);
             qrView.setLayoutParams(qrLp);
@@ -178,6 +180,7 @@ public final class FileBeamServer {
         });
         sheet.dialog.setOnDismissListener(d -> {
             server.stop();
+            if (qrViewRef[0] != null) qrViewRef[0].setImageDrawable(null);
             if (qrBmp != null && !qrBmp.isRecycled()) {
                 qrBmp.recycle();
             }

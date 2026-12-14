@@ -163,29 +163,39 @@ public class PackageControlResult extends Result<PackageControlPojo> {
             Toast.makeText(context, R.string.files_not_found, Toast.LENGTH_SHORT).show();
             return;
         }
+        final Context appCtx = context.getApplicationContext();
         String safeName = pojo.getName().replaceAll("[^a-zA-Z0-9._-]", "_")
                 + (pojo.versionName.isEmpty() ? "" : ("_" + pojo.versionName.replaceAll("[^a-zA-Z0-9._-]", "_")))
                 + ".apk";
-        java.io.File outFile = new java.io.File(context.getCacheDir(), safeName);
-        try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src));
-             java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile))) {
-            byte[] buf = new byte[16 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+        final java.io.File outFile = new java.io.File(appCtx.getCacheDir(), safeName);
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src));
+                 java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile))) {
+                byte[] buf = new byte[32 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        appCtx, appCtx.getPackageName() + ".fileprovider", outFile);
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("application/vnd.android.package-archive");
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(intent, appCtx.getString(R.string.pkg_menu_share_apk));
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                main.post(() -> {
+                    try {
+                        appCtx.startActivity(chooser);
+                    } catch (Exception e) {
+                        Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (Exception e) {
+                main.post(() -> Toast.makeText(appCtx, R.string.files_no_app, Toast.LENGTH_SHORT).show());
             }
-            Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                    context, context.getPackageName() + ".fileprovider", outFile);
-            Intent intent = new Intent(Intent.ACTION_SEND);
-            intent.setType("application/vnd.android.package-archive");
-            intent.putExtra(Intent.EXTRA_STREAM, uri);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            Intent chooser = Intent.createChooser(intent, context.getString(R.string.pkg_menu_share_apk));
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(chooser);
-        } catch (Exception e) {
-            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
-        }
+        }, "kiss-share-apk").start();
     }
 
     private void startSafely(@NonNull Context context, @NonNull Intent intent) {

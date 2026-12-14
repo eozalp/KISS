@@ -683,7 +683,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
 
         // We need to update the history in case an external event created new items
         // (for instance, installed a new app, got a phone call or simply clicked on a favorite)
-        updateSearchRecords(false, searchEditText.getText().toString());
+        if (!actionModeActive) {
+            updateSearchRecords(false, searchEditText.getText().toString());
+        }
 
         if (isViewingAllApps()) {
             displayKissBar(false);
@@ -1580,24 +1582,28 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (files.isEmpty()) return;
         java.io.File outDir = files.get(0).getParentFile();
         if (outDir == null) return;
-        java.io.File zipFile = new java.io.File(outDir, "archive_" + System.currentTimeMillis() + ".zip");
-        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
-                new java.io.BufferedOutputStream(new java.io.FileOutputStream(zipFile)))) {
-            byte[] buf = new byte[16 * 1024];
-            for (java.io.File f : files) {
-                zos.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
-                try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(f))) {
-                    int n;
-                    while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
-                }
-                zos.closeEntry();
-            }
-            KissApplication.getApplication(this).getDataHandler().reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
-            android.widget.Toast.makeText(this, getString(R.string.files_zipped_toast, zipFile.getName()), android.widget.Toast.LENGTH_SHORT).show();
-        } catch (java.io.IOException e) {
-            android.widget.Toast.makeText(this, R.string.files_transfer_failed, android.widget.Toast.LENGTH_SHORT).show();
-        }
+        final java.io.File zipFile = new java.io.File(outDir, "archive_" + System.currentTimeMillis() + ".zip");
         clearFileSelection();
+        new Thread(() -> {
+            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
+                    new java.io.BufferedOutputStream(new java.io.FileOutputStream(zipFile)))) {
+                byte[] buf = new byte[16 * 1024];
+                for (java.io.File f : files) {
+                    zos.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                    try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(f))) {
+                        int n;
+                        while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
+                    }
+                    zos.closeEntry();
+                }
+                runOnUiThread(() -> {
+                    KissApplication.getApplication(MainActivity.this).getDataHandler().reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
+                    android.widget.Toast.makeText(MainActivity.this, getString(R.string.files_zipped_toast, zipFile.getName()), android.widget.Toast.LENGTH_SHORT).show();
+                });
+            } catch (java.io.IOException e) {
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, R.string.files_transfer_failed, android.widget.Toast.LENGTH_SHORT).show());
+            }
+        }, "kiss-batch-zip").start();
     }
 
     private void batchMoveFiles() {
@@ -1618,8 +1624,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     int moved = 0;
                     for (String p : new ArrayList<>(selectedFilePaths)) {
                         java.io.File src = new java.io.File(p);
+                        if (!src.exists()) continue;
                         java.io.File dst = new java.io.File(dstDir, src.getName());
-                        if (src.exists() && !src.equals(dst) && src.renameTo(dst)) {
+                        if (dst.exists() && !src.equals(dst)) {
+                            dst = new java.io.File(dstDir, System.currentTimeMillis() + "_" + src.getName());
+                        }
+                        if (!src.equals(dst) && src.renameTo(dst)) {
                             moved++;
                         }
                     }
