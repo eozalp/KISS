@@ -485,8 +485,12 @@ class Widgets extends Forwarder {
             });
             alignRow.addView(pill);
         }
-        android.widget.TextView dragPill = makeStudioMiniPill(mainActivity.getString(R.string.widget_studio_free_drag), true);
-        ((LinearLayout.LayoutParams) dragPill.getLayoutParams()).setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+        android.widget.ImageView dragPill = fr.neamar.kiss.ui.QuickLookSheet.makeMiniIconButton(
+                mainActivity, R.drawable.ic_smart_drag, mainActivity.getString(R.string.widget_studio_free_drag));
+        LinearLayout.LayoutParams dragLp = new LinearLayout.LayoutParams(
+                DrawableUtils.dpToPx(mainActivity, 36), DrawableUtils.dpToPx(mainActivity, 36));
+        dragLp.setMarginStart(DrawableUtils.dpToPx(mainActivity, 6));
+        dragPill.setLayoutParams(dragLp);
         dragPill.setOnClickListener(v -> {
             sheet.dialog.dismiss();
             enterFreeDragMode(hostView);
@@ -496,18 +500,18 @@ class Widgets extends Forwarder {
 
         sheet.body.addView(container);
 
-        // Bottom Action Dock
-        sheet.addActionPill(mainActivity.getString(R.string.widget_studio_add), true, () -> {
+        // Bottom Smart-Icon Action Dock
+        sheet.addActionIcon(R.drawable.ic_smart_add, mainActivity.getString(R.string.widget_studio_add), true, () -> {
             sheet.dialog.dismiss();
             requestAppWidgetPicked.launch(new Intent(mainActivity, PickAppWidgetActivity.class));
         });
         if (isReconfigurable(info)) {
-            sheet.addActionPill(mainActivity.getString(R.string.menu_widget_settings), false, () -> {
+            sheet.addActionIcon(R.drawable.ic_smart_settings, mainActivity.getString(R.string.menu_widget_settings), false, () -> {
                 sheet.dialog.dismiss();
                 reConfigureAppWidget(hostView.getAppWidgetId());
             });
         }
-        sheet.addActionPill(mainActivity.getString(R.string.menu_widget_remove), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_delete, mainActivity.getString(R.string.menu_widget_remove), false, () -> {
             sheet.dialog.dismiss();
             ViewGroup p = (ViewGroup) hostView.getParent();
             if (p != null) {
@@ -595,16 +599,12 @@ class Widgets extends Forwarder {
         };
         syncOverlay.run();
 
-        // Floating Done pill at top-right of overlay
-        TextView doneBtn = new TextView(mainActivity);
-        doneBtn.setText(R.string.widget_studio_done);
-        doneBtn.setTextColor(0xFFFFFFFF);
-        doneBtn.setTextSize(12f);
-        doneBtn.setBackgroundResource(R.drawable.bg_glass_action_pill);
-        doneBtn.setPadding(Math.round(12 * density), Math.round(5 * density), Math.round(12 * density), Math.round(5 * density));
+        // Floating Done icon at top-right of overlay
+        android.widget.ImageView doneBtn = fr.neamar.kiss.ui.QuickLookSheet.makeMiniIconButton(
+                mainActivity, R.drawable.ic_check, mainActivity.getString(R.string.widget_studio_done));
+        int btnSz = Math.round(32 * density);
         FrameLayout.LayoutParams doneLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP | android.view.Gravity.END);
+                btnSz, btnSz, android.view.Gravity.TOP | android.view.Gravity.END);
         int m = Math.round(6 * density);
         doneLp.setMargins(m, m, m, m);
         doneBtn.setLayoutParams(doneLp);

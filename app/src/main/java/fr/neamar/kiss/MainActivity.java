@@ -1544,10 +1544,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     proactiveIcon.setImageResource(suggestion.iconRes);
                     proactiveTitle.setText(suggestion.title);
                     proactiveAction.setText(suggestion.actionLabel);
-                    TextView secondaryBtn = findViewById(R.id.proactiveSecondaryAction);
+                    View secondaryBtn = findViewById(R.id.proactiveSecondaryAction);
                     if (secondaryBtn != null) {
                         if (suggestion.secondaryLabel != null && suggestion.onSecondaryAction != null) {
-                            secondaryBtn.setText(suggestion.secondaryLabel);
+                            androidx.appcompat.widget.TooltipCompat.setTooltipText(secondaryBtn, suggestion.secondaryLabel);
                             secondaryBtn.setVisibility(View.VISIBLE);
                             secondaryBtn.setOnClickListener(v -> {
                                 if (zenGlanceController != null) {

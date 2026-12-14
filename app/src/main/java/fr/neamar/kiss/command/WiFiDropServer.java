@@ -133,11 +133,11 @@ public final class WiFiDropServer {
         sheet.body.addView(container);
         sheet.enableLiveMinimize();
 
-        sheet.addActionPill(context.getString(R.string.files_beam_copy_url), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_copy, context.getString(R.string.files_beam_copy_url), true, () -> {
             ClipboardUtils.setClipboard(context, url);
             Toast.makeText(context, R.string.files_beam_copied, Toast.LENGTH_SHORT).show();
         });
-        sheet.addActionPill(context.getString(R.string.drop_push_clip), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_bolt, context.getString(R.string.drop_push_clip), false, () -> {
             String clip = ClipboardUtils.getClipboardText(context);
             server.phoneTextBridge = clip != null ? clip : "";
             Toast.makeText(context, R.string.drop_clip_pushed, Toast.LENGTH_SHORT).show();

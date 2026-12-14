@@ -311,11 +311,12 @@ public final class QrCodeEncoder {
         sheet.body.addView(container);
         sheet.enableLiveMinimize();
 
-        sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), true, () -> {
             ClipboardUtils.setClipboard(context, trimmed);
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
         });
-        sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> shareBitmap(context, qrBmp, "kiss_qr.png"));
+        sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), false, () ->
+                shareBitmap(context, qrBmp, "kiss_qr.png"));
         sheet.dialog.setOnDismissListener(d -> {
             if (!qrBmp.isRecycled()) {
                 qrBmp.recycle();

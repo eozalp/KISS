@@ -172,13 +172,9 @@ public final class FileBeamServer {
         sheet.body.addView(container);
         sheet.enableLiveMinimize();
 
-        sheet.addActionPill(context.getString(R.string.files_beam_copy_url), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_copy, context.getString(R.string.files_beam_copy_url), true, () -> {
             ClipboardUtils.setClipboard(context, url);
             Toast.makeText(context, R.string.files_beam_copied, Toast.LENGTH_SHORT).show();
-        });
-        sheet.addActionPill(context.getString(android.R.string.cancel), false, () -> {
-            server.stop();
-            sheet.dialog.dismiss();
         });
         sheet.dialog.setOnDismissListener(d -> {
             server.stop();

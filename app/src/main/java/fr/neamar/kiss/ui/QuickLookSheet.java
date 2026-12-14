@@ -95,8 +95,8 @@ public final class QuickLookSheet {
         private final View handleView;
         private final View headerView;
         private final View windowBar;
-        private final TextView minimizeBtn;
-        private final TextView fullscreenBtn;
+        private final ImageView minimizeBtn;
+        private final ImageView fullscreenBtn;
         private final Context context;
         private final SharedPreferences prefs;
         private boolean isFullscreen = false;
@@ -134,6 +134,9 @@ public final class QuickLookSheet {
                 subtitleView.setText(subtitle);
             }
             closeBtn.setOnClickListener(v -> dialog.dismiss());
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(closeBtn, context.getString(android.R.string.cancel));
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(minimizeBtn, context.getString(R.string.files_peek_minimize));
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(fullscreenBtn, context.getString(R.string.files_peek_fullscreen));
             KineticMotion.attachPressCompression(closeBtn, prefs);
             KineticMotion.attachPressCompression(minimizeBtn, prefs);
             KineticMotion.attachPressCompression(fullscreenBtn, prefs);
@@ -249,43 +252,48 @@ public final class QuickLookSheet {
             int padBottom = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 20);
             root.setPadding(padH, padTop, padH, padBottom);
 
-            fullscreenBtn.setText(isFullscreen
-                    ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen);
+            fullscreenBtn.setImageResource(isFullscreen
+                    ? R.drawable.ic_smart_compact : R.drawable.ic_smart_fullscreen);
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(fullscreenBtn, context.getString(
+                    isFullscreen ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen));
         }
 
-        public void addActionPill(@NonNull String label, boolean primary, @NonNull Runnable onClick) {
-            TextView pill = new TextView(context);
-            pill.setText(label);
-            pill.setGravity(Gravity.CENTER);
-            pill.setSingleLine(true);
-            pill.setTextSize(13f);
-            pill.setTypeface(Typeface.DEFAULT_BOLD);
-            int padH = dp(context, 12);
-            int padV = dp(context, 10);
-            pill.setPadding(padH, padV, padH, padV);
+        public void addActionIcon(
+                @androidx.annotation.DrawableRes int iconRes,
+                @NonNull String tooltip,
+                boolean primary,
+                @NonNull Runnable onClick) {
+            ImageView btn = new ImageView(context);
+            btn.setImageResource(iconRes);
+            btn.setContentDescription(tooltip);
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(btn, tooltip);
+            btn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            int size = dp(context, 40);
+            int pad = dp(context, 10);
+            btn.setPadding(pad, pad, pad, pad);
 
             if (primary) {
                 int accent = UIColors.getPrimaryColor(context);
                 GradientDrawable bg = new GradientDrawable();
                 bg.setShape(GradientDrawable.RECTANGLE);
-                bg.setColor(ColorUtils.setAlphaComponent(accent, 52));
-                bg.setStroke(dp(context, 1), ColorUtils.setAlphaComponent(accent, 130));
+                bg.setColor(ColorUtils.setAlphaComponent(accent, 56));
+                bg.setStroke(dp(context, 1), ColorUtils.setAlphaComponent(accent, 140));
                 bg.setCornerRadius(dp(context, 20));
-                pill.setBackground(bg);
-                pill.setTextColor(0xF5FFFFFF);
+                btn.setBackground(bg);
+                btn.setColorFilter(0xF5FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
             } else {
-                pill.setBackgroundResource(R.drawable.bg_glass_action_pill);
-                pill.setTextColor(0xE0FFFFFF);
+                btn.setBackgroundResource(R.drawable.bg_glass_action_pill);
+                btn.setColorFilter(0xE0FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
             }
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
             if (actions.getChildCount() > 0) {
                 lp.setMarginStart(dp(context, 8));
             }
-            pill.setLayoutParams(lp);
-            KineticMotion.attachPressCompression(pill, prefs);
-            pill.setOnClickListener(v -> onClick.run());
-            actions.addView(pill);
+            btn.setLayoutParams(lp);
+            KineticMotion.attachPressCompression(btn, prefs);
+            btn.setOnClickListener(v -> onClick.run());
+            actions.addView(btn);
         }
 
         public void show() {
@@ -348,14 +356,14 @@ public final class QuickLookSheet {
         sheet.body.addView(wrap);
         sheet.enableLiveMinimize();
 
-        sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), true, () -> {
             ClipboardUtils.setClipboard(context, bodyText);
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
             sheet.dialog.dismiss();
         });
-        sheet.addActionPill(context.getString(R.string.peek_pipe_short), false, () ->
+        sheet.addActionIcon(R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title), false, () ->
                 QuickLookTools.showActionPipeDialog(context, bodyText));
-        sheet.addActionPill(context.getString(R.string.files_peek_pin), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_shortcut_pin, context.getString(R.string.files_peek_pin), false, () -> {
             String firstLine = bodyText.split("\\r?\\n")[0].trim();
             if (firstLine.length() > 72) {
                 firstLine = firstLine.substring(0, 72) + "…";
@@ -366,7 +374,7 @@ public final class QuickLookSheet {
             sheet.dialog.dismiss();
         });
         if (onShare != null) {
-            sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+            sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), false, () -> {
                 sheet.dialog.dismiss();
                 onShare.run();
             });
@@ -465,11 +473,11 @@ public final class QuickLookSheet {
         final int[] currentPage = new int[]{0};
         final boolean[] closed = new boolean[]{false};
 
-        sheet.addActionPill(context.getString(R.string.files_peek_open), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_open, context.getString(R.string.files_peek_open), true, () -> {
             sheet.dialog.dismiss();
             onOpen.run();
         });
-        sheet.addActionPill(context.getString(R.string.peek_pdf_share_page), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_file_image, context.getString(R.string.peek_pdf_share_page), false, () -> {
             Bitmap pageBmp = bitmapHolder[0];
             if (pageBmp != null && !pageBmp.isRecycled()) {
                 QuickLookTools.shareBitmapFile(context, pageBmp,
@@ -477,11 +485,11 @@ public final class QuickLookSheet {
                         Bitmap.CompressFormat.PNG, 100, "image/png");
             }
         });
-        sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), false, () -> {
             sheet.dialog.dismiss();
             onShare.run();
         });
-        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam), false, () -> {
             sheet.dialog.dismiss();
             FileBeamServer.showBeamDialog(context, file, mimeType);
         });
@@ -619,9 +627,8 @@ public final class QuickLookSheet {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         muteLp.setMarginStart(dp(context, 8));
         muteBtn.setLayoutParams(muteLp);
-        TextView snapBtn = makeMiniControlPill(context, context.getString(R.string.peek_video_snap));
-        LinearLayout.LayoutParams snapLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ImageView snapBtn = makeMiniIconButton(context, R.drawable.ic_smart_snap, context.getString(R.string.peek_video_snap));
+        LinearLayout.LayoutParams snapLp = new LinearLayout.LayoutParams(dp(context, 34), dp(context, 34));
         snapLp.setMarginStart(dp(context, 8));
         snapBtn.setLayoutParams(snapLp);
         TextView timeView = new TextView(context);
@@ -929,24 +936,21 @@ public final class QuickLookSheet {
         final Bitmap[] bmpHolder = new Bitmap[1];
         final boolean[] closed = new boolean[]{false};
 
-        // Compact Image Studio Strip: Rotate · Crop · Shrink · Wallpaper
+        // Compact Image Studio Icon Strip: Rotate · Crop · Shrink · Wallpaper
         LinearLayout toolsRow = new LinearLayout(context);
         toolsRow.setOrientation(LinearLayout.HORIZONTAL);
         toolsRow.setGravity(Gravity.CENTER);
         toolsRow.setPadding(0, dp(context, 10), 0, 0);
 
-        TextView rotateBtn = makeMiniControlPill(context, context.getString(R.string.peek_img_rotate));
-        TextView cropBtn = makeMiniControlPill(context, context.getString(R.string.peek_img_crop));
-        TextView shrinkBtn = makeMiniControlPill(context, context.getString(R.string.peek_img_shrink));
-        TextView wallBtn = makeMiniControlPill(context, context.getString(R.string.files_peek_wallpaper_short));
-        TextView[] toolBtns = new TextView[]{rotateBtn, cropBtn, shrinkBtn, wallBtn};
+        ImageView rotateBtn = makeMiniIconButton(context, R.drawable.ic_smart_rotate, context.getString(R.string.peek_img_rotate));
+        ImageView cropBtn = makeMiniIconButton(context, R.drawable.ic_smart_crop, context.getString(R.string.peek_img_crop));
+        ImageView shrinkBtn = makeMiniIconButton(context, R.drawable.ic_smart_shrink, context.getString(R.string.peek_img_shrink));
+        ImageView wallBtn = makeMiniIconButton(context, R.drawable.ic_smart_wallpaper, context.getString(R.string.files_peek_wallpaper_short));
+        ImageView[] toolBtns = new ImageView[]{rotateBtn, cropBtn, shrinkBtn, wallBtn};
         for (int i = 0; i < toolBtns.length; i++) {
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) tlp.setMarginStart(dp(context, 6));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(context, 36), dp(context, 36));
+            if (i > 0) tlp.setMarginStart(dp(context, 10));
             toolBtns[i].setLayoutParams(tlp);
-            toolBtns[i].setPadding(dp(context, 11), dp(context, 6), dp(context, 11), dp(context, 6));
-            toolBtns[i].setTextSize(12f);
             toolsRow.addView(toolBtns[i]);
         }
         wrap.addView(toolsRow);
@@ -1044,20 +1048,16 @@ public final class QuickLookSheet {
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // Top mini toolbar: Find inside file + Quick Edit & Save
+        // Top mini icon toolbar: Find inside file + Quick Edit & Save
         LinearLayout topTools = new LinearLayout(context);
         topTools.setOrientation(LinearLayout.HORIZONTAL);
         topTools.setGravity(Gravity.END);
         topTools.setPadding(0, 0, 0, dp(context, 8));
 
-        TextView findToggle = makeMiniControlPill(context, context.getString(R.string.peek_text_find));
-        findToggle.setTextSize(12f);
-        findToggle.setPadding(dp(context, 12), dp(context, 5), dp(context, 12), dp(context, 5));
-        TextView editToggle = makeMiniControlPill(context, context.getString(R.string.peek_text_edit));
-        editToggle.setTextSize(12f);
-        editToggle.setPadding(dp(context, 12), dp(context, 5), dp(context, 12), dp(context, 5));
-        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ImageView findToggle = makeMiniIconButton(context, R.drawable.ic_search, context.getString(R.string.peek_text_find));
+        findToggle.setLayoutParams(new LinearLayout.LayoutParams(dp(context, 34), dp(context, 34)));
+        ImageView editToggle = makeMiniIconButton(context, R.drawable.ic_smart_edit, context.getString(R.string.peek_text_edit));
+        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(dp(context, 34), dp(context, 34));
         editLp.setMarginStart(dp(context, 8));
         editToggle.setLayoutParams(editLp);
         topTools.addView(findToggle);
@@ -1213,7 +1213,8 @@ public final class QuickLookSheet {
                 editorView.setVisibility(View.VISIBLE);
                 editorView.setText(accumulated.toString());
                 editorView.requestFocus();
-                editToggle.setText(R.string.peek_text_save);
+                editToggle.setImageResource(R.drawable.ic_smart_save);
+                androidx.appcompat.widget.TooltipCompat.setTooltipText(editToggle, context.getString(R.string.peek_text_save));
             } else {
                 String updated = editorView.getText().toString();
                 WORKER.execute(() -> {
@@ -1227,7 +1228,8 @@ public final class QuickLookSheet {
                             editorView.setVisibility(View.GONE);
                             textView.setVisibility(View.VISIBLE);
                             textView.setText(updated);
-                            editToggle.setText(R.string.peek_text_edit);
+                            editToggle.setImageResource(R.drawable.ic_smart_edit);
+                            androidx.appcompat.widget.TooltipCompat.setTooltipText(editToggle, context.getString(R.string.peek_text_edit));
                             Toast.makeText(context, R.string.peek_text_saved, Toast.LENGTH_SHORT).show();
                         });
                     } catch (Exception e) {
@@ -1262,17 +1264,17 @@ public final class QuickLookSheet {
 
         moreBtn.setOnClickListener(v -> loadChunk.run());
 
-        sheet.addActionPill(context.getString(R.string.files_peek_copy), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), true, () -> {
             ClipboardUtils.setClipboard(context, accumulated.toString());
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
         });
-        sheet.addActionPill(context.getString(R.string.peek_pipe_short), false, () ->
+        sheet.addActionIcon(R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title), false, () ->
                 QuickLookTools.showActionPipeDialog(context, accumulated.toString()));
-        sheet.addActionPill(context.getString(R.string.files_peek_open), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_open, context.getString(R.string.files_peek_open), false, () -> {
             sheet.dialog.dismiss();
             onOpen.run();
         });
-        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam), false, () -> {
             sheet.dialog.dismiss();
             FileBeamServer.showBeamDialog(context, file, mimeType);
         });
@@ -1522,18 +1524,36 @@ public final class QuickLookSheet {
             @NonNull String mimeType,
             @NonNull Runnable onOpen,
             @NonNull Runnable onShare) {
-        sheet.addActionPill(context.getString(R.string.files_peek_open), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_open, context.getString(R.string.files_peek_open), true, () -> {
             sheet.dialog.dismiss();
             onOpen.run();
         });
-        sheet.addActionPill(context.getString(R.string.files_menu_share), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), false, () -> {
             sheet.dialog.dismiss();
             onShare.run();
         });
-        sheet.addActionPill(context.getString(R.string.files_peek_beam_short), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam), false, () -> {
             sheet.dialog.dismiss();
             FileBeamServer.showBeamDialog(context, file, mimeType);
         });
+    }
+
+    @NonNull
+    public static ImageView makeMiniIconButton(
+            @NonNull Context context,
+            @androidx.annotation.DrawableRes int iconRes,
+            @NonNull String tooltip) {
+        ImageView btn = new ImageView(context);
+        btn.setImageResource(iconRes);
+        btn.setContentDescription(tooltip);
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(btn, tooltip);
+        btn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        btn.setColorFilter(0xE8FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+        btn.setBackgroundResource(R.drawable.bg_glass_action_pill);
+        int p = dp(context, 8);
+        btn.setPadding(p, p, p, p);
+        KineticMotion.attachPressCompression(btn, PreferenceManager.getDefaultSharedPreferences(context));
+        return btn;
     }
 
     @NonNull

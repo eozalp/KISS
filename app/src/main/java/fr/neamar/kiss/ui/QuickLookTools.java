@@ -118,12 +118,14 @@ public final class QuickLookTools {
      */
     @Nullable
     public static View buildSmartPillsRow(@NonNull Context context, @NonNull String title, @NonNull String body) {
-        List<String> labels = new ArrayList<>();
+        List<Integer> icons = new ArrayList<>();
+        List<String> tooltips = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
         String otp = OtpExtractor.extract(title, body);
         if (otp != null) {
-            labels.add(context.getString(R.string.peek_smart_copy_code, otp));
+            icons.add(R.drawable.ic_smart_copy);
+            tooltips.add(context.getString(R.string.peek_smart_copy_code, otp));
             actions.add(() -> {
                 ClipboardUtils.setClipboard(context, otp);
                 Toast.makeText(context, context.getString(R.string.messages_otp_copied, otp), Toast.LENGTH_SHORT).show();
@@ -134,7 +136,8 @@ public final class QuickLookTools {
         if (urlM.find()) {
             final String url = urlM.group(1);
             if (url != null) {
-                labels.add(context.getString(R.string.peek_smart_open_link));
+                icons.add(R.drawable.ic_public);
+                tooltips.add(context.getString(R.string.peek_smart_open_link));
                 actions.add(() -> {
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
@@ -144,7 +147,8 @@ public final class QuickLookTools {
                         Toast.makeText(context, R.string.application_not_found, Toast.LENGTH_SHORT).show();
                     }
                 });
-                labels.add(context.getString(R.string.qr_short_label));
+                icons.add(R.drawable.ic_smart_qr);
+                tooltips.add(context.getString(R.string.qr_link_title));
                 actions.add(() -> QrCodeEncoder.showQrSheet(context, context.getString(R.string.qr_link_title), url));
             }
         }
@@ -155,7 +159,8 @@ public final class QuickLookTools {
             if (rawIban != null) {
                 final String cleanIban = rawIban.replaceAll("[\\s-]", "");
                 if (cleanIban.length() >= 15 && cleanIban.length() <= 34) {
-                    labels.add(context.getString(R.string.peek_smart_copy_iban));
+                    icons.add(R.drawable.ic_smart_copy);
+                    tooltips.add(context.getString(R.string.peek_smart_copy_iban));
                     actions.add(() -> {
                         ClipboardUtils.setClipboard(context, cleanIban);
                         Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
@@ -170,7 +175,8 @@ public final class QuickLookTools {
             if (rawPhone != null) {
                 final String digits = rawPhone.replaceAll("[^\\d+]", "");
                 if (digits.length() >= 10 && digits.length() <= 15 && (otp == null || !digits.equals(otp))) {
-                    labels.add(context.getString(R.string.peek_smart_call));
+                    icons.add(R.drawable.ic_phone);
+                    tooltips.add(context.getString(R.string.peek_smart_call));
                     actions.add(() -> {
                         try {
                             Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(digits)));
@@ -184,7 +190,7 @@ public final class QuickLookTools {
             }
         }
 
-        if (labels.isEmpty()) {
+        if (icons.isEmpty()) {
             return null;
         }
 
@@ -199,21 +205,15 @@ public final class QuickLookTools {
 
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < labels.size(); i++) {
+        int sz = Math.round(34 * d);
+        for (int i = 0; i < icons.size(); i++) {
             final Runnable act = actions.get(i);
-            TextView pill = new TextView(context);
-            pill.setText(labels.get(i));
-            pill.setTextSize(12f);
-            pill.setTextColor(0xF0FFFFFF);
-            pill.setBackgroundResource(R.drawable.bg_glass_action_pill);
-            pill.setPadding(Math.round(12 * d), Math.round(6 * d), Math.round(12 * d), Math.round(6 * d));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ImageView btn = QuickLookSheet.makeMiniIconButton(context, icons.get(i), tooltips.get(i));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sz, sz);
             if (i > 0) lp.setMarginStart(Math.round(8 * d));
-            pill.setLayoutParams(lp);
-            KineticMotion.attachPressCompression(pill, PreferenceManager.getDefaultSharedPreferences(context));
-            pill.setOnClickListener(v -> act.run());
-            row.addView(pill);
+            btn.setLayoutParams(lp);
+            btn.setOnClickListener(v -> act.run());
+            row.addView(btn);
         }
         hsv.addView(row);
         return hsv;
@@ -383,7 +383,7 @@ public final class QuickLookTools {
         wrap.addView(ratios);
         sheet.body.addView(wrap);
 
-        sheet.addActionPill(context.getString(R.string.files_menu_share), true, () -> {
+        sheet.addActionIcon(R.drawable.ic_action_share, context.getString(R.string.files_menu_share), true, () -> {
             Bitmap cropped = cropFromImageView(source, img, cropView.getCropRect());
             if (cropped != null) {
                 shareBitmapFile(context, cropped, "crop_" + System.currentTimeMillis() + ".jpg",
@@ -392,7 +392,7 @@ public final class QuickLookTools {
                 sheet.dialog.dismiss();
             }
         });
-        sheet.addActionPill(context.getString(R.string.peek_crop_save), false, () -> {
+        sheet.addActionIcon(R.drawable.ic_smart_save, context.getString(R.string.peek_crop_save), false, () -> {
             Bitmap cropped = cropFromImageView(source, img, cropView.getCropRect());
             if (cropped != null) {
                 saveAndShareVideoSnapshot(context, cropped, baseName);
