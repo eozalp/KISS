@@ -364,40 +364,30 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             });
         }
 
-        // Display empty list view when having no results
+        // Morph the single Living Glass Vessel seamlessly as results appear, narrow, or dissolve
         this.adapter.registerDataSetObserver(new DataSetObserver() {
             @Override
             public void onChanged() {
                 super.onChanged();
                 if (adapter.isEmpty()) {
-                    // Display subtle empty whisper only when proactive chip isn't already occupying the space
-                    listContainer.setVisibility(View.GONE);
-                    boolean showEmpty = proactiveContextBar == null || proactiveContextBar.getVisibility() != View.VISIBLE;
-                    emptyListView.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+                    if (listContainer.getVisibility() == View.VISIBLE) {
+                        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+                        listContainer.setVisibility(View.GONE);
+                        updateVesselDivider();
+                    }
+                    emptyListView.setVisibility(View.GONE);
                 } else {
-                    // Otherwise, display results with crisp ink-drop entrance
-                    boolean wasHidden = listContainer.getVisibility() != View.VISIBLE;
-                    listContainer.setVisibility(View.VISIBLE);
-                    if (wasHidden) {
-                        long dur = fr.neamar.kiss.ui.KineticMotion.duration(MainActivity.this, prefs, 150L);
-                        listContainer.animate().cancel();
+                    if (listContainer.getVisibility() != View.VISIBLE) {
+                        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+                        listContainer.setVisibility(View.VISIBLE);
+                        listContainer.setAlpha(1f);
                         listContainer.setTranslationY(0f);
-                        if (dur > 0L) {
-                            listContainer.setAlpha(0f);
-                            listContainer.animate()
-                                    .alpha(1f)
-                                    .setDuration(dur)
-                                    .setInterpolator(fr.neamar.kiss.ui.KineticMotion.MORPH_EASE)
-                                    .start();
-                        } else {
-                            listContainer.setAlpha(1f);
-                        }
+                        updateVesselDivider();
                     }
                     emptyListView.setVisibility(View.GONE);
                 }
 
                 forwarderManager.onDataSetChanged();
-
             }
         });
 
@@ -1116,7 +1106,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (vesselDivider == null) {
             return;
         }
-        boolean expanded = (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE)
+        boolean expanded = (listContainer != null && listContainer.getVisibility() == View.VISIBLE)
+                || (favoritesBar != null && favoritesBar.getVisibility() == View.VISIBLE)
+                || (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE)
                 || (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE)
                 || (instantAnswerRow != null && instantAnswerRow.getVisibility() == View.VISIBLE);
         vesselDivider.setVisibility(expanded ? View.VISIBLE : View.GONE);
@@ -1581,10 +1573,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     }
 
     public void setFavoritesBarVisible(boolean isVisible) {
-        if (isVisible && (favoritesBar.getAdapter() == null || favoritesBar.getAdapter().getItemCount() > 0)) {
-            favoritesBar.setVisibility(View.VISIBLE);
-        } else {
-            favoritesBar.setVisibility(View.GONE);
+        int nextVis = (isVisible && (favoritesBar.getAdapter() == null || favoritesBar.getAdapter().getItemCount() > 0))
+                ? View.VISIBLE : View.GONE;
+        if (favoritesBar.getVisibility() != nextVis) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            favoritesBar.setVisibility(nextVis);
+            updateVesselDivider();
         }
     }
 

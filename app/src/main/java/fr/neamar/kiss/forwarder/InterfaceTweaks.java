@@ -284,18 +284,11 @@ public class InterfaceTweaks extends Forwarder {
     private void applyRoundedCorners(MainActivity mainActivity) {
         if (prefs.getBoolean("pref-rounded-bars", true)) {
             mainActivity.kissBar.setBackgroundResource(R.drawable.rounded_kiss_bar);
-            mainActivity.findViewById(R.id.externalFavoriteBar).setBackgroundResource(R.drawable.rounded_search_bar);
             View vessel = mainActivity.findViewById(R.id.livingGlassVessel);
             if (vessel != null) {
                 vessel.setBackgroundResource(R.drawable.bg_living_vessel);
+                vessel.setClipToOutline(true);
             }
-        }
-
-        if (prefs.getBoolean("pref-rounded-list", true)) {
-            mainActivity.findViewById(R.id.resultLayout).setBackgroundResource(R.drawable.rounded_result_layout);
-            mainActivity.findViewById(R.id.main_empty).setBackgroundResource(R.drawable.rounded_result_layout);
-            // clip list content to rounded corners
-            mainActivity.listContainer.setClipToOutline(true);
         }
     }
 

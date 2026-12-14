@@ -257,8 +257,6 @@ public final class ZenGlanceController {
         }
         int edgePx = dp(edgeDp);
         applyHorizontalMargins(root.findViewById(R.id.livingGlassVessel), edgePx);
-        applyHorizontalMargins(root.findViewById(R.id.externalFavoriteBar), edgePx);
-        applyHorizontalMargins(root.findViewById(R.id.resultLayout), edgePx);
         applyHorizontalMargins(root.findViewById(R.id.widgetScroll), edgePx);
         applyHorizontalMargins(container, edgePx + dp(6));
 
@@ -351,7 +349,6 @@ public final class ZenGlanceController {
             return;
         }
         int pillBg;
-        int sheetBg;
         int hairline;
         int ink;
         int hintInk;
@@ -359,7 +356,6 @@ public final class ZenGlanceController {
         switch (palette) {
             case "warm-paper":
                 pillBg = 0xEEF5F4F0;
-                sheetBg = 0xF4F5F4F0;
                 hairline = 0x1A000000;
                 ink = 0xFF1B1E23;
                 hintInk = 0x8C1B1E23;
@@ -367,7 +363,6 @@ public final class ZenGlanceController {
                 break;
             case "dusk-sand":
                 pillBg = 0xDC171412;
-                sheetBg = 0xE6171412;
                 hairline = 0x1CEFE8DF;
                 ink = 0xFFEFE8DF;
                 hintInk = 0x8CEFE8DF;
@@ -375,7 +370,6 @@ public final class ZenGlanceController {
                 break;
             case "pure-oled":
                 pillBg = 0xEB0C0F14;
-                sheetBg = 0xF5000000;
                 hairline = 0x1EFFFFFF;
                 ink = 0xFFEAEFF5;
                 hintInk = 0x8CEAEFF5;
@@ -384,7 +378,6 @@ public final class ZenGlanceController {
             case "obsidian-glass":
             default:
                 pillBg = 0xD611151B;
-                sheetBg = 0xE011151B;
                 hairline = 0x22FFFFFF;
                 ink = 0xFFEDF1F7;
                 hintInk = 0x8CEDF1F7;
@@ -396,11 +389,6 @@ public final class ZenGlanceController {
         if (vessel != null) {
             vessel.setBackground(makeGlassDrawable(pillBg, hairline, dp(26)));
             vessel.setClipToOutline(true);
-        }
-        View resultsLayout = root.findViewById(R.id.resultLayout);
-        if (resultsLayout != null) {
-            resultsLayout.setBackground(makeGlassDrawable(sheetBg, hairline, dp(24)));
-            resultsLayout.setClipToOutline(true);
         }
         if (whisperBanner != null) {
             whisperBanner.setBackground(makeGlassDrawable(pillBg, hairline, dp(20)));
