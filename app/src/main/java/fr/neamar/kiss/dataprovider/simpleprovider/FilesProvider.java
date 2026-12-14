@@ -19,6 +19,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -264,9 +266,10 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             return;
         }
 
-        // Order-independent multi-word AND fuzzy search across indexed files
-        MultiTokenMatcher matcher = new MultiTokenMatcher(searchPart);
-        if (matcher.isEmpty()) {
+        // Smart Regex / Glob OR order-independent multi-word AND fuzzy search across indexed files
+        Pattern regexPattern = compileSmartRegex(searchPart);
+        MultiTokenMatcher matcher = regexPattern == null ? new MultiTokenMatcher(searchPart) : null;
+        if (regexPattern == null && matcher.isEmpty()) {
             return;
         }
 
@@ -277,11 +280,20 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
                 continue;
             }
-            int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedParent);
-            if (score > 0) {
-                pojo.relevance = score;
-                if (!searcher.addResult(pojo)) {
-                    return;
+            if (regexPattern != null) {
+                if (regexPattern.matcher(pojo.getName()).find() || regexPattern.matcher(pojo.relativePath).find()) {
+                    pojo.relevance = 850;
+                    if (!searcher.addResult(pojo)) {
+                        return;
+                    }
+                }
+            } else {
+                int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedParent);
+                if (score > 0) {
+                    pojo.relevance = score;
+                    if (!searcher.addResult(pojo)) {
+                        return;
+                    }
                 }
             }
         }
@@ -405,28 +417,38 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private void handleBrowseQuery(@NonNull File root, @NonNull String query, @NonNull Searcher searcher) {
         String clean = query.startsWith("/") ? query.substring(1) : query;
         int lastSlash = clean.lastIndexOf('/');
-        String dirPart = lastSlash >= 0 ? clean.substring(0, lastSlash) : "";
-        String nameFilter = lastSlash >= 0 ? clean.substring(lastSlash + 1).toLowerCase(Locale.ROOT) : "";
+        String dirPart = lastSlash >= 0 ? clean.substring(0, lastSlash).trim() : "";
+        String rawAfterSlash = lastSlash >= 0 ? clean.substring(lastSlash + 1) : "";
+        boolean recursiveSearch = rawAfterSlash.startsWith(" ");
+        String nameFilter = rawAfterSlash.trim();
 
         File targetDir = dirPart.isEmpty() ? root : new File(root, dirPart);
         if (!targetDir.exists() || !targetDir.isDirectory()) {
             return;
         }
 
-        File[] children = targetDir.listFiles();
-        if (children == null) {
-            return;
-        }
-
         boolean showHidden = nameFilter.startsWith(".");
+        Pattern regexPattern = compileSmartRegex(nameFilter);
+        MultiTokenMatcher tokenMatcher = (regexPattern == null && !nameFilter.isEmpty())
+                ? new MultiTokenMatcher(nameFilter) : null;
+
         List<File> filtered = new ArrayList<>();
-        for (File child : children) {
-            String childName = child.getName();
-            if (!showHidden && childName.startsWith(".")) {
-                continue;
+        if (recursiveSearch && !nameFilter.isEmpty()) {
+            // ".f Download/ mnm" or ".f Download/ ^2025.*pdf" searches inside this folder & its subfolders!
+            collectMatchingInFolder(targetDir, 0, showHidden, nameFilter, regexPattern, tokenMatcher, filtered);
+        } else {
+            File[] children = targetDir.listFiles();
+            if (children == null) {
+                return;
             }
-            if (nameFilter.isEmpty() || childName.toLowerCase(Locale.ROOT).contains(nameFilter)) {
-                filtered.add(child);
+            for (File child : children) {
+                String childName = child.getName();
+                if (!showHidden && childName.startsWith(".")) {
+                    continue;
+                }
+                if (matchesFileFilter(childName, nameFilter, regexPattern, tokenMatcher)) {
+                    filtered.add(child);
+                }
             }
         }
 
@@ -475,6 +497,107 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 return;
             }
         }
+    }
+
+    private static void collectMatchingInFolder(
+            @NonNull File dir,
+            int depth,
+            boolean showHidden,
+            @NonNull String filter,
+            @Nullable Pattern regex,
+            @Nullable MultiTokenMatcher matcher,
+            @NonNull List<File> out) {
+        if (depth > 5 || out.size() >= 300) {
+            return;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            if (out.size() >= 300) {
+                return;
+            }
+            String name = child.getName();
+            if (!showHidden && name.startsWith(".")) {
+                continue;
+            }
+            if (matchesFileFilter(name, filter, regex, matcher)) {
+                out.add(child);
+            }
+            if (child.isDirectory() && !shouldExcludeDirectory(name)) {
+                collectMatchingInFolder(child, depth + 1, showHidden, filter, regex, matcher, out);
+            }
+        }
+    }
+
+    private static boolean matchesFileFilter(
+            @NonNull String fileName,
+            @NonNull String rawFilter,
+            @Nullable Pattern regex,
+            @Nullable MultiTokenMatcher matcher) {
+        if (rawFilter.isEmpty()) {
+            return true;
+        }
+        if (regex != null) {
+            return regex.matcher(fileName).find();
+        }
+        if (matcher != null && !matcher.isEmpty()) {
+            fr.neamar.kiss.normalizer.StringNormalizer.Result norm =
+                    fr.neamar.kiss.normalizer.StringNormalizer.normalizeWithResult(fileName, false);
+            return matcher.matchAll(norm, norm) > 0;
+        }
+        return fileName.toLowerCase(Locale.ROOT).contains(rawFilter.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Compiles a regex or glob pattern when the user types regex syntax (^, $, |, [, (, ?, +, .*)
+     * or glob wildcard (*). Returns null for plain queries or incomplete regexes.
+     */
+    @Nullable
+    public static Pattern compileSmartRegex(@NonNull String query) {
+        if (query.isEmpty()) {
+            return null;
+        }
+        boolean hasRegexMeta = false;
+        boolean hasBareGlob = false;
+        for (int i = 0; i < query.length(); i++) {
+            char c = query.charAt(i);
+            if (c == '^' || c == '$' || c == '|' || c == '[' || c == '(' || c == '?' || c == '+') {
+                hasRegexMeta = true;
+            } else if (c == '*') {
+                if (i > 0 && query.charAt(i - 1) == '.') {
+                    hasRegexMeta = true;
+                } else {
+                    hasBareGlob = true;
+                }
+            }
+        }
+        if (!hasRegexMeta && !hasBareGlob) {
+            return null;
+        }
+        String expr = hasRegexMeta ? query : globToRegex(query);
+        try {
+            return Pattern.compile(expr, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        } catch (PatternSyntaxException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private static String globToRegex(@NonNull String glob) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            if (c == '*') {
+                sb.append(".*");
+            } else if ("\\.[]{}()+-^$|?".indexOf(c) >= 0) {
+                sb.append('\\').append(c);
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private static int folderPriority(@NonNull String name) {

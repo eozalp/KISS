@@ -48,8 +48,8 @@ public class MorphResultsFrame extends FrameLayout {
             visibleH = getResources().getDisplayMetrics().heightPixels;
         }
 
-        // Always reserve room for the bottom Search Pill (~50-60dp), margins, and optional Instant Brain row
-        int reservedPx = Math.round(112f * density);
+        // Always reserve room for the bottom Search Pill (~50dp), margins, and divider
+        int reservedPx = Math.round(84f * density);
         int maxAvailable = Math.max(Math.round(110f * density), visibleH - reservedPx);
 
         float ratio = getUserHeightRatio();
@@ -66,13 +66,13 @@ public class MorphResultsFrame extends FrameLayout {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getContext());
         String setting = prefs.getString(PREF_RESULTS_HEIGHT, "balanced");
         if ("compact".equals(setting)) {
-            return 0.42f;
+            return 0.55f;
         } else if ("tall".equals(setting)) {
-            return 0.84f;
+            return 0.94f;
         } else if ("full".equals(setting)) {
             return 1.0f;
         }
-        return 0.64f; // balanced
+        return 0.84f; // balanced: generous room for long lists while keeping small lists tight
     }
 
     private int estimateContentHeight(int capH, float density) {
