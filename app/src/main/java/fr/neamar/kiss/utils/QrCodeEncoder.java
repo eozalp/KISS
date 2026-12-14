@@ -1,6 +1,5 @@
 package fr.neamar.kiss.utils;
 
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -339,7 +338,7 @@ public final class QrCodeEncoder {
             Intent chooser = Intent.createChooser(intent, context.getString(R.string.files_menu_share));
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(chooser);
-        } catch (ActivityNotFoundException | Exception e) {
+        } catch (Exception e) {
             Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
         }
     }
