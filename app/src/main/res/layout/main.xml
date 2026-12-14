@@ -481,6 +481,28 @@
                 app:tint="?android:attr/textColorSecondary" />
         </LinearLayout>
 
+        <!-- Morph State 4c: Keyboard Action Mode Hint Strip (Vimium-for-Thumbs) -->
+        <HorizontalScrollView
+            android:id="@+id/actionHintBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="12dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/actionHintContent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
         <!-- Morph State 5: Favorites Shelf (fused inside the exact same vessel!) -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/externalFavoriteBar"

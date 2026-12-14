@@ -196,6 +196,24 @@ public class PackageControlResult extends Result<PackageControlPojo> {
         }
     }
 
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        actions.add(new QuickAction('o', R.drawable.ic_smart_settings, context.getString(R.string.menu_app_details),
+                () -> doLaunch(context, anchorView)));
+        if (!pojo.sourceDir.isEmpty()) {
+            actions.add(new QuickAction('s', R.drawable.ic_action_share, context.getString(R.string.pkg_menu_share_apk),
+                    () -> shareApk(context)));
+        }
+        actions.add(new QuickAction('u', R.drawable.ic_smart_delete, context.getString(R.string.pkg_menu_uninstall), () -> {
+            Intent intent = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pojo.packageName));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startSafely(context, intent);
+        }));
+        return actions;
+    }
+
     @Override
     protected boolean isAllowedAsFavorite() {
         return false;

@@ -429,6 +429,19 @@ public class AppResult extends ResultWithTags<AppPojo> {
     /**
      * Open an activity displaying details regarding the current package
      */
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
+                () -> launch(context, anchorView)));
+        actions.add(new QuickAction('i', R.drawable.ic_smart_settings, context.getString(R.string.menu_app_details),
+                () -> launchAppDetails(context)));
+        actions.add(new QuickAction('u', R.drawable.ic_smart_delete, context.getString(R.string.menu_app_uninstall),
+                () -> launchUninstall(context)));
+        return actions;
+    }
+
     private void launchAppDetails(Context context) {
         LauncherApps launcher = ContextCompat.getSystemService(context, LauncherApps.class);
         assert launcher != null;

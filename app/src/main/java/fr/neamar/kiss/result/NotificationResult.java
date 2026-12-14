@@ -243,6 +243,33 @@ public class NotificationResult extends Result<NotificationPojo> {
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
     }
 
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        if (pojo.isPermissionPrompt || pojo.isEmptyNotice) {
+            return super.getQuickActions(context, anchorView);
+        }
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        String fullText = pojo.text.isEmpty() ? pojo.getName() : (pojo.getName() + "\n\n" + pojo.text);
+        actions.add(new QuickAction('p', R.drawable.ic_action_peek, context.getString(R.string.files_menu_peek),
+                () -> fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                        context, pojo.appName.isEmpty() ? pojo.getName() : pojo.appName, fullText, () -> openApp(context))));
+        actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
+                () -> openApp(context)));
+        actions.add(new QuickAction('c', R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), () -> {
+            ClipboardUtils.setClipboard(context, fullText);
+            Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();
+        }));
+        if (pojo.clearable) {
+            actions.add(new QuickAction('d', R.drawable.ic_close, context.getString(R.string.notif_menu_dismiss), () -> {
+                if (NotificationListener.dismissNotification(pojo.notificationKey) && context instanceof fr.neamar.kiss.MainActivity) {
+                    ((fr.neamar.kiss.MainActivity) context).updateSearchRecords();
+                }
+            }));
+        }
+        return actions;
+    }
+
     @Override
     protected boolean isAllowedAsFavorite() {
         return false;

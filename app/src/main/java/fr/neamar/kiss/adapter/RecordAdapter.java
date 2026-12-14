@@ -37,6 +37,7 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
     private boolean gridMode = false;
     private int maxGridItems = 0;
     private boolean spotlightTopRow = false;
+    private int spotlightOffsetFromBottom = 0;
     private final android.util.LruCache<String, android.graphics.drawable.Drawable> gridIconCache = new android.util.LruCache<>(64);
 
     // Mapping from letter to a position (only used for fast scroll, when viewing app list)
@@ -64,8 +65,22 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
     public void setSpotlightTopRow(boolean spotlight) {
         if (this.spotlightTopRow != spotlight) {
             this.spotlightTopRow = spotlight;
+            this.spotlightOffsetFromBottom = 0;
             notifyDataSetChanged();
         }
+    }
+
+    public void setSpotlightOffset(int offsetFromBottom) {
+        int clamped = Math.max(0, Math.min(Math.max(0, getCount() - 1), offsetFromBottom));
+        if (this.spotlightOffsetFromBottom != clamped) {
+            this.spotlightOffsetFromBottom = clamped;
+            notifyDataSetChanged();
+        }
+    }
+
+    public int getSpotlightPosition() {
+        if (getCount() <= 0) return -1;
+        return Math.max(0, getCount() - 1 - Math.min(spotlightOffsetFromBottom, getCount() - 1));
     }
 
     public void clearGridIconCache() {
@@ -144,7 +159,7 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
             return tile;
         }
         View row = item.display(parent.getContext(), convertView, parent, fuzzyScore);
-        boolean isSpotlight = spotlightTopRow && getCount() > 0 && position == getCount() - 1;
+        boolean isSpotlight = spotlightTopRow && getCount() > 0 && position == getSpotlightPosition();
         row.setBackgroundResource(isSpotlight ? fr.neamar.kiss.R.drawable.bg_spotlight_row : 0);
         return row;
     }

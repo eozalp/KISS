@@ -73,6 +73,34 @@ public abstract class Result<T extends Pojo> {
         this.pojo = pojo;
     }
 
+    /**
+     * Compact single-letter keyboard action for Vimium-style Keyboard Action Mode (trailing " .").
+     */
+    public static final class QuickAction {
+        public final char key;
+        @androidx.annotation.DrawableRes
+        public final int iconRes;
+        @NonNull
+        public final String tooltip;
+        @NonNull
+        public final Runnable run;
+
+        public QuickAction(char key, @androidx.annotation.DrawableRes int iconRes, @NonNull String tooltip, @NonNull Runnable run) {
+            this.key = Character.toLowerCase(key);
+            this.iconRes = iconRes;
+            this.tooltip = tooltip;
+            this.run = run;
+        }
+    }
+
+    @NonNull
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @Nullable View anchorView) {
+        java.util.List<QuickAction> list = new java.util.ArrayList<>(1);
+        list.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
+                () -> launch(context, anchorView)));
+        return list;
+    }
+
     public static Result<?> fromPojo(QueryInterface parent, @NonNull Pojo pojo) {
         if (pojo instanceof AppPojo)
             return new AppResult(parent, (AppPojo) pojo);

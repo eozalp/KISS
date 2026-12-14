@@ -199,6 +199,38 @@ public class MessageResult extends Result<MessagePojo> {
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
     }
 
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        if (pojo.isPermissionPrompt || pojo.isEmptyNotice) {
+            return super.getQuickActions(context, anchorView);
+        }
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        actions.add(new QuickAction('p', R.drawable.ic_action_peek, context.getString(R.string.files_menu_peek),
+                () -> openPreview(context)));
+        String otp = OtpExtractor.extract(pojo.getName(), pojo.body);
+        actions.add(new QuickAction('c', R.drawable.ic_smart_copy,
+                otp != null ? context.getString(R.string.messages_menu_copy_otp) : context.getString(R.string.files_peek_copy),
+                () -> {
+                    String toCopy = otp != null ? otp : pojo.body;
+                    ClipboardUtils.setClipboard(context, toCopy);
+                    Toast.makeText(context,
+                            otp != null ? context.getString(R.string.messages_otp_copied, otp) : context.getString(R.string.files_peek_copied),
+                            Toast.LENGTH_SHORT).show();
+                }));
+        actions.add(new QuickAction('r', R.drawable.ic_message, context.getString(R.string.messages_menu_reply),
+                () -> openReply(context)));
+        if (context instanceof fr.neamar.kiss.MainActivity) {
+            actions.add(new QuickAction('f', R.drawable.ic_search, pojo.getName(), () -> {
+                fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+                String next = ".s " + pojo.getName();
+                act.searchEditText.setText(next);
+                act.searchEditText.setSelection(next.length());
+            }));
+        }
+        return actions;
+    }
+
     @Override
     protected boolean isAllowedAsFavorite() {
         return false;

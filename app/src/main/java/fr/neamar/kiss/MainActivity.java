@@ -206,6 +206,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private final java.util.LinkedHashSet<String> selectedFilePaths = new java.util.LinkedHashSet<>();
     private View fileBatchBar;
     private TextView fileBatchCount;
+    private View actionHintBar;
+    private android.widget.LinearLayout actionHintContent;
+    private boolean actionModeActive = false;
+    private String actionModeBaseQuery = "";
+    private boolean suppressActionTextWatcher = false;
+    private List<Result.QuickAction> activeQuickActions = Collections.emptyList();
     private int lastNightMode;
 
     /**
@@ -482,8 +488,24 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
         });
 
+        // Keyboard Action Mode (" ." or double-space) — Vimium-for-thumbs without breaking input bar
+        searchEditText.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                if (suppressActionTextWatcher) {
+                    return;
+                }
+                handleActionModeTextChange(s.toString());
+            }
+        });
+
         // Listen to changes
         searchEditText.addTextChangedListener(new TrimmingTextChangedListener(true, (changedText) -> {
+            if (suppressActionTextWatcher || actionModeActive) {
+                return;
+            }
             if (isViewingAllApps()) {
                 displayKissBar(false, false);
             }
@@ -512,6 +534,14 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 return true;
             }
 
+            if (actionModeActive && adapter != null && adapter.getCount() > 0) {
+                int targetPos = adapter.getSpotlightPosition();
+                exitActionMode(true);
+                if (targetPos >= 0 && targetPos < adapter.getCount()) {
+                    adapter.onClick(targetPos, v);
+                }
+                return true;
+            }
             String currentText = v.getText().toString();
             String trimmedEnter = currentText.trim();
             if (trimmedEnter.equalsIgnoreCase(".drop")) {
@@ -1191,8 +1221,185 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 || (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE)
                 || (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE)
                 || (fileBatchBar != null && fileBatchBar.getVisibility() == View.VISIBLE)
+                || (actionHintBar != null && actionHintBar.getVisibility() == View.VISIBLE)
                 || (instantAnswerRow != null && instantAnswerRow.getVisibility() == View.VISIBLE);
         vesselDivider.setVisibility(expanded ? View.VISIBLE : View.GONE);
+    }
+
+    private void handleActionModeTextChange(@NonNull String raw) {
+        if (!actionModeActive) {
+            if (adapter == null || adapter.getCount() <= 0) {
+                return;
+            }
+            String base = null;
+            boolean normalizedFromDoubleSpace = false;
+            if (raw.endsWith(" .") && raw.length() > 2 && !raw.substring(0, raw.length() - 2).trim().isEmpty()) {
+                base = raw.substring(0, raw.length() - 2);
+            } else if (raw.endsWith("  ") && raw.length() > 2 && !raw.substring(0, raw.length() - 2).trim().isEmpty()) {
+                base = raw.substring(0, raw.length() - 2);
+                normalizedFromDoubleSpace = true;
+            }
+            if (base != null) {
+                actionModeActive = true;
+                actionModeBaseQuery = base;
+                if (normalizedFromDoubleSpace) {
+                    setSearchTextSilent(base + " .");
+                }
+                adapter.setSpotlightOffset(0);
+                if (zenGlanceController != null) {
+                    zenGlanceController.tickHaptic(searchEditText);
+                }
+                renderActionHintBar();
+            }
+            return;
+        }
+
+        String prefix = actionModeBaseQuery + " .";
+        if (!raw.startsWith(prefix)) {
+            exitActionMode(false);
+            return;
+        }
+        if (raw.length() > prefix.length()) {
+            char ch = Character.toLowerCase(raw.charAt(prefix.length()));
+            if (ch >= '1' && ch <= '5' && adapter != null && adapter.getCount() > 0) {
+                int idx = Math.min(adapter.getCount() - 1, ch - '1');
+                adapter.setSpotlightOffset(idx);
+                setSearchTextSilent(prefix);
+                if (zenGlanceController != null) {
+                    zenGlanceController.tickHaptic(searchEditText);
+                }
+                renderActionHintBar();
+                return;
+            }
+            for (Result.QuickAction action : activeQuickActions) {
+                if (action.key == ch) {
+                    exitActionMode(true);
+                    if (zenGlanceController != null) {
+                        zenGlanceController.tickHaptic(searchEditText);
+                    }
+                    action.run.run();
+                    return;
+                }
+            }
+            // Ignore unbound key while staying cleanly latched in Action Mode
+            setSearchTextSilent(prefix);
+        }
+    }
+
+    private void setSearchTextSilent(@NonNull String text) {
+        suppressActionTextWatcher = true;
+        searchEditText.setText(text);
+        searchEditText.setSelection(text.length());
+        suppressActionTextWatcher = false;
+    }
+
+    private void exitActionMode(boolean restoreBaseText) {
+        if (!actionModeActive) {
+            return;
+        }
+        actionModeActive = false;
+        activeQuickActions = Collections.emptyList();
+        if (adapter != null) {
+            adapter.setSpotlightOffset(0);
+        }
+        if (actionHintBar != null && actionHintBar.getVisibility() == View.VISIBLE) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            actionHintBar.setVisibility(View.GONE);
+            updateVesselDivider();
+        }
+        if (restoreBaseText) {
+            setSearchTextSilent(actionModeBaseQuery);
+        }
+    }
+
+    private void renderActionHintBar() {
+        if (adapter == null || adapter.getCount() <= 0) {
+            exitActionMode(false);
+            return;
+        }
+        if (actionHintBar == null) {
+            actionHintBar = findViewById(R.id.actionHintBar);
+            actionHintContent = findViewById(R.id.actionHintContent);
+        }
+        if (actionHintBar == null || actionHintContent == null) {
+            return;
+        }
+        int pos = adapter.getSpotlightPosition();
+        if (pos < 0 || pos >= adapter.getCount()) {
+            exitActionMode(false);
+            return;
+        }
+        Result<?> target = adapter.getItem(pos);
+        activeQuickActions = target.getQuickActions(this, searchEditText);
+        actionHintContent.removeAllViews();
+
+        float d = getResources().getDisplayMetrics().density;
+        int primary = UIColors.getPrimaryColor(this);
+        int gap = Math.round(6 * d);
+
+        // Active target index badge (#1..#5) — tap to cycle or press 1..5 on keyboard
+        int rank = adapter.getCount() - pos;
+        TextView rankBadge = new TextView(this);
+        rankBadge.setText("#" + rank);
+        rankBadge.setTextSize(11f);
+        rankBadge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        rankBadge.setTextColor(primary);
+        rankBadge.setBackgroundResource(R.drawable.bg_dot_chip);
+        rankBadge.setPadding(Math.round(9 * d), Math.round(5 * d), Math.round(9 * d), Math.round(5 * d));
+        android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.setMarginEnd(gap);
+        rankBadge.setLayoutParams(rlp);
+        rankBadge.setOnClickListener(v -> {
+            int maxCycle = Math.min(5, adapter.getCount());
+            int nextOffset = rank % maxCycle;
+            adapter.setSpotlightOffset(nextOffset);
+            renderActionHintBar();
+        });
+        actionHintContent.addView(rankBadge);
+
+        // Compact [smart icon + single letter key] chips
+        for (Result.QuickAction action : activeQuickActions) {
+            android.widget.LinearLayout chip = new android.widget.LinearLayout(this);
+            chip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            chip.setBackgroundResource(R.drawable.bg_dot_chip);
+            chip.setPadding(Math.round(8 * d), Math.round(5 * d), Math.round(8 * d), Math.round(5 * d));
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(chip, action.tooltip);
+            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+            clp.setMarginEnd(gap);
+            chip.setLayoutParams(clp);
+
+            ImageView icon = new ImageView(this);
+            icon.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Math.round(15 * d), Math.round(15 * d)));
+            icon.setImageResource(action.iconRes);
+            icon.setColorFilter(primary, android.graphics.PorterDuff.Mode.SRC_IN);
+            chip.addView(icon);
+
+            TextView key = new TextView(this);
+            key.setText(String.valueOf(action.key));
+            key.setTextSize(12f);
+            key.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+            key.setTextColor(primary);
+            key.setPadding(Math.round(5 * d), 0, 0, 0);
+            chip.addView(key);
+
+            fr.neamar.kiss.ui.KineticMotion.attachPressCompression(chip, prefs);
+            chip.setOnClickListener(v -> {
+                exitActionMode(true);
+                action.run.run();
+            });
+            actionHintContent.addView(chip);
+        }
+
+        if (actionHintBar.getVisibility() != View.VISIBLE) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            actionHintBar.setVisibility(View.VISIBLE);
+            updateVesselDivider();
+        }
     }
 
     public boolean isFileSelected(@NonNull String path) {

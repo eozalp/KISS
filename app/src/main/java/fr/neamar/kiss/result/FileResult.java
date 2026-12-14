@@ -705,6 +705,45 @@ public class FileResult extends Result<FilePojo> {
         }
     }
 
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        if (pojo.isPermissionPrompt) {
+            return super.getQuickActions(context, anchorView);
+        }
+        if (pojo.isDirectory) {
+            actions.add(new QuickAction('o', R.drawable.ic_file_folder, context.getString(R.string.files_peek_open),
+                    () -> doLaunch(context, anchorView)));
+            actions.add(new QuickAction('p', R.drawable.ic_shortcut_pin, context.getString(R.string.files_menu_pin_folder),
+                    () -> togglePinFolder(context)));
+            actions.add(new QuickAction('b', R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam_folder),
+                    () -> fr.neamar.kiss.command.FileBeamServer.showFolderGalleryDialog(context, new File(pojo.path))));
+            return actions;
+        }
+        actions.add(new QuickAction('p', R.drawable.ic_action_peek, context.getString(R.string.files_menu_peek),
+                () -> fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
+                        context, new File(pojo.path), pojo.mimeType,
+                        () -> openFile(context, false),
+                        () -> shareFile(context))));
+        actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
+                () -> openFile(context, false)));
+        actions.add(new QuickAction('s', R.drawable.ic_action_share, context.getString(R.string.files_menu_share),
+                () -> shareFile(context)));
+        actions.add(new QuickAction('b', R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam),
+                () -> fr.neamar.kiss.command.FileBeamServer.showBeamDialog(context, new File(pojo.path), pojo.mimeType)));
+        actions.add(new QuickAction('r', R.drawable.ic_smart_edit, context.getString(R.string.files_menu_rename),
+                () -> showRenameDialog(context)));
+        if (context instanceof MainActivity) {
+            RecordAdapter adapter = ((MainActivity) context).adapter;
+            actions.add(new QuickAction('m', R.drawable.ic_file_folder, context.getString(R.string.files_menu_move),
+                    () -> showTransferDialog(context, adapter, true)));
+            actions.add(new QuickAction('d', R.drawable.ic_smart_delete, context.getString(R.string.files_menu_delete),
+                    () -> showDeleteDialog(context, adapter)));
+        }
+        return actions;
+    }
+
     @Override
     protected boolean isAllowedAsFavorite() {
         return !pojo.isPermissionPrompt && !pojo.isDirectory;
