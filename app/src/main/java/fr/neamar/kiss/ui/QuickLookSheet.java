@@ -75,6 +75,19 @@ public final class QuickLookSheet {
     private static final int TEXT_CHUNK_BYTES = 8 * 1024;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final java.util.List<java.lang.ref.WeakReference<GlassSheet>> ACTIVE_SHEETS = new java.util.ArrayList<>();
+
+    public static void onConfigurationChanged() {
+        java.util.Iterator<java.lang.ref.WeakReference<GlassSheet>> it = ACTIVE_SHEETS.iterator();
+        while (it.hasNext()) {
+            GlassSheet sheet = it.next().get();
+            if (sheet == null || !sheet.dialog.isShowing()) {
+                it.remove();
+            } else {
+                sheet.root.post(sheet::applyFullscreenChromeState);
+            }
+        }
+    }
 
     private static final Set<String> TEXT_EXTENSIONS = new HashSet<>(Arrays.asList(
             "txt", "md", "markdown", "json", "xml", "csv", "log", "yml", "yaml",
@@ -105,6 +118,8 @@ public final class QuickLookSheet {
         private View scalableContentView;
         @Nullable
         private View extraChromeView;
+        @Nullable
+        private Runnable onViewportChanged;
         private int compactContentHeightPx;
         private boolean liveMinimizeEnabled = false;
 
@@ -191,6 +206,10 @@ public final class QuickLookSheet {
             this.fullscreenBtn.setVisibility(View.VISIBLE);
         }
 
+        public void setOnViewportChanged(@Nullable Runnable callback) {
+            this.onViewportChanged = callback;
+        }
+
         public void enableLiveMinimize() {
             if (context instanceof fr.neamar.kiss.MainActivity) {
                 this.liveMinimizeEnabled = true;
@@ -219,43 +238,138 @@ public final class QuickLookSheet {
         }
 
         private void applyFullscreenChromeState() {
-            if (scalableContentView == null) {
-                return;
+            Window window = dialog.getWindow();
+            int usableH = context.getResources().getDisplayMetrics().heightPixels;
+            android.graphics.Rect visibleFrame = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(visibleFrame);
+            if (!isFullscreen && visibleFrame.height() > 0) {
+                usableH = visibleFrame.height();
             }
-            KineticMotion.beginGlassMorph(root, prefs);
+
+            boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
             int chromeVis = (isFullscreen && immersiveChromeHidden) ? View.GONE : View.VISIBLE;
-            if (handleView != null) handleView.setVisibility(chromeVis);
-            if (headerView != null) headerView.setVisibility(chromeVis);
+            if (handleView != null) handleView.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
+            if (headerView != null) headerView.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
             actions.setVisibility(chromeVis);
             if (windowBar != null) windowBar.setVisibility(chromeVis);
             if (extraChromeView != null) extraChromeView.setVisibility(chromeVis);
 
-            android.graphics.Rect visibleFrame = new android.graphics.Rect();
-            root.getWindowVisibleDisplayFrame(visibleFrame);
-            int usableH = visibleFrame.height() > 0
-                    ? visibleFrame.height()
-                    : context.getResources().getDisplayMetrics().heightPixels;
-            ViewGroup.LayoutParams lp = scalableContentView.getLayoutParams();
-            if (lp != null) {
-                if (isFullscreen && immersiveChromeHidden) {
-                    lp.height = Math.round(usableH * 0.88f);
-                } else if (isFullscreen) {
-                    lp.height = Math.round(usableH * 0.50f);
+            if (window != null) {
+                androidx.core.view.WindowInsetsControllerCompat insetsCtrl =
+                        androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+                if (isFullscreen) {
+                    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
+                    window.setGravity(Gravity.FILL);
+                    window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+                    window.setDimAmount(1.0f);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        WindowManager.LayoutParams wlp = window.getAttributes();
+                        wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                        window.setAttributes(wlp);
+                    }
+                    insetsCtrl.setSystemBarsBehavior(
+                            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    insetsCtrl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
                 } else {
-                    lp.height = compactContentHeightPx;
+                    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true);
+                    window.setGravity(topAnchor ? Gravity.TOP : Gravity.BOTTOM);
+                    window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+                    window.setDimAmount(0.55f);
+                    insetsCtrl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
                 }
-                scalableContentView.setLayoutParams(lp);
             }
 
-            int padH = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 18);
-            int padTop = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 12);
-            int padBottom = (isFullscreen && immersiveChromeHidden) ? dp(context, 4) : dp(context, 20);
-            root.setPadding(padH, padTop, padH, padBottom);
+            ViewGroup.LayoutParams rlp = root.getLayoutParams();
+            if (rlp != null) {
+                rlp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                rlp.height = isFullscreen ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (rlp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rlp;
+                    if (isFullscreen) {
+                        mlp.setMargins(0, 0, 0, 0);
+                    } else {
+                        int mh = dp(context, 14);
+                        mlp.setMargins(mh, topAnchor ? dp(context, 42) : 0, mh, dp(context, 16));
+                    }
+                }
+                root.setLayoutParams(rlp);
+            }
+
+            if (isFullscreen) {
+                root.setBackgroundColor(Color.BLACK);
+                root.setPadding(0, 0, 0, 0);
+                if (windowBar != null) {
+                    windowBar.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 20));
+                }
+            } else {
+                root.setBackgroundResource(R.drawable.bg_glass_sheet);
+                root.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 14));
+                if (windowBar != null) {
+                    windowBar.setPadding(0, 0, 0, 0);
+                }
+            }
+
+            ViewGroup.LayoutParams blp = body.getLayoutParams();
+            if (blp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lblp = (LinearLayout.LayoutParams) blp;
+                lblp.height = isFullscreen ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+                lblp.weight = isFullscreen ? 1f : 0f;
+                body.setLayoutParams(lblp);
+            }
+
+            if (body.getChildCount() > 0) {
+                View stageChild = body.getChildAt(0);
+                ViewGroup.LayoutParams slp = stageChild.getLayoutParams();
+                if (slp != null) {
+                    slp.height = isFullscreen ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
+                    stageChild.setLayoutParams(slp);
+                }
+            }
+
+            if (scalableContentView != null) {
+                android.view.ViewParent svParent = scalableContentView.getParent();
+                if (svParent instanceof FrameLayout && svParent != body) {
+                    FrameLayout stageFrame = (FrameLayout) svParent;
+                    ViewGroup.LayoutParams flp = stageFrame.getLayoutParams();
+                    if (flp instanceof LinearLayout.LayoutParams) {
+                        ((LinearLayout.LayoutParams) flp).height = isFullscreen ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+                        ((LinearLayout.LayoutParams) flp).weight = isFullscreen ? 1f : 0f;
+                        stageFrame.setLayoutParams(flp);
+                    }
+                    int sp = isFullscreen ? 0 : dp(context, 8);
+                    stageFrame.setPadding(sp, sp, sp, sp);
+                }
+                ViewGroup.LayoutParams lp = scalableContentView.getLayoutParams();
+                if (lp != null) {
+                    if (isFullscreen) {
+                        if (lp instanceof LinearLayout.LayoutParams) {
+                            ((LinearLayout.LayoutParams) lp).height = 0;
+                            ((LinearLayout.LayoutParams) lp).weight = 1f;
+                        } else {
+                            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                        }
+                    } else {
+                        int safeCompact = Math.min(compactContentHeightPx, Math.max(dp(context, 120), Math.round(usableH * 0.48f)));
+                        if (lp instanceof LinearLayout.LayoutParams) {
+                            ((LinearLayout.LayoutParams) lp).height = safeCompact;
+                            ((LinearLayout.LayoutParams) lp).weight = 0f;
+                        } else {
+                            lp.height = safeCompact;
+                        }
+                    }
+                    scalableContentView.setLayoutParams(lp);
+                }
+                scalableContentView.setClipToOutline(!isFullscreen);
+            }
 
             fullscreenBtn.setImageResource(isFullscreen
                     ? R.drawable.ic_smart_compact : R.drawable.ic_smart_fullscreen);
             androidx.appcompat.widget.TooltipCompat.setTooltipText(fullscreenBtn, context.getString(
                     isFullscreen ? R.string.files_peek_exit_fullscreen : R.string.files_peek_fullscreen));
+
+            if (onViewportChanged != null) {
+                root.post(onViewportChanged);
+            }
         }
 
         public void addActionIcon(
@@ -297,7 +411,9 @@ public final class QuickLookSheet {
         }
 
         public void show() {
+            ACTIVE_SHEETS.add(new java.lang.ref.WeakReference<>(this));
             dialog.show();
+            root.post(this::applyFullscreenChromeState);
             long dur = KineticMotion.duration(context, prefs, 170L);
             if (dur > 0L) {
                 // Distractionless in-place unfold: zero off-screen flying, pure soft settle
@@ -659,6 +775,14 @@ public final class QuickLookSheet {
         final Surface[] surfaceHolder = new Surface[1];
         final boolean[] muted = new boolean[]{false};
         final boolean[] dismissed = new boolean[]{false};
+
+        sheet.setOnViewportChanged(() -> {
+            if (playerHolder[0] != null) {
+                try {
+                    applyVideoAspectFit(textureView, playerHolder[0].getVideoWidth(), playerHolder[0].getVideoHeight());
+                } catch (IllegalStateException ignored) {}
+            }
+        });
 
         final Runnable[] progressTicker = new Runnable[1];
         progressTicker[0] = () -> {

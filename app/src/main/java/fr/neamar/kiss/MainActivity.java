@@ -206,6 +206,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private final java.util.LinkedHashSet<String> selectedFilePaths = new java.util.LinkedHashSet<>();
     private View fileBatchBar;
     private TextView fileBatchCount;
+    private int lastNightMode;
 
     /**
      * Called when the activity is first created.
@@ -227,6 +228,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
          * Initialize preferences
          */
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        lastNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         // Migrate the former "bigger favorites bar" toggle (also arrives through imports of old exports)
         if (prefs.contains("large-favorites-bar")) {
             prefs.edit()
@@ -1829,9 +1831,25 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        int nightMode = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (nightMode != lastNightMode) {
+            lastNightMode = nightMode;
+            recreate();
+            return;
+        }
+        // Preserve active previews, video playback, search results & minimized dock seamlessly across rotations!
         forwarderManager.onConfigurationChanged(newConfig);
-        recreate();
-        Log.d(TAG, "onConfigurationChanged, uiMode = " + (newConfig.uiMode & UI_MODE_NIGHT_MASK));
+        fr.neamar.kiss.ui.QuickLookSheet.onConfigurationChanged();
+        if (livingGlassVessel != null) {
+            livingGlassVessel.post(() -> {
+                if (listContainer != null) listContainer.requestLayout();
+                livingGlassVessel.requestLayout();
+            });
+        }
+        if (zenGlanceController != null) {
+            zenGlanceController.refresh();
+        }
+        Log.d(TAG, "onConfigurationChanged (handled in-place), orientation = " + newConfig.orientation);
     }
 
     public void showMinimizedPreview(@NonNull String title, @NonNull Runnable onRestore, @Nullable Runnable onDismiss) {
