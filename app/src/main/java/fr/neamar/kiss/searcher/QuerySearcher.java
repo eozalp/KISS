@@ -38,9 +38,10 @@ public class QuerySearcher extends Searcher {
 
     @Override
     protected int getMaxResultCount() {
-        // Folder traversal (.f .../) needs to show all folders AND files inside the directory
-        if (query != null && query.trim().toLowerCase(java.util.Locale.ROOT).startsWith(".f") && query.contains("/")) {
-            return 150;
+        // All scoped dot commands (.f, .s, .n, .c, .i, .p) emit Page 1 (40 items) + optional headers
+        // and lazily paginate additional pages on scroll without artificial 20-item caps.
+        if (fr.neamar.kiss.command.CommandParser.isDotCommand(query)) {
+            return 60;
         }
         if (MAX_RESULT_COUNT == -1) {
             // Convert `"number-of-search-results"` to double first before truncating to int to avoid

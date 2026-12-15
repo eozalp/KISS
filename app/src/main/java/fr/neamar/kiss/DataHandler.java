@@ -395,6 +395,21 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
         return null;
     }
 
+    @Nullable
+    public fr.neamar.kiss.dataprovider.simpleprovider.PaginatedProvider getPaginatedProviderForQuery(@NonNull String rawQuery) {
+        if (!CommandParser.isDotCommand(rawQuery)) {
+            return null;
+        }
+        CommandParser.ParsedQuery parsed = CommandParser.parse(rawQuery, CommandDefinition.BUILT_IN_COMMANDS);
+        if (parsed.mode == CommandParser.Mode.SCOPED_BUILTIN && parsed.command != null) {
+            ProviderEntry entry = this.providers.get(parsed.command.providerName);
+            if (entry != null && entry.provider instanceof fr.neamar.kiss.dataprovider.simpleprovider.PaginatedProvider) {
+                return (fr.neamar.kiss.dataprovider.simpleprovider.PaginatedProvider) entry.provider;
+            }
+        }
+        return null;
+    }
+
     private static boolean isDotCommandOnlyProvider(@NonNull ProviderName name) {
         switch (name) {
             case HELP:

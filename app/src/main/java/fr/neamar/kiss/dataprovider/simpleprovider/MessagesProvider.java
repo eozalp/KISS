@@ -21,23 +21,28 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import fr.neamar.kiss.R;
-import fr.neamar.kiss.command.MultiTokenMatcher;
+import fr.neamar.kiss.command.CommandFilter;
+import fr.neamar.kiss.command.OtpExtractor;
 import fr.neamar.kiss.dataprovider.ReloadFilter;
+import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.pojo.MessagePojo;
+import fr.neamar.kiss.pojo.Pojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Log;
 
 /**
  * Battery-friendly, 60s-cached SMS Messages provider for the `.s` command.
- * Zero background polling; queries Telephony.Sms only on demand when user types `.s`.
+ * Supports consistent `.s.` filter discovery (.s.u unread, .s.o codes, .s.l links, .s.t today,
+ * .s.w week, .s.s sent), regex/glob search, and uncapped lazy pagination across your full SMS history.
  */
-public class MessagesProvider extends SimpleProvider<MessagePojo> {
+public class MessagesProvider extends SimpleProvider<MessagePojo> implements PaginatedProvider {
     private static final String TAG = "MessagesProvider";
-    private static final int MAX_MESSAGES = 150;
+    private static final int MAX_MESSAGES = 5000;
     private static final long CACHE_TTL_MS = 60_000L;
 
     private final WeakReference<Context> contextRef;
     private final Map<String, String> senderNameCache = new ConcurrentHashMap<>();
+    private final PageCursor<MessagePojo> pageCursor = new PageCursor<>();
     private volatile List<MessagePojo> cachedMessages = Collections.emptyList();
     private volatile long lastLoadedAt = 0L;
 
@@ -49,6 +54,23 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
     public void reload(ReloadFilter filter) {
         lastLoadedAt = 0L;
         cachedMessages = Collections.emptyList();
+        pageCursor.clear();
+    }
+
+    @Override
+    public boolean hasMorePages() {
+        return pageCursor.hasMore();
+    }
+
+    @NonNull
+    @Override
+    public List<? extends Pojo> loadNextPage() {
+        return pageCursor.loadNextPage();
+    }
+
+    @Override
+    public void clearPageSession() {
+        pageCursor.clear();
     }
 
     @Override
@@ -64,6 +86,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS)
                 != PackageManager.PERMISSION_GRANTED) {
+            pageCursor.clear();
             MessagePojo prompt = MessagePojo.permissionPrompt(
                     context.getString(R.string.messages_permission_title),
                     context.getString(R.string.messages_permission_subtitle));
@@ -72,8 +95,16 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
             return;
         }
 
+        CommandFilter.Parsed parsed = CommandFilter.parse(query);
+        if (parsed.isDiscover) {
+            pageCursor.clear();
+            emitFilterHelp(context, searcher);
+            return;
+        }
+
         List<MessagePojo> messages = loadMessagesCached(context);
         if (messages.isEmpty()) {
+            pageCursor.clear();
             MessagePojo empty = MessagePojo.emptyNotice(
                     context.getString(R.string.messages_empty_title),
                     context.getString(R.string.messages_empty_subtitle));
@@ -82,30 +113,84 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
             return;
         }
 
-        String trimmed = query == null ? "" : query.trim();
-        if (trimmed.isEmpty()) {
-            int relevance = 1000;
-            int limit = Math.min(25, messages.size());
-            for (int i = 0; i < limit; i++) {
-                if (searcher.isCancelled()) return;
-                MessagePojo pojo = messages.get(i);
-                pojo.relevance = relevance--;
-                if (!searcher.addResult(pojo)) return;
+        long now = System.currentTimeMillis();
+        List<MessagePojo> matched = new ArrayList<>();
+        for (MessagePojo pojo : messages) {
+            if (searcher.isCancelled()) {
+                return;
             }
+            if (!parsed.facet.isEmpty() && !matchesFacet(pojo, parsed.facet, now)) {
+                continue;
+            }
+            if (!parsed.searchPart.isEmpty()) {
+                String combined = pojo.getName() + " " + pojo.address + " " + pojo.body;
+                if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedBody)) {
+                    continue;
+                }
+            }
+            matched.add(pojo);
+        }
+
+        if (matched.isEmpty()) {
+            pageCursor.clear();
+            MessagePojo empty = MessagePojo.emptyNotice(
+                    context.getString(R.string.messages_empty_title),
+                    context.getString(R.string.messages_empty_subtitle));
+            empty.relevance = 1000;
+            searcher.addResult(empty);
             return;
         }
 
-        MultiTokenMatcher matcher = new MultiTokenMatcher(trimmed);
-        if (matcher.isEmpty()) {
-            return;
+        pageCursor.emitFirstPage(matched, searcher, 1000);
+    }
+
+    private static boolean matchesFacet(@NonNull MessagePojo pojo, @NonNull String facet, long now) {
+        switch (facet) {
+            case "u":
+            case "unread":
+                return pojo.isUnread;
+            case "o":
+            case "otp":
+            case "code":
+            case "codes":
+                return OtpExtractor.extract(pojo.getName(), pojo.body) != null;
+            case "l":
+            case "link":
+            case "links":
+                return CommandFilter.hasLink(pojo.body);
+            case "t":
+            case "today":
+                return CommandFilter.isToday(pojo.timestamp, now);
+            case "w":
+            case "week":
+                return CommandFilter.isThisWeek(pojo.timestamp, now);
+            case "s":
+            case "sent":
+                return pojo.isSent;
+            default:
+                return true;
         }
-        for (MessagePojo pojo : messages) {
-            if (searcher.isCancelled()) return;
-            int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedBody);
-            if (score > 0) {
-                pojo.relevance = score;
-                if (!searcher.addResult(pojo)) return;
-            }
+    }
+
+    private static void emitFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
+        CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "s/u", ".s.u — " + context.getString(R.string.filter_unread),
+                        context.getString(R.string.filter_sms_unread_desc), ".s.u ", R.drawable.ic_message),
+                new CommandPojo(CommandPojo.SCHEME + "s/o", ".s.o — " + context.getString(R.string.filter_codes),
+                        context.getString(R.string.filter_sms_codes_desc), ".s.o ", R.drawable.ic_smart_copy),
+                new CommandPojo(CommandPojo.SCHEME + "s/l", ".s.l — " + context.getString(R.string.filter_links),
+                        context.getString(R.string.filter_sms_links_desc), ".s.l ", R.drawable.ic_public),
+                new CommandPojo(CommandPojo.SCHEME + "s/t", ".s.t — " + context.getString(R.string.file_filter_today),
+                        context.getString(R.string.filter_sms_today_desc), ".s.t ", R.drawable.ic_timer),
+                new CommandPojo(CommandPojo.SCHEME + "s/w", ".s.w — " + context.getString(R.string.file_filter_week),
+                        context.getString(R.string.filter_sms_week_desc), ".s.w ", R.drawable.ic_timer),
+                new CommandPojo(CommandPojo.SCHEME + "s/s", ".s.s — " + context.getString(R.string.filter_sent),
+                        context.getString(R.string.filter_sms_sent_desc), ".s.s ", R.drawable.ic_message)
+        };
+        int rel = 1000;
+        for (CommandPojo p : filters) {
+            p.relevance = rel--;
+            if (!searcher.addResult(p)) return;
         }
     }
 
@@ -124,7 +209,8 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
                 Telephony.Sms.DATE,
-                Telephony.Sms.READ
+                Telephony.Sms.READ,
+                Telephony.Sms.TYPE
         };
         try (Cursor cursor = context.getContentResolver().query(
                 Telephony.Sms.CONTENT_URI,
@@ -138,6 +224,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                 int bodyCol = cursor.getColumnIndex(Telephony.Sms.BODY);
                 int dateCol = cursor.getColumnIndex(Telephony.Sms.DATE);
                 int readCol = cursor.getColumnIndex(Telephony.Sms.READ);
+                int typeCol = cursor.getColumnIndex(Telephony.Sms.TYPE);
 
                 while (cursor.moveToNext() && loaded.size() < MAX_MESSAGES) {
                     long id = idCol >= 0 ? cursor.getLong(idCol) : loaded.size();
@@ -147,6 +234,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                             ? cursor.getString(bodyCol).trim() : "";
                     long date = dateCol >= 0 ? cursor.getLong(dateCol) : 0L;
                     boolean unread = readCol >= 0 && cursor.getInt(readCol) == 0;
+                    boolean sent = typeCol >= 0 && cursor.getInt(typeCol) == Telephony.Sms.MESSAGE_TYPE_SENT;
                     if (body.isEmpty() && address.isEmpty()) {
                         continue;
                     }
@@ -158,6 +246,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> {
                             body,
                             date,
                             unread,
+                            sent,
                             false,
                             false));
                 }

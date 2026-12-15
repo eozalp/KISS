@@ -17,20 +17,24 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import fr.neamar.kiss.R;
-import fr.neamar.kiss.command.MultiTokenMatcher;
+import fr.neamar.kiss.command.CommandFilter;
 import fr.neamar.kiss.dataprovider.ReloadFilter;
 import fr.neamar.kiss.pojo.CalendarPojo;
+import fr.neamar.kiss.pojo.CommandPojo;
+import fr.neamar.kiss.pojo.Pojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Log;
 import fr.neamar.kiss.utils.Permission;
 
-public class CalendarProvider extends SimpleProvider<CalendarPojo> {
+public class CalendarProvider extends SimpleProvider<CalendarPojo> implements PaginatedProvider {
     private static final String TAG = CalendarProvider.class.getSimpleName();
-    private static final long LOOKAHEAD_MILLIS = TimeUnit.DAYS.toMillis(14);
+    private static final long LOOKAHEAD_MILLIS = TimeUnit.DAYS.toMillis(365);
+    private static final long LOOKBACK_MILLIS = TimeUnit.DAYS.toMillis(90);
     private static final long CACHE_TTL_MS = 2L * 60L * 1000L; // 2 minutes
-    private static final int MAX_EVENTS = 50;
+    private static final int MAX_EVENTS = 1000;
 
     private final WeakReference<Context> contextReference;
+    private final PageCursor<CalendarPojo> pageCursor = new PageCursor<>();
     private volatile List<CalendarPojo> cachedEvents = Collections.emptyList();
     private volatile long lastQueriedAt = 0L;
 
@@ -41,6 +45,23 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
     @Override
     public void reload(ReloadFilter filter) {
         lastQueriedAt = 0L;
+        pageCursor.clear();
+    }
+
+    @Override
+    public boolean hasMorePages() {
+        return pageCursor.hasMore();
+    }
+
+    @NonNull
+    @Override
+    public List<? extends Pojo> loadNextPage() {
+        return pageCursor.loadNextPage();
+    }
+
+    @Override
+    public void clearPageSession() {
+        pageCursor.clear();
     }
 
     @Override
@@ -55,6 +76,7 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
         }
 
         if (!Permission.checkPermission(context, Permission.PERMISSION_READ_CALENDAR)) {
+            pageCursor.clear();
             CalendarPojo prompt = CalendarPojo.permissionPrompt(
                     context.getString(R.string.cal_permission_title),
                     context.getString(R.string.cal_permission_subtitle)
@@ -64,64 +86,109 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
             return;
         }
 
-        String trimmed = query == null ? "" : query.trim();
-        List<CalendarPojo> upcoming = queryUpcomingEvents(context);
-
-        if (trimmed.isEmpty()) {
-            if (upcoming.isEmpty()) {
-                CalendarPojo empty = CalendarPojo.emptyNotice(context.getString(R.string.cal_empty));
-                empty.relevance = 1000;
-                searcher.addResult(empty);
-                return;
-            }
-            int relevance = 1000;
-            for (CalendarPojo pojo : upcoming) {
-                pojo.relevance = relevance--;
-                if (!searcher.addResult(pojo)) {
-                    return;
-                }
-            }
+        CommandFilter.Parsed parsed = CommandFilter.parse(query);
+        if (parsed.isDiscover) {
+            pageCursor.clear();
+            emitFilterHelp(context, searcher);
             return;
         }
 
-        MultiTokenMatcher matcher = new MultiTokenMatcher(trimmed);
-        if (!matcher.isEmpty()) {
-            for (CalendarPojo pojo : upcoming) {
-                if (searcher.isCancelled()) {
-                    return;
-                }
-                int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedLocation, pojo.normalizedDescription);
-                if (score > 0) {
-                    pojo.relevance = score;
-                    if (!searcher.addResult(pojo)) {
-                        return;
-                    }
+        long now = System.currentTimeMillis();
+        List<CalendarPojo> allEvents = queryEventsCached(context);
+        boolean wantPast = "p".equals(parsed.facet) || "past".equals(parsed.facet);
+
+        List<CalendarPojo> matched = new ArrayList<>();
+        for (CalendarPojo pojo : allEvents) {
+            if (searcher.isCancelled()) {
+                return;
+            }
+            if (wantPast) {
+                if (pojo.endMillis >= now) continue;
+            } else {
+                if (pojo.endMillis < now) continue;
+                if (!parsed.facet.isEmpty() && !matchesUpcomingFacet(pojo, parsed.facet, now)) {
+                    continue;
                 }
             }
+            if (!parsed.searchPart.isEmpty()) {
+                String combined = pojo.getName() + " " + pojo.location + " " + pojo.description;
+                if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedLocation, pojo.normalizedDescription)) {
+                    continue;
+                }
+            }
+            matched.add(pojo);
         }
 
-        // Always append a quick-create event row at the bottom for non-empty queries
-        CalendarPojo createItem = CalendarPojo.createEventPrompt(
-                context.getString(R.string.cal_create_event, trimmed),
-                trimmed,
-                context.getString(R.string.cal_create_event_subtitle)
-        );
-        createItem.relevance = 1;
-        searcher.addResult(createItem);
+        if (wantPast) {
+            // Most recently ended first
+            matched.sort((a, b) -> Long.compare(b.beginMillis, a.beginMillis));
+        }
+
+        if (matched.isEmpty() && parsed.searchPart.isEmpty()) {
+            pageCursor.clear();
+            CalendarPojo empty = CalendarPojo.emptyNotice(context.getString(R.string.cal_empty));
+            empty.relevance = 1000;
+            searcher.addResult(empty);
+            return;
+        }
+
+        pageCursor.emitFirstPage(matched, searcher, 1000);
+
+        if (!parsed.searchPart.isEmpty()) {
+            CalendarPojo createItem = CalendarPojo.createEventPrompt(
+                    context.getString(R.string.cal_create_event, parsed.searchPart),
+                    parsed.searchPart,
+                    context.getString(R.string.cal_create_event_subtitle)
+            );
+            createItem.relevance = 1;
+            searcher.addResult(createItem);
+        }
+    }
+
+    private static boolean matchesUpcomingFacet(@NonNull CalendarPojo pojo, @NonNull String facet, long now) {
+        switch (facet) {
+            case "t":
+            case "today":
+                return pojo.beginMillis <= (now + CommandFilter.DAY_MS);
+            case "w":
+            case "week":
+                return pojo.beginMillis <= (now + CommandFilter.WEEK_MS);
+            case "a":
+            case "allday":
+                return pojo.allDay;
+            default:
+                return true;
+        }
+    }
+
+    private static void emitFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
+        CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "c/t", ".c.t — " + context.getString(R.string.file_filter_today),
+                        context.getString(R.string.filter_cal_today_desc), ".c.t ", R.drawable.ic_timer),
+                new CommandPojo(CommandPojo.SCHEME + "c/w", ".c.w — " + context.getString(R.string.file_filter_week),
+                        context.getString(R.string.filter_cal_week_desc), ".c.w ", R.drawable.ic_timer),
+                new CommandPojo(CommandPojo.SCHEME + "c/p", ".c.p — " + context.getString(R.string.filter_past),
+                        context.getString(R.string.filter_cal_past_desc), ".c.p ", R.drawable.ic_history),
+                new CommandPojo(CommandPojo.SCHEME + "c/a", ".c.a — " + context.getString(R.string.filter_allday),
+                        context.getString(R.string.filter_cal_allday_desc), ".c.a ", R.drawable.ic_timer)
+        };
+        int rel = 1000;
+        for (CommandPojo p : filters) {
+            p.relevance = rel--;
+            if (!searcher.addResult(p)) return;
+        }
     }
 
     @NonNull
-    private List<CalendarPojo> queryUpcomingEvents(@NonNull Context context) {
+    private List<CalendarPojo> queryEventsCached(@NonNull Context context) {
         long now = System.currentTimeMillis();
         if (lastQueriedAt > 0L && (now - lastQueriedAt) <= CACHE_TTL_MS) {
             return cachedEvents;
         }
         List<CalendarPojo> results = new ArrayList<>();
-        long end = now + LOOKAHEAD_MILLIS;
-
         Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
-        ContentUris.appendId(builder, now);
-        ContentUris.appendId(builder, end);
+        ContentUris.appendId(builder, now - LOOKBACK_MILLIS);
+        ContentUris.appendId(builder, now + LOOKAHEAD_MILLIS);
 
         String[] projection = new String[]{
                 CalendarContract.Instances.EVENT_ID,
@@ -173,29 +240,11 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> {
                 ));
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "Unable to query calendar instances", e);
+            Log.w(TAG, "Unable to query calendar events", e);
         }
 
-        List<CalendarPojo> immutable = Collections.unmodifiableList(results);
-        cachedEvents = immutable;
+        cachedEvents = Collections.unmodifiableList(results);
         lastQueriedAt = now;
-        return immutable;
-    }
-
-    @NonNull
-    public static String formatDuration(long beginMillis, long endMillis) {
-        long diffMinutes = Math.max(0L, (endMillis - beginMillis) / 60_000L);
-        if (diffMinutes == 0L) {
-            return "";
-        }
-        long hours = diffMinutes / 60L;
-        long mins = diffMinutes % 60L;
-        if (hours > 0 && mins > 0) {
-            return hours + "h " + mins + "m";
-        } else if (hours > 0) {
-            return hours + "h";
-        } else {
-            return mins + "m";
-        }
+        return cachedEvents;
     }
 }

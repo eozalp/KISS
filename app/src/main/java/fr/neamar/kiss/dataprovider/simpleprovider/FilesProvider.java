@@ -35,7 +35,7 @@ import fr.neamar.kiss.pojo.FilePojo;
 import fr.neamar.kiss.searcher.Searcher;
 import fr.neamar.kiss.utils.Permission;
 
-public class FilesProvider extends SimpleProvider<FilePojo> {
+public class FilesProvider extends SimpleProvider<FilePojo> implements PaginatedProvider {
     private static final int MAX_INDEXED_FILES = 10_000;
     private static final int MAX_DEPTH = 8;
     private static final int RECENT_LIMIT = 20;
@@ -72,11 +72,12 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
     private volatile List<FilePojo> cachedFiles = Collections.emptyList();
     private volatile long lastIndexedAt = 0L;
 
-    // Lightweight lazy pagination cursor for uncapped folder browsing (zero idle memory)
+    // Lightweight lazy pagination cursor for uncapped folder browsing AND smart vaults
     private final Object browseLock = new Object();
     private List<File> activeBrowseFiles = Collections.emptyList();
     private String activeBrowseRootPath = "";
     private int activeBrowseOffset = 0;
+    private final PageCursor<FilePojo> vaultCursor = new PageCursor<>();
 
     public FilesProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
@@ -112,6 +113,26 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 indexing.set(false);
             }
         });
+    }
+
+    @Override
+    public boolean hasMorePages() {
+        return hasMoreBrowseFiles() || vaultCursor.hasMore();
+    }
+
+    @NonNull
+    @Override
+    public List<? extends fr.neamar.kiss.pojo.Pojo> loadNextPage() {
+        if (hasMoreBrowseFiles()) {
+            return loadNextBrowsePage();
+        }
+        return vaultCursor.loadNextPage();
+    }
+
+    @Override
+    public void clearPageSession() {
+        clearBrowseSession();
+        vaultCursor.clear();
     }
 
     public boolean hasMoreBrowseFiles() {
@@ -205,9 +226,11 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         // Path-browsing mode when query contains '/'
         if (facet.isEmpty() && searchPart.contains("/")) {
+            vaultCursor.clear();
             handleBrowseQuery(root, searchPart, searcher);
             return;
         }
+        clearBrowseSession();
 
         // Ensure index is populated (synchronously on first run since Searcher runs on a background thread)
         if (cachedFiles.isEmpty() || (System.currentTimeMillis() - lastIndexedAt) > CACHE_TTL_MS) {
@@ -223,26 +246,18 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
 
         long now = System.currentTimeMillis();
 
-        // Special smart vaults: .f.big (largest first), .f.dup (exact duplicates), .f.r (recent 30)
+        // Special smart vaults: .f.big (largest first), .f.dup (exact duplicates), .f.r (recent)
         if ("big".equals(facet) || "b".equals(facet)) {
             List<FilePojo> bySize = new ArrayList<>();
             for (FilePojo pojo : cachedFiles) {
                 if (!pojo.isDirectory && pojo.sizeBytes >= 1024L * 1024L) {
-                    bySize.add(pojo);
+                    if (searchPart.isEmpty() || pojo.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
+                        bySize.add(pojo);
+                    }
                 }
             }
             bySize.sort((a, b) -> Long.compare(b.sizeBytes, a.sizeBytes));
-            int relevance = 1000;
-            int limit = Math.min(35, bySize.size());
-            for (int i = 0; i < limit; i++) {
-                if (searcher.isCancelled()) return;
-                FilePojo p = bySize.get(i);
-                if (!searchPart.isEmpty() && !p.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
-                    continue;
-                }
-                p.relevance = relevance--;
-                if (!searcher.addResult(p)) return;
-            }
+            vaultCursor.emitFirstPage(bySize, searcher, 1000);
             return;
         }
         if ("dup".equals(facet) || "dups".equals(facet) || "duplicates".equals(facet)) {
@@ -250,18 +265,16 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
             return;
         }
         if ("r".equals(facet) || "recent".equals(facet)) {
-            int relevance = 1000;
-            int added = 0;
+            List<FilePojo> recent = new ArrayList<>();
             for (FilePojo pojo : cachedFiles) {
                 if (searcher.isCancelled()) return;
                 if (pojo.isDirectory) continue;
                 if (!searchPart.isEmpty() && !pojo.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
                     continue;
                 }
-                pojo.relevance = relevance--;
-                if (!searcher.addResult(pojo)) return;
-                if (++added >= 30) return;
+                recent.add(pojo);
             }
+            vaultCursor.emitFirstPage(recent, searcher, 1000);
             return;
         }
 
@@ -298,7 +311,7 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                     }
                 }
             }
-            int added = 0;
+            List<FilePojo> matchingVault = new ArrayList<>();
             for (FilePojo pojo : cachedFiles) {
                 if (searcher.isCancelled()) {
                     return;
@@ -306,15 +319,9 @@ public class FilesProvider extends SimpleProvider<FilePojo> {
                 if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
                     continue;
                 }
-                pojo.relevance = relevance--;
-                if (!searcher.addResult(pojo)) {
-                    return;
-                }
-                added++;
-                if (added >= RECENT_LIMIT) {
-                    return;
-                }
+                matchingVault.add(pojo);
             }
+            vaultCursor.emitFirstPage(matchingVault, searcher, relevance);
             return;
         }
 

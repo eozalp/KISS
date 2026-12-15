@@ -328,7 +328,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             adapter.onLongClick(pos, v);
             return true;
         });
-        // Uncapped lazy pagination when scrolling up through large folders (.f .../)
+        // Uncapped lazy pagination when scrolling up through ANY data command (.f, .s, .n, .c, .i, .p)
         this.list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
             private boolean loadingPage = false;
 
@@ -342,19 +342,16 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     return;
                 }
                 String currentQ = searchEditText != null ? searchEditText.getText().toString().trim() : "";
-                if (!currentQ.toLowerCase(java.util.Locale.ROOT).startsWith(".f") || !currentQ.contains("/")) {
-                    return;
-                }
-                fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider fp =
-                        KissApplication.getApplication(MainActivity.this).getDataHandler().getFilesProvider();
-                if (fp == null || !fp.hasMoreBrowseFiles()) {
+                fr.neamar.kiss.dataprovider.simpleprovider.PaginatedProvider pp =
+                        KissApplication.getApplication(MainActivity.this).getDataHandler().getPaginatedProviderForQuery(currentQ);
+                if (pp == null || !pp.hasMorePages()) {
                     return;
                 }
                 loadingPage = true;
                 try {
                     View firstChild = view.getChildAt(0);
                     int topOffset = firstChild != null ? firstChild.getTop() : 0;
-                    int added = adapter.prependPojos(fp.loadNextBrowsePage());
+                    int added = adapter.prependPojos(pp.loadNextPage());
                     if (added > 0) {
                         list.setSelectionFromTop(firstVisibleItem + added, topOffset);
                     }

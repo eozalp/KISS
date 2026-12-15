@@ -15,15 +15,18 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import fr.neamar.kiss.command.MultiTokenMatcher;
+import fr.neamar.kiss.R;
+import fr.neamar.kiss.command.CommandFilter;
 import fr.neamar.kiss.dataprovider.ReloadFilter;
+import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.pojo.PackageControlPojo;
+import fr.neamar.kiss.pojo.Pojo;
 import fr.neamar.kiss.searcher.Searcher;
 
-public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
-    private static final int EMPTY_LIMIT = 25;
+public class PackageControlProvider extends SimpleProvider<PackageControlPojo> implements PaginatedProvider {
     private static final long CACHE_TTL_MS = 5L * 60L * 1000L; // 5 minutes
     private final WeakReference<Context> contextReference;
+    private final PageCursor<PackageControlPojo> pageCursor = new PageCursor<>();
 
     private volatile List<PackageControlPojo> cachedPackages = Collections.emptyList();
     private volatile long lastLoadedAt = 0L;
@@ -35,6 +38,23 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
     @Override
     public void reload(ReloadFilter filter) {
         lastLoadedAt = 0L;
+        pageCursor.clear();
+    }
+
+    @Override
+    public boolean hasMorePages() {
+        return pageCursor.hasMore();
+    }
+
+    @NonNull
+    @Override
+    public List<? extends Pojo> loadNextPage() {
+        return pageCursor.loadNextPage();
+    }
+
+    @Override
+    public void clearPageSession() {
+        pageCursor.clear();
     }
 
     @NonNull
@@ -87,37 +107,69 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> {
             return;
         }
 
+        CommandFilter.Parsed parsed = CommandFilter.parse(query);
+        if (parsed.isDiscover) {
+            pageCursor.clear();
+            emitFilterHelp(context, searcher);
+            return;
+        }
+
         List<PackageControlPojo> all = getInstalledPackagesCached(context);
-
-        String trimmed = query == null ? "" : query.trim();
-        if (trimmed.isEmpty()) {
-            int count = Math.min(EMPTY_LIMIT, all.size());
-            int relevance = 1000;
-            for (int i = 0; i < count; i++) {
-                PackageControlPojo pojo = all.get(i);
-                pojo.relevance = relevance--;
-                if (!searcher.addResult(pojo)) {
-                    return;
-                }
-            }
-            return;
-        }
-
-        MultiTokenMatcher matcher = new MultiTokenMatcher(trimmed);
-        if (matcher.isEmpty()) {
-            return;
-        }
+        List<PackageControlPojo> matched = new ArrayList<>();
         for (PackageControlPojo pojo : all) {
             if (searcher.isCancelled()) {
                 return;
             }
-            int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedPackage);
-            if (score > 0) {
-                pojo.relevance = score;
-                if (!searcher.addResult(pojo)) {
-                    return;
+            if (!parsed.facet.isEmpty() && !matchesFacet(pojo, parsed.facet)) {
+                continue;
+            }
+            if (!parsed.searchPart.isEmpty()) {
+                String combined = pojo.getName() + " " + pojo.packageName;
+                if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedPackage)) {
+                    continue;
                 }
             }
+            matched.add(pojo);
+        }
+
+        if ("a".equals(parsed.facet) || "az".equals(parsed.facet)) {
+            matched.sort((a, b) -> a.getName().toLowerCase(Locale.ROOT).compareTo(b.getName().toLowerCase(Locale.ROOT)));
+        } else if ("n".equals(parsed.facet) || "new".equals(parsed.facet) || "newest".equals(parsed.facet)) {
+            matched.sort((a, b) -> Long.compare(b.firstInstallTime, a.firstInstallTime));
+        }
+
+        pageCursor.emitFirstPage(matched, searcher, 1000);
+    }
+
+    private static boolean matchesFacet(@NonNull PackageControlPojo pojo, @NonNull String facet) {
+        switch (facet) {
+            case "u":
+            case "user":
+                return pojo.isUserApp;
+            case "s":
+            case "sys":
+            case "system":
+                return !pojo.isUserApp;
+            default:
+                return true;
+        }
+    }
+
+    private static void emitFilterHelp(@NonNull Context context, @NonNull Searcher searcher) {
+        CommandPojo[] filters = new CommandPojo[]{
+                new CommandPojo(CommandPojo.SCHEME + "p/u", ".p.u — " + context.getString(R.string.filter_pkg_user),
+                        context.getString(R.string.filter_pkg_user_desc), ".p.u ", R.drawable.setting_apps),
+                new CommandPojo(CommandPojo.SCHEME + "p/s", ".p.s — " + context.getString(R.string.filter_pkg_system),
+                        context.getString(R.string.filter_pkg_system_desc), ".p.s ", R.drawable.setting_apps),
+                new CommandPojo(CommandPojo.SCHEME + "p/n", ".p.n — " + context.getString(R.string.filter_pkg_newest),
+                        context.getString(R.string.filter_pkg_newest_desc), ".p.n ", R.drawable.ic_timer),
+                new CommandPojo(CommandPojo.SCHEME + "p/a", ".p.a — " + context.getString(R.string.filter_pkg_az),
+                        context.getString(R.string.filter_pkg_az_desc), ".p.a ", R.drawable.setting_apps)
+        };
+        int rel = 1000;
+        for (CommandPojo p : filters) {
+            p.relevance = rel--;
+            if (!searcher.addResult(p)) return;
         }
     }
 }

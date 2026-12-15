@@ -915,4 +915,38 @@
     <string name="backup_file_exported">Backup file saved</string>
     <string name="backup_file_imported">Backup restored</string>
     <string name="backup_file_failed">Could not process backup file</string>
+
+    <!-- v2.9.0: Universal Consistent Filters & Uncapped Lazy Pagination (.x.) -->
+    <string name="filter_unread">Unread</string>
+    <string name="filter_codes">Codes</string>
+    <string name="filter_links">Links</string>
+    <string name="filter_sent">Sent</string>
+    <string name="filter_clearable">Clearable</string>
+    <string name="filter_past">Past</string>
+    <string name="filter_allday">All-day</string>
+    <string name="filter_sms_unread_desc">Unread SMS messages</string>
+    <string name="filter_sms_codes_desc">Messages containing OTP &amp; verification codes</string>
+    <string name="filter_sms_links_desc">Messages containing web links</string>
+    <string name="filter_sms_today_desc">Messages from the last 24 hours</string>
+    <string name="filter_sms_week_desc">Messages from the last 7 days</string>
+    <string name="filter_sms_sent_desc">Messages you sent</string>
+    <string name="filter_notif_codes_desc">Notifications with verification codes</string>
+    <string name="filter_notif_links_desc">Notifications containing web links</string>
+    <string name="filter_notif_today_desc">Notifications from today</string>
+    <string name="filter_notif_clearable_desc">Dismissible notifications only</string>
+    <string name="filter_cal_today_desc">Events in the next 24 hours</string>
+    <string name="filter_cal_week_desc">Events in the next 7 days</string>
+    <string name="filter_cal_past_desc">Recent past events (last 90 days)</string>
+    <string name="filter_cal_allday_desc">All-day events &amp; birthdays</string>
+    <string name="filter_notes_today_desc">Notes saved today</string>
+    <string name="filter_notes_week_desc">Notes from the last 7 days</string>
+    <string name="filter_notes_links_desc">Notes containing web links</string>
+    <string name="filter_pkg_user">Installed apps</string>
+    <string name="filter_pkg_user_desc">Your downloaded apps (newest first)</string>
+    <string name="filter_pkg_system">System apps</string>
+    <string name="filter_pkg_system_desc">Built-in device apps</string>
+    <string name="filter_pkg_newest">Newest first</string>
+    <string name="filter_pkg_newest_desc">All apps sorted by install date</string>
+    <string name="filter_pkg_az">A to Z</string>
+    <string name="filter_pkg_az_desc">All apps sorted alphabetically</string>
 </resources>

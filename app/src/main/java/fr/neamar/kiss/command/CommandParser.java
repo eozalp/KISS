@@ -116,11 +116,14 @@ public final class CommandParser {
             rest = withoutDot.substring(spaceIdx + 1).trim();
         }
 
-        // Dot-chained file sub-filters: ".f.", ".f.t", ".f.w", ".f.l", ".f.i", ".f.d"
-        if (token.startsWith("f.") || token.startsWith("file.")) {
+        // Universal dot-chained filters for ANY built-in command:
+        // e.g. ".f.", ".f.big", ".s.", ".s.u", ".s.o bank", ".n.l", ".c.t", ".i.w", ".p.u"
+        int dotIdx = token.indexOf('.');
+        if (dotIdx > 0) {
+            String cmdPart = token.substring(0, dotIdx);
+            String facetPart = token.substring(dotIdx);
             for (CommandDefinition cmd : enabledCommands) {
-                if (cmd.shortAlias.equals("f")) {
-                    String facetPart = token.substring(token.indexOf('.'));
+                if (cmd.matchesExact(cmdPart)) {
                     String combined = rest.isEmpty() ? facetPart : (facetPart + " " + rest);
                     return ParsedQuery.scopedBuiltin(cmd, combined);
                 }
