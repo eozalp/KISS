@@ -247,4 +247,15 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> implements Pa
         lastQueriedAt = now;
         return cachedEvents;
     }
+
+    @NonNull
+    public static String formatDuration(long beginMillis, long endMillis) {
+        long mins = Math.max(0L, TimeUnit.MILLISECONDS.toMinutes(endMillis - beginMillis));
+        if (mins < 60L) {
+            return mins + "m";
+        }
+        long hrs = mins / 60L;
+        long rem = mins % 60L;
+        return rem == 0L ? (hrs + "h") : (hrs + "h " + rem + "m");
+    }
 }
