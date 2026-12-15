@@ -106,17 +106,19 @@ class Widgets extends Forwarder {
     }
 
     void onCreate() {
-        // Initialize widget manager and host, restore widgets
-        mAppWidgetManager = AppWidgetManager.getInstance(mainActivity);
-        mAppWidgetHost = new WidgetHost(mainActivity, APPWIDGET_HOST_ID, this::onAppWidgetRemoved);
+        // Initialize widget manager and host with ApplicationContext (pure AOSP PhoneLayoutInflater,
+        // zero AppCompatActivity Factory2 interference with RemoteViews / RemoteViewsAdapter inflation)
+        Context appContext = mainActivity.getApplicationContext();
+        mAppWidgetManager = AppWidgetManager.getInstance(appContext);
+        mAppWidgetHost = new WidgetHost(appContext, APPWIDGET_HOST_ID, this::onAppWidgetRemoved);
         widgetArea = mainActivity.findViewById(R.id.widgetLayout);
         widgetScroll = mainActivity.findViewById(R.id.widgetScroll);
 
         requestAppWidgetPicked = mainActivity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::appWidgetPicked);
         requestAppWidgetBound = mainActivity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::appWidgetBound);
 
-        restoreWidgets();
         ensureListening();
+        restoreWidgets();
     }
 
     /**
@@ -307,7 +309,7 @@ class Widgets extends Forwarder {
             return;
         }
 
-        mAppWidgetHost.stopListening();
+        ensureListening();
 
         mainActivity.emptyListView.setVisibility(View.GONE);
         widgetArea.removeAllViews();
@@ -352,18 +354,8 @@ class Widgets extends Forwarder {
             }
         }
 
-        // Start listening for widget update
-        mAppWidgetHost.startListening();
-        listeningInstance = new WeakReference<>(this);
-
-        // Notify every restored widget of its exact dp bounds so Android 12+ Glance/responsive widgets inflate cleanly
-        for (int i = 0; i < widgetArea.getChildCount(); i++) {
-            View child = widgetArea.getChildAt(i);
-            if (child instanceof AppWidgetHostView) {
-                AppWidgetHostView hv = (AppWidgetHostView) child;
-                notifyWidgetSize(hv, getSpec(hv));
-            }
-        }
+        // Ensure listening is active after restoring views
+        ensureListening();
     }
 
     private void addWidget(int appWidgetId, int heightDp) {
@@ -386,7 +378,10 @@ class Widgets extends Forwarder {
             return;
         }
 
-        AppWidgetHostView hostView = mAppWidgetHost.createView(mainActivity, appWidgetId, appWidgetInfo);
+        // Pass ApplicationContext so RemoteViews & RemoteViewsAdapter inflate with pure AOSP
+        // PhoneLayoutInflater instead of MainActivity's AppCompatDelegateImpl Factory2
+        AppWidgetHostView hostView = mAppWidgetHost.createView(
+                mainActivity.getApplicationContext(), appWidgetId, appWidgetInfo);
 
         hostView.setMinimumWidth(Math.min(appWidgetInfo.minWidth, appWidgetInfo.minResizeWidth));
         applyWidgetSpec(hostView, spec);

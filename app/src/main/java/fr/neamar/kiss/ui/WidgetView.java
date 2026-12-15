@@ -5,7 +5,9 @@ import static android.content.res.Configuration.UI_MODE_NIGHT_NO;
 import static android.content.res.Configuration.UI_MODE_NIGHT_YES;
 
 import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Outline;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +17,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.RemoteViews;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
@@ -30,6 +35,9 @@ public class WidgetView extends AppWidgetHostView {
     // Watch for long press events at this level to make sure
     // users can always pick up this widget, whatever its content does with touches
     private final GestureDetector longPressDetector;
+    private RemoteViews lastRemoteViews;
+    private int lastReportedWidthDp = -1;
+    private int lastReportedHeightDp = -1;
 
     private static final int POOL_SIZE = Math.max(Runtime.getRuntime().availableProcessors(), 2);
     private static final int KEEP_ALIVE = 1;
@@ -121,11 +129,48 @@ public class WidgetView extends AppWidgetHostView {
         float density = getResources().getDisplayMetrics().density;
         int widthDips = Math.max(1, Math.round(contentW / density));
         int heightDips = Math.max(1, Math.round(contentH / density));
+        if (widthDips == lastReportedWidthDp && heightDips == lastReportedHeightDp) {
+            return;
+        }
+        lastReportedWidthDp = widthDips;
+        lastReportedHeightDp = heightDips;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             updateAppWidgetSize(new Bundle(), Collections.singletonList(new SizeF(widthDips, heightDips)));
         } else {
             updateAppWidgetSize(null, widthDips, heightDips, widthDips, heightDips);
         }
+    }
+
+    @Override
+    public void updateAppWidget(RemoteViews remoteViews) {
+        this.lastRemoteViews = remoteViews;
+        super.updateAppWidget(remoteViews);
+    }
+
+    @Override
+    protected View getErrorView() {
+        String detail = "";
+        AppWidgetProviderInfo info = getAppWidgetInfo();
+        String providerName = (info != null && info.provider != null)
+                ? info.provider.flattenToShortString() : "unknown";
+        if (lastRemoteViews != null) {
+            try {
+                lastRemoteViews.apply(getContext(), new FrameLayout(getContext()));
+            } catch (Throwable t) {
+                Throwable root = t.getCause() != null ? t.getCause() : t;
+                detail = root.getClass().getSimpleName() + ": " + root.getMessage();
+            }
+        } else {
+            detail = "RemoteViews=null";
+        }
+        TextView tv = new TextView(getContext());
+        tv.setText("Couldn't add widget (" + providerName + ")\n" + detail);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(11f);
+        tv.setBackgroundColor(0xB3000000);
+        int pad = Math.round(10f * getResources().getDisplayMetrics().density);
+        tv.setPadding(pad, pad, pad, pad);
+        return tv;
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

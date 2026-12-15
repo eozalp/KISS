@@ -222,8 +222,9 @@ public final class EpubReaderSheet {
 
             contentView = new TextView(context);
             contentView.setTextIsSelectable(true);
-            contentView.setHyphenationFrequency(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                    ? Layout.HYPHENATION_FREQUENCY_NORMAL : 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                contentView.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
+            }
             pageColumn.addView(contentView);
 
             // End-of-chapter next button inside flow for effortless reading
