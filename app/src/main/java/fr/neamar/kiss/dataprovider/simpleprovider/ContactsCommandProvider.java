@@ -7,7 +7,6 @@ import android.text.TextUtils;
 import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,12 +22,12 @@ import fr.neamar.kiss.R;
 import fr.neamar.kiss.command.CommandFilter;
 import fr.neamar.kiss.dataprovider.ContactsProvider;
 import fr.neamar.kiss.normalizer.PhoneNormalizer;
+import fr.neamar.kiss.normalizer.StringNormalizer;
 import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.pojo.ContactsPojo;
 import fr.neamar.kiss.pojo.PhonePojo;
 import fr.neamar.kiss.pojo.Pojo;
 import fr.neamar.kiss.searcher.Searcher;
-import fr.neamar.kiss.utils.FileSearchMatcher;
 import fr.neamar.kiss.utils.Log;
 import fr.neamar.kiss.utils.Permission;
 
@@ -37,7 +36,7 @@ import fr.neamar.kiss.utils.Permission;
  *
  * Supports:
  * - .k.            -> filter discovery (.k.f, .k.r, .k.m, .k.az)
- * - .k / .k <text> -> all contacts (glob/regex search, lazy paginated)
+ * - .k / .k <text> -> all contacts (multi-token & regex/glob search, lazy paginated)
  * - .k.f           -> starred / favorite contacts
  * - .k.r           -> recent calls from Call Log
  * - .k.m           -> missed calls from Call Log
@@ -46,12 +45,10 @@ import fr.neamar.kiss.utils.Permission;
  */
 public class ContactsCommandProvider extends SearchProvider implements PaginatedProvider {
     private static final String TAG = "ContactsCmdProvider";
-    private static final int PAGE_SIZE = 40;
     private static final int MAX_CALL_LOG_SCAN = 250;
 
     private final Context context;
-    @Nullable
-    private volatile PageCursor<Pojo> activeCursor;
+    private final PageCursor<Pojo> pageCursor = new PageCursor<>();
 
     public ContactsCommandProvider(@NonNull Context context) {
         super(context);
@@ -60,32 +57,26 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
 
     @Override
     public boolean hasMorePages() {
-        PageCursor<Pojo> cursor = activeCursor;
-        return cursor != null && cursor.hasMore();
+        return pageCursor.hasMore();
     }
 
-    @Override
     @NonNull
-    public List<Pojo> loadNextPage() {
-        PageCursor<Pojo> cursor = activeCursor;
-        if (cursor == null || !cursor.hasMore()) {
-            return Collections.emptyList();
-        }
-        return cursor.nextPage();
+    @Override
+    public List<? extends Pojo> loadNextPage() {
+        return pageCursor.loadNextPage();
     }
 
     @Override
-    public void resetPagination() {
-        activeCursor = null;
+    public void clearPageSession() {
+        pageCursor.clear();
     }
 
     @Override
     public void requestResults(String query, Searcher searcher) {
-        activeCursor = null;
-        String safeQuery = query == null ? "" : query.trim();
-        CommandFilter filter = CommandFilter.parse(safeQuery);
+        pageCursor.clear();
+        CommandFilter.Parsed filter = CommandFilter.parse(query);
 
-        if (filter.isDiscovery) {
+        if (filter.isDiscover) {
             emitFilterDiscovery(searcher);
             return;
         }
@@ -138,7 +129,7 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
         }
     }
 
-    private void handleContacts(@NonNull CommandFilter filter, @NonNull Searcher searcher) {
+    private void handleContacts(@NonNull CommandFilter.Parsed filter, @NonNull Searcher searcher) {
         if (!Permission.checkPermission(context, Permission.PERMISSION_READ_CONTACTS)) {
             CommandPojo perm = new CommandPojo(
                     CommandPojo.SCHEME + "contacts/permission",
@@ -146,7 +137,7 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
                     context.getString(R.string.contacts_permission_desc),
                     "",
                     R.drawable.ic_phone,
-                    "permission:contacts"
+                    DeviceNervesProvider.TARGET_PERM_CONTACTS
             );
             perm.relevance = 1000;
             searcher.addResult(perm);
@@ -157,9 +148,7 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
                 .getDataHandler().getContactsProvider();
         List<ContactsPojo> all = contactsProvider != null ? contactsProvider.getPojos() : Collections.emptyList();
 
-        FileSearchMatcher matcher = filter.textQuery.isEmpty() ? null : FileSearchMatcher.compile(filter.textQuery);
         List<ContactsPojo> matched = new ArrayList<>();
-
         for (ContactsPojo c : all) {
             if (searcher.isCancelled()) {
                 return;
@@ -167,20 +156,21 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
             if (!filter.matchesAllFacets(f -> matchesContactFacet(c, f))) {
                 continue;
             }
-            if (matcher != null) {
-                boolean hit = matcher.matches(c.getName())
-                        || (!TextUtils.isEmpty(c.phone) && matcher.matches(c.phone))
-                        || (!TextUtils.isEmpty(c.getNickname()) && matcher.matches(c.getNickname()));
-                if (!hit) {
+            if (!filter.searchPart.isEmpty()) {
+                String raw = c.getName()
+                        + (TextUtils.isEmpty(c.phone) ? "" : " " + c.phone)
+                        + (TextUtils.isEmpty(c.getNickname()) ? "" : " " + c.getNickname());
+                StringNormalizer.Result norm = StringNormalizer.normalizeWithResult(raw, false);
+                if (!filter.matchesText(raw, norm)) {
                     continue;
                 }
             }
             matched.add(c);
         }
 
-        if (filter.sortMode == CommandFilter.SortMode.OLDEST) {
+        if ("old".equals(filter.sortMode)) {
             Collections.sort(matched, (a, b) -> b.getName().compareToIgnoreCase(a.getName()));
-        } else if (filter.sortMode == CommandFilter.SortMode.ALPHA) {
+        } else if ("az".equals(filter.sortMode)) {
             Collections.sort(matched, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         } else {
             // Default: starred first, then A-Z
@@ -192,23 +182,11 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
             });
         }
 
-        List<Pojo> pojos = new ArrayList<>(matched.size());
-        int rel = 10000;
-        for (ContactsPojo c : matched) {
-            c.relevance = rel--;
-            pojos.add(c);
-        }
-
-        PageCursor<Pojo> cursor = new PageCursor<>(pojos, PAGE_SIZE);
-        activeCursor = cursor;
-        for (Pojo pojo : cursor.nextPage()) {
-            if (searcher.isCancelled() || !searcher.addResult(pojo)) {
-                return;
-            }
-        }
+        List<Pojo> pojos = new ArrayList<>(matched);
+        pageCursor.emitFirstPage(pojos, searcher, 1000);
     }
 
-    private void handleCallLog(@NonNull CommandFilter filter, @NonNull Searcher searcher) {
+    private void handleCallLog(@NonNull CommandFilter.Parsed filter, @NonNull Searcher searcher) {
         if (!Permission.checkPermission(context, Permission.PERMISSION_READ_CALL_LOG)) {
             CommandPojo perm = new CommandPojo(
                     CommandPojo.SCHEME + "calllog/permission",
@@ -216,7 +194,7 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
                     context.getString(R.string.call_log_permission_desc),
                     "",
                     R.drawable.ic_phone,
-                    "permission:call_log"
+                    DeviceNervesProvider.TARGET_PERM_CALL_LOG
             );
             perm.relevance = 1000;
             searcher.addResult(perm);
@@ -236,8 +214,7 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
         }
 
         boolean missedOnly = filter.hasInclude("m", "missed");
-        FileSearchMatcher matcher = filter.textQuery.isEmpty() ? null : FileSearchMatcher.compile(filter.textQuery);
-        String sortOrder = filter.sortMode == CommandFilter.SortMode.OLDEST
+        String sortOrder = "old".equals(filter.sortMode)
                 ? CallLog.Calls.DATE + " ASC"
                 : CallLog.Calls.DATE + " DESC";
 
@@ -288,8 +265,12 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
                             ? cachedName
                             : (matchedContact != null ? matchedContact.getName() : number);
 
-                    if (matcher != null && !matcher.matches(displayName) && !matcher.matches(number)) {
-                        continue;
+                    if (!filter.searchPart.isEmpty()) {
+                        String raw = displayName + " " + number;
+                        StringNormalizer.Result norm = StringNormalizer.normalizeWithResult(raw, false);
+                        if (!filter.matchesText(raw, norm)) {
+                            continue;
+                        }
                     }
 
                     String typeLabel = formatCallType(type);
@@ -311,22 +292,11 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
             Log.w(TAG, "Unable to read call log", e);
         }
 
-        if (filter.sortMode == CommandFilter.SortMode.ALPHA) {
+        if ("az".equals(filter.sortMode)) {
             Collections.sort(results, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         }
 
-        int rel = 10000;
-        for (Pojo p : results) {
-            p.relevance = rel--;
-        }
-
-        PageCursor<Pojo> cursor = new PageCursor<>(results, PAGE_SIZE);
-        activeCursor = cursor;
-        for (Pojo pojo : cursor.nextPage()) {
-            if (searcher.isCancelled() || !searcher.addResult(pojo)) {
-                return;
-            }
-        }
+        pageCursor.emitFirstPage(results, searcher, 1000);
     }
 
     private boolean matchesContactFacet(@NonNull ContactsPojo c, @NonNull String facet) {

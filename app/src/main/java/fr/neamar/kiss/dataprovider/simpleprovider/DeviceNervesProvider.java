@@ -14,9 +14,9 @@ import java.util.Locale;
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.command.CommandFilter;
 import fr.neamar.kiss.command.SystemNerves;
+import fr.neamar.kiss.normalizer.StringNormalizer;
 import fr.neamar.kiss.pojo.CommandPojo;
 import fr.neamar.kiss.searcher.Searcher;
-import fr.neamar.kiss.utils.FileSearchMatcher;
 
 /**
  * Unified .d / .device Device Nerves Hub.
@@ -125,9 +125,7 @@ public class DeviceNervesProvider extends SearchProvider {
 
     @Override
     public void requestResults(String query, Searcher searcher) {
-        String safeQuery = query == null ? "" : query.trim();
-        CommandFilter filter = CommandFilter.parse(safeQuery);
-        FileSearchMatcher matcher = filter.textQuery.isEmpty() ? null : FileSearchMatcher.compile(filter.textQuery);
+        CommandFilter.Parsed filter = CommandFilter.parse(query);
 
         List<CommandPojo> results = new ArrayList<>();
         int baseRel = 1000;
@@ -136,15 +134,19 @@ public class DeviceNervesProvider extends SearchProvider {
             if (searcher.isCancelled()) {
                 return;
             }
-            if (!filter.isDiscovery && filter.hasFilters()) {
+            if (!filter.isDiscover && filter.hasFilters()) {
                 if (!filter.matchesAllFacets(item::matchesFacet)) {
                     continue;
                 }
             }
             String title = ".d." + item.key + " — " + context.getString(item.titleRes);
             String desc = context.getString(item.descRes);
-            if (matcher != null && !matcher.matches(title) && !matcher.matches(desc) && !matcher.matches(item.key)) {
-                continue;
+            if (!filter.searchPart.isEmpty()) {
+                String raw = title + " " + desc + " " + item.key;
+                StringNormalizer.Result norm = StringNormalizer.normalizeWithResult(raw, false);
+                if (!filter.matchesText(raw, norm)) {
+                    continue;
+                }
             }
 
             CommandPojo pojo = new CommandPojo(
@@ -160,7 +162,7 @@ public class DeviceNervesProvider extends SearchProvider {
             results.add(pojo);
         }
 
-        if (filter.sortMode == CommandFilter.SortMode.ALPHA) {
+        if ("az".equals(filter.sortMode)) {
             Collections.sort(results, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
             int r = 1000;
             for (CommandPojo p : results) {
