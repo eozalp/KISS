@@ -212,8 +212,8 @@ public class AppActionResult extends Result<AppActionPojo> {
                             src.targetPackage,
                             src.targetActivity,
                             src.customAction,
-                            src.customMime,
-                            src.extraKey,
+                            src.mimeType,
+                            src.extrasSpec,
                             src.macroSteps
                     );
                     List<CustomVerb> all = new ArrayList<>(CustomVerbsStore.load(context));
