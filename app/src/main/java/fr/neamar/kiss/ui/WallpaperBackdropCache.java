@@ -86,6 +86,7 @@ public final class WallpaperBackdropCache {
         }, "kiss-glass-backdrop").start();
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     @Nullable
     private static Snapshot captureWallpaper(@NonNull Context context) {
         try {
@@ -132,7 +133,7 @@ public final class WallpaperBackdropCache {
 
             BitmapShader shader = new BitmapShader(out, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             return new Snapshot(shader, (float) targetW / screenW, (float) targetH / screenH);
-        } catch (SecurityException | OutOfMemoryError | RuntimeException ignored) {
+        } catch (OutOfMemoryError | RuntimeException ignored) {
             return null;
         }
     }
