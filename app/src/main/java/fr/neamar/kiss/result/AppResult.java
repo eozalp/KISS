@@ -277,6 +277,7 @@ public class AppResult extends ResultWithTags<AppPojo> {
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
         super.buildPopupMenu(context, adapter);
 
+        adapter.add(new ListPopup.Item(context, R.string.menu_app_actions));
         adapter.add(new ListPopup.Item(context, R.string.menu_exclude));
         adapter.add(new ListPopup.Item(context, R.string.menu_app_rename));
         if (!pojo.isDisabled()) {
@@ -311,7 +312,10 @@ public class AppResult extends ResultWithTags<AppPojo> {
 
     @Override
     protected boolean popupMenuClickHandler(final Context context, final RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.menu_app_details) {
+        if (stringId == R.string.menu_app_actions) {
+            hopToQuery(context, ".a " + pojo.getName());
+            return true;
+        } else if (stringId == R.string.menu_app_details) {
             launchAppDetails(context);
             return true;
         } else if (stringId == R.string.menu_app_store) {
@@ -435,11 +439,26 @@ public class AppResult extends ResultWithTags<AppPojo> {
         java.util.List<QuickAction> actions = new java.util.ArrayList<>();
         actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
                 () -> fastLaunch(context, anchorView)));
+        actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.menu_app_actions),
+                () -> hopToQuery(context, ".a " + pojo.getName())));
+        actions.add(new QuickAction('n', R.drawable.ic_message, context.getString(R.string.cmd_notifications_title),
+                () -> hopToQuery(context, ".n " + pojo.getName())));
+        actions.add(new QuickAction('p', R.drawable.setting_apps, context.getString(R.string.cmd_pkg_title),
+                () -> hopToQuery(context, ".p " + pojo.getName())));
         actions.add(new QuickAction('i', R.drawable.ic_smart_settings, context.getString(R.string.menu_app_details),
                 () -> launchAppDetails(context)));
         actions.add(new QuickAction('u', R.drawable.ic_smart_delete, context.getString(R.string.menu_app_uninstall),
                 () -> launchUninstall(context)));
         return actions;
+    }
+
+    private void hopToQuery(@NonNull Context context, @NonNull String nextQuery) {
+        if (context instanceof fr.neamar.kiss.MainActivity) {
+            fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+            act.searchEditText.setText(nextQuery);
+            act.searchEditText.setSelection(nextQuery.length());
+            act.showKeyboard();
+        }
     }
 
     private void launchAppDetails(Context context) {

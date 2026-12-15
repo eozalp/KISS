@@ -258,6 +258,20 @@ public class NotificationResult extends Result<NotificationPojo> {
                 () -> openApp(context)));
         actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title),
                 () -> fr.neamar.kiss.ui.QuickLookTools.showActionPipeDialog(context, fullText)));
+        if (!pojo.packageName.isEmpty()) {
+            actions.add(new QuickAction('i', R.drawable.ic_smart_settings, context.getString(R.string.pkg_menu_notifications), () -> {
+                Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                        ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pojo.packageName)
+                        : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + pojo.packageName));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(intent);
+                } catch (android.content.ActivityNotFoundException ignored) {
+                }
+            }));
+        }
         actions.add(new QuickAction('c', R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), () -> {
             ClipboardUtils.setClipboard(context, fullText);
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();

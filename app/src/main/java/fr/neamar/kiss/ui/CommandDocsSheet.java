@@ -106,18 +106,19 @@ public final class CommandDocsSheet {
             ),
             new DocSection(
                     "APP CAPABILITY MAP (.a) — LIVE MINING",
-                    new DocEntry(".a <app>", "See every mined capability of an app (shortcuts, search, send, create, screens)", ".a "),
+                    new DocEntry(".a <app>  /  .a.r", "Every mined capability of an app, or your most-used recent capabilities (.a.r)", ".a "),
                     new DocEntry(".a.s", "App Shortcuts (LauncherApps static & dynamic shortcuts across all apps)", ".a.s "),
                     new DocEntry(".a.q <app> <query>", "Search or play inside any app (e.g. .a.q spotify chill jazz)", ".a.q "),
                     new DocEntry(".a.w <app> <text>", "Send text straight into any app (or clipboard if text omitted)", ".a.w "),
                     new DocEntry(".a.t <app> <text>", "Process text in installed tools (Translate, Dictionary, Notes)", ".a.t "),
-                    new DocEntry(".a.c", "Create & Capture actions (New Event, Contact, Document, Alarm, Camera)", ".a.c "),
-                    new DocEntry(".a.go  /  .a.u", "Deep internal app screens (.a.go) & URI/link handlers (.a.u)", ".a.go "),
-                    new DocEntry("Action Mode v", "Press Space+. then v (or long-press) on any .a row to save it as a permanent .verb", "")
+                    new DocEntry(".a.c  /  .a.f", "Create & Capture (.a.c) & MIME File Handlers (.a.f pdf/img/vid)", ".a.c "),
+                    new DocEntry(".a.go  /  .a.u  /  .a.tile", "Deep screens (.a.go), Custom URI schemes (.a.u), & Quick Settings tiles (.a.tile)", ".a.go "),
+                    new DocEntry("Pin or Save .verb", "Long-press any .a or .d row to Pin to Favorites dock, or press Space+. -> v to save as .verb", "")
             ),
             new DocSection(
-                    "DEVICE NERVES (.d) & WIRELESS",
-                    new DocEntry(".d.info  /  .d.ram  /  .d.b  /  .d.s", "Frosted Device Vitals card, RAM & uptime, Battery, or Storage", ".d.info"),
+                    "DEVICE NERVES (.d), LIVE PULSE & CHAINS",
+                    new DocEntry(".d.now  /  .d.info", "Live Device Pulse (.d.now) or full Device Vitals (.d.info) frosted card", ".d.now"),
+                    new DocEntry(".d.silent ; .d.dim ; .d.dnd", "Chain multiple commands with ';' — press Space+. -> v to save any chain as a .verb", ".d.silent ; .d.dim"),
                     new DocEntry(".d.br 40  /  .d.v 60  /  .d.t 10", "Exact brightness %, media volume %, or quick countdown timer (mins)", ".d.br 40"),
                     new DocEntry(".d.torch  /  .d.torch 3", "Toggle Flashlight or set strength 1–5 (Android 13+)", ".d.torch"),
                     new DocEntry(".d.wifi  /  .d.vol  /  .d.bt  /  .d.nfc", "Floating Internet & Volume panels, Bluetooth, NFC, Hotspot (.d.hot), VPN (.d.vpn)", ".d.wifi"),
@@ -134,7 +135,7 @@ public final class CommandDocsSheet {
                     new DocEntry("1 – 5", "Jump directly to result #1 through #5", ""),
                     new DocEntry("p  /  o  /  s  /  c", "Quick Look peek, Open, Share, or Copy/Call the highlighted item", ""),
                     new DocEntry("a", "Pipe the highlighted file, SMS, notification, or note into Action Garden", ""),
-                    new DocEntry("b  /  r  /  m  /  d  /  q", "Wi-Fi Beam, Rename/Reply, Move/Message, Delete, or QR Code", "")
+                    new DocEntry("a / n / p / s / r / x / w", "Cross-domain hops: App->.a/.n/.p, Contact->.s/.k.r, Pkg->X-Ray(x)/Links(l), File->Direct App(w)", "")
             ),
             new DocSection(
                     "QUICK LOOK STUDIO & 2D WIDGETS",

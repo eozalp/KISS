@@ -1100,4 +1100,26 @@
     <string name="app_action_verb_hint">Short trigger (e.g. kp)</string>
     <string name="app_action_verb_invalid">Choose a short, unused trigger name</string>
     <string name="app_action_verb_saved">Saved shortcut %1$s</string>
+
+    <!-- v3.3.0: Live OS State, .d.now Pulse, Command Chains, Deep Mining, Cross-Domain Hops, X-Ray & System Router -->
+    <string name="nerve_live_pulse">Live Device Pulse</string>
+    <string name="nerve_live_pulse_desc">On-demand snapshot of media, clipboard, notifications &amp; hardware</string>
+    <string name="chain_run_title">Run Chain: %1$s</string>
+    <string name="chain_run_desc">Tap or Enter to run all steps · Space+. then v to save as .verb</string>
+    <string name="chain_executed_toast">Ran %1$d chained actions</string>
+    <string name="chain_save_title">Save Chain as .verb</string>
+    <string name="filter_act_recent">Recent Actions</string>
+    <string name="filter_act_recent_desc">Your most recently used mined app capabilities</string>
+    <string name="filter_act_files">File Handlers</string>
+    <string name="filter_act_files_desc">Apps registered to open PDF, image, video, audio &amp; text files</string>
+    <string name="filter_act_tiles">Quick Settings Tiles</string>
+    <string name="filter_act_tiles_desc">Quick Settings tile services provided by installed apps</string>
+    <string name="files_route_app_title">Route directly to app</string>
+    <string name="menu_app_actions">App Actions</string>
+    <string name="pkg_menu_xray">App X-Ray</string>
+    <string name="pkg_menu_default_links">Open-by-default links</string>
+    <string name="ctx_low_battery">Battery at %1$d%% — tap .d.dim to save power</string>
+    <string name="ctx_link_qr_hint">Link on clipboard — tap .d.qr for offline QR</string>
+    <string name="ctx_audio_active_hint">Audio playing — tap .a.q to search &amp; play in apps</string>
+    <string name="route_via_kiss">Route via KISS</string>
 </resources>

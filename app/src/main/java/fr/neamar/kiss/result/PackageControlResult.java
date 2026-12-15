@@ -114,8 +114,12 @@ public class PackageControlResult extends Result<PackageControlPojo> {
 
     @Override
     protected void buildPopupMenu(Context context, ArrayAdapter<ListPopup.Item> adapter) {
+        adapter.add(new ListPopup.Item(context, R.string.pkg_menu_xray));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             adapter.add(new ListPopup.Item(context, R.string.pkg_menu_notifications));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            adapter.add(new ListPopup.Item(context, R.string.pkg_menu_default_links));
         }
         adapter.add(new ListPopup.Item(context, R.string.pkg_menu_share_apk));
         adapter.add(new ListPopup.Item(context, R.string.pkg_menu_store));
@@ -126,11 +130,14 @@ public class PackageControlResult extends Result<PackageControlPojo> {
 
     @Override
     protected boolean popupMenuClickHandler(Context context, RecordAdapter parent, int stringId, View parentView) {
-        if (stringId == R.string.pkg_menu_notifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_APP_PACKAGE, pojo.packageName);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startSafely(context, intent);
+        if (stringId == R.string.pkg_menu_xray) {
+            showAppXRay(context);
+            return true;
+        } else if (stringId == R.string.pkg_menu_notifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            openNotificationSettings(context);
+            return true;
+        } else if (stringId == R.string.pkg_menu_default_links && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            openDefaultLinksSettings(context);
             return true;
         } else if (stringId == R.string.pkg_menu_share_apk) {
             shareApk(context);
@@ -206,12 +213,99 @@ public class PackageControlResult extends Result<PackageControlPojo> {
         }
     }
 
+    private void openNotificationSettings(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, pojo.packageName);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startSafely(context, intent);
+        } else {
+            doLaunch(context, null);
+        }
+    }
+
+    private void openDefaultLinksSettings(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent intent = new Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
+                    Uri.parse("package:" + pojo.packageName));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startSafely(context, intent);
+        } else {
+            doLaunch(context, null);
+        }
+    }
+
+    private void showAppXRay(@NonNull Context context) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Package: ").append(pojo.packageName).append("\n");
+        if (!pojo.versionName.isEmpty()) {
+            sb.append("Version: ").append(pojo.versionName).append("\n");
+        }
+        if (pojo.apkSizeBytes > 0) {
+            sb.append("APK Size: ")
+                    .append(fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider.formatFileSize(pojo.apkSizeBytes))
+                    .append("\n");
+        }
+        try {
+            PackageManager pm = context.getPackageManager();
+            android.content.pm.PackageInfo pi = pm.getPackageInfo(pojo.packageName, PackageManager.GET_PERMISSIONS);
+            if (pi.applicationInfo != null) {
+                sb.append("Target SDK: API ").append(pi.applicationInfo.targetSdkVersion).append("\n");
+            }
+            java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US);
+            if (pi.firstInstallTime > 0) {
+                sb.append("Installed: ").append(df.format(new java.util.Date(pi.firstInstallTime))).append("\n");
+            }
+            if (pi.lastUpdateTime > 0) {
+                sb.append("Updated: ").append(df.format(new java.util.Date(pi.lastUpdateTime))).append("\n");
+            }
+            if (pi.requestedPermissions != null && pi.requestedPermissionsFlags != null) {
+                java.util.List<String> granted = new java.util.ArrayList<>();
+                for (int i = 0; i < pi.requestedPermissions.length; i++) {
+                    if ((pi.requestedPermissionsFlags[i] & android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0) {
+                        String p = pi.requestedPermissions[i];
+                        int dot = p.lastIndexOf('.');
+                        granted.add(dot >= 0 ? p.substring(dot + 1) : p);
+                    }
+                }
+                sb.append("\nGranted Permissions (").append(granted.size()).append("):\n");
+                for (String g : granted) {
+                    sb.append("• ").append(g).append("\n");
+                }
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                context,
+                pojo.getName() + " — X-Ray",
+                sb.toString().trim(),
+                null);
+    }
+
     @NonNull
     @Override
     public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
         java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        actions.add(new QuickAction('x', R.drawable.ic_action_peek, context.getString(R.string.pkg_menu_xray),
+                () -> showAppXRay(context)));
         actions.add(new QuickAction('o', R.drawable.ic_smart_settings, context.getString(R.string.menu_app_details),
                 () -> doLaunch(context, anchorView)));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            actions.add(new QuickAction('n', R.drawable.ic_message, context.getString(R.string.pkg_menu_notifications),
+                    () -> openNotificationSettings(context)));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            actions.add(new QuickAction('l', R.drawable.ic_public, context.getString(R.string.pkg_menu_default_links),
+                    () -> openDefaultLinksSettings(context)));
+        }
+        if (context instanceof fr.neamar.kiss.MainActivity) {
+            actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.menu_app_actions), () -> {
+                fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+                String q = ".a " + pojo.getName();
+                act.searchEditText.setText(q);
+                act.searchEditText.setSelection(q.length());
+            }));
+        }
         if (!pojo.sourceDir.isEmpty()) {
             actions.add(new QuickAction('s', R.drawable.ic_action_share, context.getString(R.string.pkg_menu_share_apk),
                     () -> shareApk(context)));

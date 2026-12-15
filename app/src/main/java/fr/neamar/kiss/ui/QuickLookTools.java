@@ -62,6 +62,55 @@ public final class QuickLookTools {
     }
 
     /**
+     * Direct MIME-aware file app router: queries PackageManager for exact VIEW/EDIT handlers
+     * for this file's MIME type, bypassing Android's slow generic chooser.
+     */
+    public static void showDirectFileAppPicker(
+            @NonNull Context context,
+            @NonNull File file,
+            @NonNull String mimeType) {
+        if (!file.exists()) {
+            Toast.makeText(context, R.string.files_not_found, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Uri uri;
+        try {
+            uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
+        } catch (IllegalArgumentException e) {
+            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.content.pm.PackageManager pm = context.getPackageManager();
+        Intent probe = new Intent(Intent.ACTION_VIEW);
+        probe.setDataAndType(uri, mimeType);
+        List<android.content.pm.ResolveInfo> handlers = pm.queryIntentActivities(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        if (handlers.isEmpty()) {
+            Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[handlers.size()];
+        for (int i = 0; i < handlers.size(); i++) {
+            CharSequence l = handlers.get(i).loadLabel(pm);
+            labels[i] = l != null ? l.toString() : handlers.get(i).activityInfo.packageName;
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.files_route_app_title)
+                .setItems(labels, (d, which) -> {
+                    android.content.pm.ResolveInfo chosen = handlers.get(which);
+                    Intent launch = new Intent(Intent.ACTION_VIEW);
+                    launch.setDataAndType(uri, mimeType);
+                    launch.setClassName(chosen.activityInfo.packageName, chosen.activityInfo.name);
+                    launch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        context.startActivity(launch);
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        Toast.makeText(context, R.string.files_no_app, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
+
+    /**
      * One-Tap Action Piping: sends any previewed text straight into any Action Garden verb.
      */
     public static void showActionPipeDialog(@NonNull Context context, @NonNull String payload) {

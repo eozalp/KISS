@@ -104,6 +104,36 @@ public final class ContextPredictor {
                 }
                 break;
             }
+            case "d": {
+                android.content.Intent battery = context.registerReceiver(null,
+                        new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                if (battery != null) {
+                    int level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                    int pct = scale > 0 ? Math.round((level * 100f) / scale) : level;
+                    if (pct > 0 && pct <= 20) {
+                        boost += 260;
+                        subtitle = context.getString(R.string.ctx_low_battery, pct);
+                    }
+                }
+                if (subtitle == null) {
+                    String clip = ClipboardUtils.getClipboardText(context);
+                    if (clip != null && (clip.startsWith("http://") || clip.startsWith("https://"))) {
+                        boost += 120;
+                        subtitle = context.getString(R.string.ctx_link_qr_hint);
+                    }
+                }
+                break;
+            }
+            case "a": {
+                android.media.AudioManager am = androidx.core.content.ContextCompat.getSystemService(
+                        context, android.media.AudioManager.class);
+                if (am != null && am.isMusicActive()) {
+                    boost += 140;
+                    subtitle = context.getString(R.string.ctx_audio_active_hint);
+                }
+                break;
+            }
             default:
                 break;
         }

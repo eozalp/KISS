@@ -107,12 +107,24 @@ public class AppActionResult extends Result<AppActionPojo> {
     }
 
     @Override
+    public Drawable getDrawable(Context context) {
+        return resolveIcon(context);
+    }
+
+    @Override
     public Drawable getGridIcon(@NonNull Context context) {
         return resolveIcon(context);
     }
 
     @Override
     protected void doLaunch(Context context, View v) {
+        String baseId = pojo.id;
+        int slash = baseId.lastIndexOf('/');
+        if (slash > AppActionPojo.SCHEME.length() && baseId.substring(slash + 1).matches("-?\\d+")) {
+            baseId = baseId.substring(0, slash);
+        }
+        fr.neamar.kiss.command.AppActionHistory.record(context, baseId);
+
         CustomVerb verb = pojo.verb;
         if (verb.mode == CustomVerb.Mode.APP_SHORTCUT && verb.targetPackage != null) {
             SystemNerves.launchAppShortcut(context, verb.targetPackage, verb.template);
@@ -257,7 +269,7 @@ public class AppActionResult extends Result<AppActionPojo> {
 
     @Override
     protected boolean isAllowedAsFavorite() {
-        return false;
+        return pojo.payload.isEmpty();
     }
 
     @Override

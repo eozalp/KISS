@@ -60,6 +60,11 @@ public class CommandResult extends Result<CommandPojo> {
     }
 
     @Override
+    public Drawable getDrawable(Context context) {
+        return getGridIcon(context);
+    }
+
+    @Override
     public Drawable getGridIcon(@NonNull Context context) {
         Drawable drawable = ContextCompat.getDrawable(context, pojo.iconRes);
         if (drawable != null) {
@@ -88,6 +93,12 @@ public class CommandResult extends Result<CommandPojo> {
     protected void doLaunch(Context context, View v) {
         if (pojo.settingsTarget != null) {
             String target = pojo.settingsTarget;
+            if (target.startsWith(fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_CHAIN_PREFIX)) {
+                String chain = target.substring(
+                        fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_CHAIN_PREFIX.length());
+                fr.neamar.kiss.command.SystemNerves.executeCommandChain(context, chain);
+                return;
+            }
             if (target.startsWith(fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX)) {
                 String payload = target.substring(
                         fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX.length());
@@ -163,7 +174,61 @@ public class CommandResult extends Result<CommandPojo> {
 
     @Override
     protected boolean isAllowedAsFavorite() {
-        return false;
+        return pojo.id.startsWith(CommandPojo.SCHEME + "device/");
+    }
+
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        if (pojo.settingsTarget != null && pojo.settingsTarget.startsWith(
+                fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_CHAIN_PREFIX)) {
+            String chain = pojo.settingsTarget.substring(
+                    fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_CHAIN_PREFIX.length());
+            java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+            actions.add(new QuickAction('o', R.drawable.ic_smart_bolt, context.getString(R.string.files_peek_open),
+                    () -> fr.neamar.kiss.command.SystemNerves.executeCommandChain(context, chain)));
+            actions.add(new QuickAction('v', R.drawable.ic_smart_save, context.getString(R.string.app_action_menu_save_verb),
+                    () -> showSaveChainDialog(context, chain)));
+            return actions;
+        }
+        return super.getQuickActions(context, anchorView);
+    }
+
+    private void showSaveChainDialog(@NonNull Context context, @NonNull String chain) {
+        android.widget.EditText input = new android.widget.EditText(context);
+        input.setSingleLine(true);
+        input.setHint(R.string.app_action_verb_hint);
+        int pad = Math.round(20 * context.getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(context);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input);
+
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.chain_save_title)
+                .setMessage(chain)
+                .setView(box)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    String raw = input.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    if (raw.startsWith(".")) raw = raw.substring(1);
+                    raw = raw.replaceAll("[^a-z0-9_]", "");
+                    if (raw.isEmpty() || fr.neamar.kiss.command.CustomVerbsStore.isReservedTrigger(raw)) {
+                        android.widget.Toast.makeText(context, R.string.app_action_verb_invalid, android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    fr.neamar.kiss.command.CustomVerb verb = new fr.neamar.kiss.command.CustomVerb(
+                            raw, "Chain: " + chain, fr.neamar.kiss.command.CustomVerb.Mode.SYSTEM_NERVE,
+                            "CHAIN:" + chain, null, null);
+                    java.util.List<fr.neamar.kiss.command.CustomVerb> all =
+                            new java.util.ArrayList<>(fr.neamar.kiss.command.CustomVerbsStore.load(context));
+                    for (int i = all.size() - 1; i >= 0; i--) {
+                        if (all.get(i).trigger.equals(raw)) all.remove(i);
+                    }
+                    all.add(verb);
+                    fr.neamar.kiss.command.CustomVerbsStore.save(context, all);
+                    android.widget.Toast.makeText(context, context.getString(R.string.app_action_verb_saved, "." + raw), android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     @Override

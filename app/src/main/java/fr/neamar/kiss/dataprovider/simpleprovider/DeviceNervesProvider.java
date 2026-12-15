@@ -33,6 +33,7 @@ public class DeviceNervesProvider extends SearchProvider {
     public static final String TARGET_ACTION_DOC = "action:doc";
     public static final String TARGET_PERM_CONTACTS = "permission:contacts";
     public static final String TARGET_PERM_CALL_LOG = "permission:call_log";
+    public static final String TARGET_CHAIN_PREFIX = "chain:";
 
     private static final class NerveItem {
         final String key;
@@ -78,6 +79,8 @@ public class DeviceNervesProvider extends SearchProvider {
 
     private static final NerveItem[] ITEMS = new NerveItem[]{
             // Live Telemetry & Vitals
+            new NerveItem("now", new String[]{"pulse", "live"}, R.string.nerve_live_pulse, R.string.nerve_live_pulse_desc,
+                    R.drawable.ic_smart_bolt, TARGET_NERVE_PREFIX + SystemNerves.NERVE_LIVE_PULSE),
             new NerveItem("info", new String[]{"vitals", "status", "sys"}, R.string.nerve_vitals, R.string.nerve_vitals_desc,
                     R.drawable.setting_info, TARGET_NERVE_PREFIX + SystemNerves.NERVE_DEVICE_VITALS),
             new NerveItem("b", new String[]{"bat", "battery"}, R.string.nerve_battery, R.string.nerve_battery_desc,
@@ -206,6 +209,13 @@ public class DeviceNervesProvider extends SearchProvider {
                     ? (".d." + item.key + " " + filter.searchPart + " — " + baseTitle)
                     : (".d." + item.key + " — " + baseTitle);
             String desc = context.getString(item.descRes);
+            if (item.target.startsWith(TARGET_NERVE_PREFIX)) {
+                String nerveId = item.target.substring(TARGET_NERVE_PREFIX.length());
+                String live = SystemNerves.getLiveSubtitle(context, nerveId);
+                if (live != null && !live.isEmpty()) {
+                    desc = live;
+                }
+            }
 
             if (!passingParam && !filter.searchPart.isEmpty()) {
                 String raw = title + " " + desc + " " + item.key;
@@ -245,5 +255,42 @@ public class DeviceNervesProvider extends SearchProvider {
                 return;
             }
         }
+    }
+
+    @androidx.annotation.Nullable
+    public static String resolveNerveIdByKey(@NonNull String key) {
+        for (NerveItem item : ITEMS) {
+            if (item.matchesFacet(key) && item.target.startsWith(TARGET_NERVE_PREFIX)) {
+                return item.target.substring(TARGET_NERVE_PREFIX.length());
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean mayFindById(String id) {
+        return id != null && id.startsWith(CommandPojo.SCHEME + "device/");
+    }
+
+    @Override
+    public fr.neamar.kiss.pojo.Pojo findById(String id) {
+        return id == null ? null : findById(context, id);
+    }
+
+    @androidx.annotation.Nullable
+    public static CommandPojo findById(@NonNull Context context, @NonNull String id) {
+        String prefix = CommandPojo.SCHEME + "device/";
+        if (!id.startsWith(prefix)) {
+            return null;
+        }
+        String key = id.substring(prefix.length());
+        for (NerveItem item : ITEMS) {
+            if (item.key.equals(key)) {
+                String title = ".d." + item.key + " — " + context.getString(item.titleRes);
+                String desc = context.getString(item.descRes);
+                return new CommandPojo(id, title, desc, ".d." + item.key, item.iconRes, item.target);
+            }
+        }
+        return null;
     }
 }

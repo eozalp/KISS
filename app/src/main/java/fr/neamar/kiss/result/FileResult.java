@@ -728,6 +728,8 @@ public class FileResult extends Result<FilePojo> {
                         () -> shareFile(context))));
         actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
                 () -> openFile(context, false)));
+        actions.add(new QuickAction('w', R.drawable.setting_apps, context.getString(R.string.files_route_app_title),
+                () -> fr.neamar.kiss.ui.QuickLookTools.showDirectFileAppPicker(context, new File(pojo.path), pojo.mimeType)));
         actions.add(new QuickAction('s', R.drawable.ic_action_share, context.getString(R.string.files_menu_share),
                 () -> shareFile(context)));
         actions.add(new QuickAction('b', R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam),

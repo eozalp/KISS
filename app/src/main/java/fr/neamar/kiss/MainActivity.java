@@ -697,18 +697,35 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             zenGlanceController.refresh();
         }
 
-        // Pasting shared text via intent-filter into kiss search bar
+        // System-wide Intent Router: handle incoming Share (ACTION_SEND) & Select-Text (ACTION_PROCESS_TEXT)
         Intent receivedIntent = getIntent();
-        String receivedIntentAction = receivedIntent.getAction();
-        String receivedIntentType = receivedIntent.getType();
-        if (Intent.ACTION_SEND.equals(receivedIntentAction) && "text/plain".equals(receivedIntentType)) {
-            hideKeyboard();
-            String sharedText = receivedIntent.getStringExtra(Intent.EXTRA_TEXT);
-            // making sure the shared text is not an empty string
-            if (sharedText != null && !TextUtils.isEmpty(sharedText.trim())) {
-                searchEditText.setText(sharedText);
-            } else {
-                Toast.makeText(this, R.string.shared_text_empty, Toast.LENGTH_SHORT).show();
+        if (receivedIntent != null) {
+            String receivedIntentAction = receivedIntent.getAction();
+            String receivedIntentType = receivedIntent.getType();
+            String routedText = null;
+            if (Intent.ACTION_SEND.equals(receivedIntentAction) && "text/plain".equals(receivedIntentType)) {
+                routedText = receivedIntent.getStringExtra(Intent.EXTRA_TEXT);
+            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                    && Intent.ACTION_PROCESS_TEXT.equals(receivedIntentAction)) {
+                CharSequence cs = receivedIntent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+                if (cs != null) {
+                    routedText = cs.toString();
+                }
+            }
+            if (routedText != null) {
+                receivedIntent.setAction(null); // Consume once so orientation/resume never re-triggers
+                hideKeyboard();
+                if (!TextUtils.isEmpty(routedText.trim())) {
+                    final String finalRouted = routedText.trim();
+                    searchEditText.post(() -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                                    this, getString(R.string.route_via_kiss), finalRouted, null);
+                        }
+                    });
+                } else {
+                    Toast.makeText(this, R.string.shared_text_empty, Toast.LENGTH_SHORT).show();
+                }
             }
         }
 

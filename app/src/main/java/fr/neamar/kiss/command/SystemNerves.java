@@ -104,6 +104,7 @@ public final class SystemNerves {
     public static final String NERVE_READ_CLIPBOARD = "READ_CLIPBOARD";
     public static final String NERVE_CAMERA = "CAMERA";
     public static final String NERVE_VIDEO_CAM = "VIDEO_CAM";
+    public static final String NERVE_LIVE_PULSE = "LIVE_PULSE";
 
     private static volatile boolean torchOn = false;
     @Nullable
@@ -117,6 +118,9 @@ public final class SystemNerves {
     }
 
     public static boolean executeNerve(@NonNull Context context, @NonNull String nerveId, @Nullable String arg) {
+        if (nerveId.startsWith("CHAIN:")) {
+            return executeCommandChain(context, nerveId.substring(6)) > 0;
+        }
         String cleanArg = arg == null ? "" : arg.trim();
         switch (nerveId) {
             case NERVE_TORCH:
@@ -218,6 +222,8 @@ public final class SystemNerves {
                 return openCamera(context, false);
             case NERVE_VIDEO_CAM:
                 return openCamera(context, true);
+            case NERVE_LIVE_PULSE:
+                return showLiveDevicePulse(context);
             default:
                 return false;
         }
@@ -802,6 +808,187 @@ public final class SystemNerves {
         ClipboardUtils.setClipboard(context, ts);
         Toast.makeText(context, context.getString(R.string.nerve_timestamp_copied, ts), Toast.LENGTH_SHORT).show();
         return true;
+    }
+
+    /**
+     * Zero-polling live OS state mirror for .d row subtitles.
+     */
+    @Nullable
+    public static String getLiveSubtitle(@NonNull Context context, @NonNull String nerveId) {
+        switch (nerveId) {
+            case NERVE_BATTERY_INFO: {
+                Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (battery == null) return null;
+                int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                int pct = scale > 0 ? Math.round((level * 100f) / scale) : level;
+                double tempC = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0;
+                int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+                String state = context.getString(charging ? R.string.nerve_battery_charging : R.string.nerve_battery_discharging);
+                return String.format(Locale.US, "%d%% · %s · %.1f°C", pct, state, tempC);
+            }
+            case NERVE_STORAGE_INFO: {
+                try {
+                    StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+                    return FilesProvider.formatFileSize(stat.getAvailableBytes())
+                            + " free / " + FilesProvider.formatFileSize(stat.getTotalBytes());
+                } catch (RuntimeException ignored) {
+                    return null;
+                }
+            }
+            case NERVE_RAM_INFO: {
+                ActivityManager am = ContextCompat.getSystemService(context, ActivityManager.class);
+                if (am == null) return null;
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                return FilesProvider.formatFileSize(mi.availMem) + " free / "
+                        + FilesProvider.formatFileSize(mi.totalMem) + " · Up "
+                        + formatUptime(SystemClock.elapsedRealtime());
+            }
+            case NERVE_LOCAL_IP: {
+                String ip = findLocalIpv4();
+                return ip != null ? ("LAN IP: " + ip + " (tap to copy)") : context.getString(R.string.nerve_ip_none);
+            }
+            case NERVE_ROTATE_TOGGLE: {
+                int rot = Settings.System.getInt(context.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0);
+                return rot == 1 ? "Currently: Auto-Rotate ON" : "Currently: Auto-Rotate OFF";
+            }
+            case NERVE_DND_TOGGLE: {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    NotificationManager nm = ContextCompat.getSystemService(context, NotificationManager.class);
+                    if (nm != null) {
+                        boolean on = nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL;
+                        return on ? "Currently: Do Not Disturb ON" : "Currently: OFF";
+                    }
+                }
+                return null;
+            }
+            case NERVE_AWAKE_TOGGLE: {
+                int ms = Settings.System.getInt(context.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 60_000);
+                return "Screen timeout: " + (ms / 1000) + "s";
+            }
+            case NERVE_SILENT:
+            case NERVE_VIBRATE:
+            case NERVE_NORMAL: {
+                AudioManager am = ContextCompat.getSystemService(context, AudioManager.class);
+                if (am == null) return null;
+                int mode = am.getRingerMode();
+                String active = mode == AudioManager.RINGER_MODE_SILENT ? "Silent"
+                        : (mode == AudioManager.RINGER_MODE_VIBRATE ? "Vibrate" : "Ring");
+                return "Active ringer: " + active;
+            }
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * On-demand frosted Live Device Pulse (.d.now) — zero background polling.
+     */
+    private static boolean showLiveDevicePulse(@NonNull Context context) {
+        StringBuilder sb = new StringBuilder();
+
+        // 1. Now Playing Media
+        if (fr.neamar.kiss.notification.NotificationListener.isNotificationAccessEnabled(context)) {
+            MediaController controller = MediaProvider.getPrimaryController(context);
+            if (controller != null && controller.getMetadata() != null) {
+                String title = controller.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+                String artist = controller.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+                if (title != null && !title.trim().isEmpty()) {
+                    sb.append("Now Playing: ").append(title.trim());
+                    if (artist != null && !artist.trim().isEmpty()) {
+                        sb.append(" — ").append(artist.trim());
+                    }
+                    sb.append("\n");
+                }
+            }
+            int activeNotifs = fr.neamar.kiss.notification.NotificationListener.getActiveNotificationsSnapshot().size();
+            sb.append("Active Notifications: ").append(activeNotifs).append("\n");
+        }
+
+        // 2. Clipboard snapshot
+        String clip = ClipboardUtils.getClipboardText(context);
+        if (clip != null && !clip.trim().isEmpty()) {
+            String trimmed = clip.trim().replace('\n', ' ');
+            if (trimmed.length() > 70) {
+                trimmed = trimmed.substring(0, 70) + "…";
+            }
+            sb.append("Clipboard: ").append(trimmed).append("\n");
+        }
+
+        sb.append("\n");
+
+        // 3. Hardware vitals
+        String bat = getLiveSubtitle(context, NERVE_BATTERY_INFO);
+        if (bat != null) sb.append("Battery: ").append(bat).append("\n");
+        String ram = getLiveSubtitle(context, NERVE_RAM_INFO);
+        if (ram != null) sb.append("Memory: ").append(ram).append("\n");
+        String sto = getLiveSubtitle(context, NERVE_STORAGE_INFO);
+        if (sto != null) sb.append("Storage: ").append(sto).append("\n");
+        String ip = findLocalIpv4();
+        sb.append("Local IP: ").append(ip != null ? ip : "Offline").append("\n");
+        String ringer = getLiveSubtitle(context, NERVE_NORMAL);
+        if (ringer != null) sb.append(ringer).append("\n");
+        String dnd = getLiveSubtitle(context, NERVE_DND_TOGGLE);
+        if (dnd != null) sb.append("DND: ").append(dnd);
+
+        QuickLookSheet.showTextPeek(
+                context,
+                context.getString(R.string.nerve_live_pulse),
+                sb.toString().trim(),
+                null);
+        return true;
+    }
+
+    /**
+     * Executes a semicolon-separated one-line command chain (e.g. ".d.silent ; .d.dim ; .d.dnd").
+     */
+    public static int executeCommandChain(@NonNull Context context, @NonNull String rawChain) {
+        String[] parts = rawChain.split(";");
+        int executed = 0;
+        for (String rawPart : parts) {
+            String step = rawPart.trim();
+            if (step.isEmpty()) continue;
+            if (step.startsWith(".d.")) {
+                String rest = step.substring(3).trim();
+                int sp = rest.indexOf(' ');
+                String key = (sp > 0 ? rest.substring(0, sp) : rest).toLowerCase(Locale.ROOT);
+                String arg = sp > 0 ? rest.substring(sp + 1).trim() : null;
+                String nerveId = fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.resolveNerveIdByKey(key);
+                if (nerveId != null && executeNerve(context, nerveId, arg)) {
+                    executed++;
+                }
+            } else if (step.startsWith(".")) {
+                String rest = step.substring(1).trim();
+                int sp = rest.indexOf(' ');
+                String trig = (sp > 0 ? rest.substring(0, sp) : rest).toLowerCase(Locale.ROOT);
+                String arg = sp > 0 ? rest.substring(sp + 1).trim() : "";
+                for (CustomVerb v : CustomVerbsStore.load(context)) {
+                    if (v.trigger.equalsIgnoreCase(trig)) {
+                        if (v.mode == CustomVerb.Mode.SYSTEM_NERVE) {
+                            if (executeNerve(context, v.template, arg)) executed++;
+                        } else if (v.mode == CustomVerb.Mode.APP_SHORTCUT && v.targetPackage != null) {
+                            if (launchAppShortcut(context, v.targetPackage, v.template)) executed++;
+                        } else {
+                            String clip = ClipboardUtils.getClipboardText(context);
+                            Intent intent = VerbIntentBuilder.buildIntent(v, arg, clip != null ? clip : "");
+                            if (intent != null) {
+                                try {
+                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    context.startActivity(intent);
+                                    executed++;
+                                } catch (ActivityNotFoundException | SecurityException ignored) {
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        Toast.makeText(context, context.getString(R.string.chain_executed_toast, executed), Toast.LENGTH_SHORT).show();
+        return executed;
     }
 
     @Nullable

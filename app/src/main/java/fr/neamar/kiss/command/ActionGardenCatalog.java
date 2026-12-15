@@ -46,7 +46,9 @@ public final class ActionGardenCatalog {
         TEXT_TOOLS,
         SEARCH_IN_APP,
         CREATE_CAPTURE,
-        URI_HANDLERS
+        URI_HANDLERS,
+        FILE_HANDLERS,
+        QS_TILES
     }
 
     public static final class GardenItem {
@@ -156,6 +158,9 @@ public final class ActionGardenCatalog {
 
             discoverCreateCaptureActions(context, mined);
             discoverUriSchemeHandlers(context, mined);
+            discoverFileTypeHandlers(context, mined);
+            discoverQuickSettingsTiles(context, mined);
+            discoverTermuxShortcuts(context, mined);
             discoverDeepAppScreens(context, mined);
             discoverSpecializedAppNerves(context, mined);
 
@@ -1001,7 +1006,12 @@ public final class ActionGardenCatalog {
                 {"geo:0,0?q=test", "geo:0,0?q={q}", "Locate in %s", "Open a place or address in %s", "map"},
                 {"mailto:test@example.com", "mailto:{q}", "Email via %s", "Compose an email in %s", "mail"},
                 {"tel:123456", "tel:{q}", "Dial via %s", "Open phone number in %s", "tel"},
-                {"sms:123456", "sms:{q}", "Text via %s", "Start an SMS message in %s", "sms"}
+                {"sms:123456", "sms:{q}", "Text via %s", "Start an SMS message in %s", "sms"},
+                {"obsidian://open", "obsidian://search?query={q}", "Obsidian URI (%s)", "Deep-link into %s via obsidian://", "obs"},
+                {"spotify://open", "spotify:search:{q}", "Spotify URI (%s)", "Deep-link into %s via spotify://", "sp"},
+                {"tg://resolve", "tg://resolve?domain={q}", "Telegram URI (%s)", "Open username or link in %s via tg://", "tg"},
+                {"whatsapp://send", "whatsapp://send?text={q}", "WhatsApp URI (%s)", "Send via whatsapp:// in %s", "wa"},
+                {"market://search?q=test", "market://search?q={q}", "Store Search (%s)", "Search packages in %s via market://", "mkt"}
         };
 
         Set<String> seen = new HashSet<>();
@@ -1048,6 +1058,113 @@ public final class ActionGardenCatalog {
                 ));
             }
         }
+    }
+
+    private static void discoverFileTypeHandlers(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+        String[][] mimes = new String[][]{
+                {"application/pdf", "PDF", "pdf"},
+                {"image/*", "Image", "img"},
+                {"video/*", "Video", "vid"},
+                {"audio/*", "Audio", "aud"},
+                {"text/plain", "Text", "txt"},
+                {"application/zip", "Archive", "zip"}
+        };
+        Set<String> seen = new HashSet<>();
+        for (String[] spec : mimes) {
+            Intent query = new Intent(Intent.ACTION_VIEW);
+            query.setDataAndType(Uri.parse("content://kiss/sample"), spec[0]);
+            List<ResolveInfo> resolved = pm.queryIntentActivities(query, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo ri : resolved) {
+                if (ri.activityInfo == null || !ri.activityInfo.exported) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (selfPkg.equals(pkg)) continue;
+                String key = spec[2] + "|" + pkg;
+                if (!seen.add(key)) continue;
+                String appName = resolveAppName(pm, pkg);
+                String title = appName + " (" + spec[1] + " handler)";
+                String desc = "Opens " + spec[1] + " (" + spec[0] + ") files";
+                String suggested = suggestTrigger(appName + spec[2]);
+                CustomVerb verb = new CustomVerb(
+                        suggested, title, CustomVerb.Mode.CUSTOM_INTENT,
+                        "", pkg, ri.activityInfo.name, Intent.ACTION_MAIN, "", "", "");
+                out.add(new GardenItem(
+                        "filehandler:" + key,
+                        Category.FILE_HANDLERS,
+                        title,
+                        desc,
+                        suggested,
+                        verb,
+                        pkg,
+                        R.drawable.setting_storage
+                ));
+            }
+        }
+    }
+
+    private static void discoverQuickSettingsTiles(@NonNull Context context, @NonNull List<GardenItem> out) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return;
+        }
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+        Intent tileQuery = new Intent("android.service.quicksettings.action.QS_TILE");
+        List<ResolveInfo> services = pm.queryIntentServices(tileQuery, 0);
+        Set<String> seen = new HashSet<>();
+        for (ResolveInfo ri : services) {
+            if (ri.serviceInfo == null) continue;
+            String pkg = ri.serviceInfo.packageName;
+            if (selfPkg.equals(pkg)) continue;
+            CharSequence labelCs = ri.loadLabel(pm);
+            String tileLabel = labelCs != null ? labelCs.toString().trim() : "";
+            String appName = resolveAppName(pm, pkg);
+            if (tileLabel.isEmpty()) tileLabel = appName;
+            String key = pkg + "|" + tileLabel;
+            if (!seen.add(key)) continue;
+            String title = tileLabel + " (" + appName + " Tile)";
+            String desc = "Quick Settings Tile provided by " + appName;
+            String suggested = suggestTrigger(tileLabel);
+            Intent launch = pm.getLaunchIntentForPackage(pkg);
+            String activity = (launch != null && launch.getComponent() != null)
+                    ? launch.getComponent().getClassName() : null;
+            CustomVerb verb = new CustomVerb(
+                    suggested, title, CustomVerb.Mode.CUSTOM_INTENT,
+                    "", pkg, activity, Intent.ACTION_MAIN, "", "", "");
+            out.add(new GardenItem(
+                    "qstile:" + key,
+                    Category.QS_TILES,
+                    title,
+                    desc,
+                    suggested,
+                    verb,
+                    pkg,
+                    R.drawable.ic_smart_bolt
+            ));
+        }
+    }
+
+    private static void discoverTermuxShortcuts(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        try {
+            pm.getPackageInfo("com.termux", 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return; // Zero overhead when Termux is not installed
+        }
+        CustomVerb verb = new CustomVerb(
+                "term", "Open Termux Shell", CustomVerb.Mode.CUSTOM_INTENT,
+                "", "com.termux", "com.termux.app.TermuxActivity",
+                Intent.ACTION_MAIN, "", "", "");
+        out.add(new GardenItem(
+                "termux:shell",
+                Category.DEEP_SCREENS,
+                "Termux Shell (CLI Bridge)",
+                "Jump directly into Termux terminal session",
+                "term",
+                verb,
+                "com.termux",
+                R.drawable.setting_dev
+        ));
     }
 
     @NonNull

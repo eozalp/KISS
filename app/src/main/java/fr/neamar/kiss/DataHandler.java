@@ -438,6 +438,20 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
     }
 
     private void handleDotCommand(@NonNull String query, @NonNull Searcher searcher) {
+        if (query.contains(";")) {
+            String trimmedChain = query.trim();
+            CommandPojo chainPojo = new CommandPojo(
+                    CommandPojo.SCHEME + "chain/" + trimmedChain.hashCode(),
+                    context.getString(R.string.chain_run_title, trimmedChain),
+                    context.getString(R.string.chain_run_desc),
+                    trimmedChain,
+                    R.drawable.ic_smart_bolt,
+                    DeviceNervesProvider.TARGET_CHAIN_PREFIX + trimmedChain
+            );
+            chainPojo.relevance = 2000;
+            searcher.addResult(chainPojo);
+            return;
+        }
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         List<CommandDefinition> enabledCommands = new ArrayList<>();
         for (CommandDefinition def : CommandDefinition.BUILT_IN_COMMANDS) {

@@ -435,6 +435,20 @@ public class ContactsResult extends CallResult<ContactsPojo> {
                 String vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:" + pojo.getName() + "\nTEL:" + pojo.phone + "\nEND:VCARD";
                 fr.neamar.kiss.utils.QrCodeEncoder.showQrSheet(context, pojo.getName(), vcard);
             }));
+            if (context instanceof fr.neamar.kiss.MainActivity) {
+                actions.add(new QuickAction('s', R.drawable.ic_search, context.getString(R.string.cmd_messages_title), () -> {
+                    fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+                    String q = ".s " + pojo.getName();
+                    act.searchEditText.setText(q);
+                    act.searchEditText.setSelection(q.length());
+                }));
+                actions.add(new QuickAction('r', R.drawable.ic_timer, context.getString(R.string.filter_contacts_recent), () -> {
+                    fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;
+                    String q = ".k.r " + pojo.getName();
+                    act.searchEditText.setText(q);
+                    act.searchEditText.setSelection(q.length());
+                }));
+            }
         } else {
             return super.getQuickActions(context, anchorView);
         }

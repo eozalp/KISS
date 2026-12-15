@@ -75,6 +75,8 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
         }
 
         List<GardenItem> allCapabilities = ActionGardenCatalog.discoverAppCapabilitiesCached(context);
+        List<String> recentIds = fr.neamar.kiss.command.AppActionHistory.getRecentIds(context);
+        boolean recentOnly = filter.hasInclude("r", "recent");
 
         // Pre-split first token + remaining payload for zero-setup argument passing (e.g. ".a.w keep buy milk")
         String searchPart = filter.searchPart;
@@ -86,10 +88,16 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
             restPayload = searchPart.substring(firstSpace + 1).trim();
         }
 
+        List<Pojo> recentMatched = new ArrayList<>();
         List<Pojo> matched = new ArrayList<>();
         for (GardenItem item : allCapabilities) {
             if (searcher.isCancelled()) {
                 return;
+            }
+            String baseId = AppActionPojo.SCHEME + item.id;
+            boolean isRecent = recentIds.contains(baseId);
+            if (recentOnly && !isRecent) {
+                continue;
             }
             if (filter.hasFilters() && !filter.matchesAllFacets(f -> matchesCategoryFacet(item.category, f))) {
                 continue;
@@ -136,21 +144,82 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
                     item.iconPackage,
                     item.fallbackIconRes
             );
-            matched.add(pojo);
+            if (isRecent) {
+                recentMatched.add(pojo);
+            } else {
+                matched.add(pojo);
+            }
         }
+
+        if (!recentMatched.isEmpty()) {
+            Collections.sort(recentMatched, (a, b) -> {
+                int ia = recentIds.indexOf(stripPayloadSuffix(a.id));
+                int ib = recentIds.indexOf(stripPayloadSuffix(b.id));
+                return Integer.compare(ia, ib);
+            });
+        }
+
+        List<Pojo> finalList = new ArrayList<>(recentMatched.size() + matched.size());
+        finalList.addAll(recentMatched);
+        finalList.addAll(matched);
 
         if ("az".equals(filter.sortMode)) {
-            Collections.sort(matched, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+            Collections.sort(finalList, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         } else if ("old".equals(filter.sortMode)) {
-            Collections.reverse(matched);
+            Collections.reverse(finalList);
         }
 
-        pageCursor.emitFirstPage(matched, searcher, 1000);
+        pageCursor.emitFirstPage(finalList, searcher, 1000);
+    }
+
+    private static String stripPayloadSuffix(@NonNull String id) {
+        int slash = id.lastIndexOf('/');
+        if (slash > AppActionPojo.SCHEME.length()) {
+            String tail = id.substring(slash + 1);
+            if (tail.matches("-?\\d+")) {
+                return id.substring(0, slash);
+            }
+        }
+        return id;
+    }
+
+    @Override
+    public boolean mayFindById(String id) {
+        return id != null && id.startsWith(AppActionPojo.SCHEME);
+    }
+
+    @Override
+    public Pojo findById(String id) {
+        return id == null ? null : findById(context, id);
+    }
+
+    @androidx.annotation.Nullable
+    public static AppActionPojo findById(@NonNull Context context, @NonNull String id) {
+        if (!id.startsWith(AppActionPojo.SCHEME)) {
+            return null;
+        }
+        String rawId = id.substring(AppActionPojo.SCHEME.length());
+        for (GardenItem item : ActionGardenCatalog.discoverAppCapabilitiesCached(context)) {
+            if (item.id.equals(rawId)) {
+                return new AppActionPojo(
+                        id, item.title, item.description, item.category,
+                        item.templateVerb, "", item.suggestedTrigger,
+                        item.iconPackage, item.fallbackIconRes);
+            }
+        }
+        return null;
     }
 
     private void emitFilterDiscovery(@NonNull Searcher searcher) {
         int rel = 1000;
         CommandPojo[] items = new CommandPojo[]{
+                new CommandPojo(
+                        CommandPojo.SCHEME + "appactions/filter/r",
+                        ".a.r — " + context.getString(R.string.filter_act_recent),
+                        context.getString(R.string.filter_act_recent_desc),
+                        ".a.r ",
+                        R.drawable.ic_timer
+                ),
                 new CommandPojo(
                         CommandPojo.SCHEME + "appactions/filter/s",
                         ".a.s — " + context.getString(R.string.filter_act_shortcuts),
@@ -199,6 +268,20 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
                         context.getString(R.string.filter_act_uri_desc),
                         ".a.u ",
                         R.drawable.ic_public
+                ),
+                new CommandPojo(
+                        CommandPojo.SCHEME + "appactions/filter/f",
+                        ".a.f — " + context.getString(R.string.filter_act_files),
+                        context.getString(R.string.filter_act_files_desc),
+                        ".a.f ",
+                        R.drawable.setting_storage
+                ),
+                new CommandPojo(
+                        CommandPojo.SCHEME + "appactions/filter/tile",
+                        ".a.tile — " + context.getString(R.string.filter_act_tiles),
+                        context.getString(R.string.filter_act_tiles_desc),
+                        ".a.tile ",
+                        R.drawable.ic_smart_bolt
                 )
         };
         for (CommandPojo item : items) {
@@ -238,7 +321,20 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
             case "u":
             case "uri":
             case "link":
+            case "l":
                 return cat == Category.URI_HANDLERS;
+            case "f":
+            case "file":
+            case "files":
+            case "mime":
+                return cat == Category.FILE_HANDLERS;
+            case "tile":
+            case "tiles":
+            case "qs":
+                return cat == Category.QS_TILES;
+            case "r":
+            case "recent":
+                return true;
             default:
                 return true;
         }
@@ -270,6 +366,10 @@ public class AppActionsProvider extends SearchProvider implements PaginatedProvi
                 return context.getString(R.string.filter_act_screens);
             case URI_HANDLERS:
                 return context.getString(R.string.filter_act_uri);
+            case FILE_HANDLERS:
+                return context.getString(R.string.filter_act_files);
+            case QS_TILES:
+                return context.getString(R.string.filter_act_tiles);
             default:
                 return context.getString(R.string.cmd_app_actions_title);
         }
