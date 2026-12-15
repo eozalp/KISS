@@ -71,7 +71,8 @@ public final class CommandDocsSheet {
                             ".. ")
             ),
             new DocSection(
-                    "ALL 12 DOMAINS",
+                    "ALL 13 DOMAINS",
+                    new DocEntry(".a  (App Actions)", "Live map of every installed app's shortcuts, search, send, create & deep screens", ".a."),
                     new DocEntry(".f  (Files)", "Browse storage, search by name/glob/regex, lazy-load all folders & files", ".f "),
                     new DocEntry(".s  (Messages)", "Read SMS, copy OTP codes in 1 tap, filter unread/links/threads", ".s "),
                     new DocEntry(".n  (Notifications)", "Search & peek active notifications, dismiss or jump straight to app", ".n "),
@@ -102,6 +103,17 @@ public final class CommandDocsSheet {
                     new DocEntry(".old", "Oldest first (works across .f, .s, .n, .c, .i, .p, .k)", ".s.old"),
                     new DocEntry(".az", "Alphabetical A-Z (works across .f, .s, .n, .c, .i, .p, .k, .d)", ".p.az"),
                     new DocEntry(".big", "Largest first (Files by size, Apps by APK size)", ".p.big")
+            ),
+            new DocSection(
+                    "APP CAPABILITY MAP (.a) — LIVE MINING",
+                    new DocEntry(".a <app>", "See every mined capability of an app (shortcuts, search, send, create, screens)", ".a "),
+                    new DocEntry(".a.s", "App Shortcuts (LauncherApps static & dynamic shortcuts across all apps)", ".a.s "),
+                    new DocEntry(".a.q <app> <query>", "Search or play inside any app (e.g. .a.q spotify chill jazz)", ".a.q "),
+                    new DocEntry(".a.w <app> <text>", "Send text straight into any app (or clipboard if text omitted)", ".a.w "),
+                    new DocEntry(".a.t <app> <text>", "Process text in installed tools (Translate, Dictionary, Notes)", ".a.t "),
+                    new DocEntry(".a.c", "Create & Capture actions (New Event, Contact, Document, Alarm, Camera)", ".a.c "),
+                    new DocEntry(".a.go  /  .a.u", "Deep internal app screens (.a.go) & URI/link handlers (.a.u)", ".a.go "),
+                    new DocEntry("Action Mode v", "Press Space+. then v (or long-press) on any .a row to save it as a permanent .verb", "")
             ),
             new DocSection(
                     "DEVICE NERVES (.d) & WIRELESS",

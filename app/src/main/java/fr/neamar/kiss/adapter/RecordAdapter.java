@@ -93,7 +93,7 @@ public class RecordAdapter extends BaseAdapter implements SectionIndexer {
 
     @Override
     public int getViewTypeCount() {
-        return 17;
+        return 18;
     }
 
     @Override

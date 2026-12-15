@@ -1077,4 +1077,27 @@
     <string name="nerve_power_desc">Open system power &amp; restart menu</string>
     <string name="nerve_recents">App Switcher</string>
     <string name="nerve_recents_desc">Open recent apps overview</string>
+
+    <!-- v3.2.0: Live .a App Capability & Action Map -->
+    <string name="cmd_app_actions_title">App Actions</string>
+    <string name="cmd_app_actions_desc">Live map of every app\'s shortcuts, search, send, create &amp; deep screens</string>
+    <string name="filter_act_shortcuts">App Shortcuts</string>
+    <string name="filter_act_shortcuts_desc">Static &amp; dynamic deep shortcuts across all installed apps</string>
+    <string name="filter_act_search">Search &amp; Play</string>
+    <string name="filter_act_search_desc">Search or play media directly inside any app (e.g. .a.q spotify jazz)</string>
+    <string name="filter_act_send">Send to App</string>
+    <string name="filter_act_send_desc">Pipe text or clipboard directly into any app (e.g. .a.w keep milk)</string>
+    <string name="filter_act_text">Text Tools</string>
+    <string name="filter_act_text_desc">Process text with installed translators, dictionaries &amp; tools</string>
+    <string name="filter_act_create">Create &amp; Capture</string>
+    <string name="filter_act_create_desc">New event, contact, document, alarm, photo or video hooks</string>
+    <string name="filter_act_screens">Deep Screens</string>
+    <string name="filter_act_screens_desc">Exported internal activities hidden inside installed apps</string>
+    <string name="filter_act_uri">URI &amp; Links</string>
+    <string name="filter_act_uri_desc">Maps, email, phone &amp; SMS scheme handlers</string>
+    <string name="app_action_menu_save_verb">Save as .verb</string>
+    <string name="app_action_verb_desc">Bind \"%1$s\" to a permanent dot shortcut:</string>
+    <string name="app_action_verb_hint">Short trigger (e.g. kp)</string>
+    <string name="app_action_verb_invalid">Choose a short, unused trigger name</string>
+    <string name="app_action_verb_saved">Saved shortcut %1$s</string>
 </resources>

@@ -21,7 +21,8 @@ public enum ProviderName {
     APP_CONTROL(false, "app-control"),
     CUSTOM_VERBS(false, "custom-verbs"),
     CONTACTS_CMD(false, "contacts-cmd"),
-    DEVICE_NERVES(false, "device-nerves");
+    DEVICE_NERVES(false, "device-nerves"),
+    APP_ACTIONS(false, "app-actions");
 
     final boolean isService;
     final String settingName;

@@ -44,7 +44,9 @@ public final class ActionGardenCatalog {
         EVERYDAY,
         SEND_TO_APP,
         TEXT_TOOLS,
-        SEARCH_IN_APP
+        SEARCH_IN_APP,
+        CREATE_CAPTURE,
+        URI_HANDLERS
     }
 
     public static final class GardenItem {
@@ -96,7 +98,71 @@ public final class ActionGardenCatalog {
         }
     }
 
+    private static final long CAPABILITY_CACHE_TTL_MS = 5L * 60L * 1000L;
+    private static final Object CACHE_LOCK = new Object();
+    @Nullable
+    private static volatile List<GardenItem> cachedAppCapabilities;
+    private static volatile long cachedAtMs = 0L;
+
     private ActionGardenCatalog() {
+    }
+
+    public static void invalidateCache() {
+        synchronized (CACHE_LOCK) {
+            cachedAppCapabilities = null;
+            cachedAtMs = 0L;
+        }
+    }
+
+    /**
+     * Fast, 5-minute cached mine of every installed app's OS-registered capabilities
+     * (shortcuts, in-app search, media play, send-to-app, text tools, create/capture,
+     * deep screens, and URI scheme handlers) for the live .a App Actions domain.
+     */
+    @NonNull
+    public static List<GardenItem> discoverAppCapabilitiesCached(@NonNull Context context) {
+        long now = System.currentTimeMillis();
+        List<GardenItem> current = cachedAppCapabilities;
+        if (current != null && (now - cachedAtMs) < CAPABILITY_CACHE_TTL_MS) {
+            return current;
+        }
+        synchronized (CACHE_LOCK) {
+            current = cachedAppCapabilities;
+            if (current != null && (System.currentTimeMillis() - cachedAtMs) < CAPABILITY_CACHE_TTL_MS) {
+                return current;
+            }
+            List<GardenItem> mined = new ArrayList<>();
+            discoverAppDeepShortcuts(context, mined);
+
+            Intent playIntent = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+            discoverAppsForIntent(context, playIntent, Category.MEDIA_PLAY, CustomVerb.Mode.MEDIA_PLAY,
+                    "Play in %s", "Search & play music or audio directly in %s", mined);
+
+            Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
+            discoverAppsForIntent(context, searchIntent, Category.SEARCH_IN_APP, CustomVerb.Mode.SEARCH,
+                    "Search in %s", "Jump directly into %s search", mined);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent processIntent = new Intent(Intent.ACTION_PROCESS_TEXT);
+                processIntent.setType("text/plain");
+                discoverAppsForIntent(context, processIntent, Category.TEXT_TOOLS, CustomVerb.Mode.PROCESS_TEXT,
+                        "Use %s on text", "Process words straight in %s", mined);
+            }
+
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("text/plain");
+            discoverAppsForIntent(context, sendIntent, Category.SEND_TO_APP, CustomVerb.Mode.SEND_TEXT,
+                    "Send to %s", "Share or send text directly into %s", mined);
+
+            discoverCreateCaptureActions(context, mined);
+            discoverUriSchemeHandlers(context, mined);
+            discoverDeepAppScreens(context, mined);
+            discoverSpecializedAppNerves(context, mined);
+
+            cachedAppCapabilities = java.util.Collections.unmodifiableList(mined);
+            cachedAtMs = System.currentTimeMillis();
+            return cachedAppCapabilities;
+        }
     }
 
     @NonNull
@@ -263,6 +329,10 @@ public final class ActionGardenCatalog {
         sendIntent.setType("text/plain");
         discoverAppsForIntent(context, sendIntent, Category.SEND_TO_APP, CustomVerb.Mode.SEND_TEXT,
                 "Send to %s", "Share or send text directly into %s", items);
+
+        // 8. Auto-discovered Create / Capture & URI Scheme Handlers
+        discoverCreateCaptureActions(context, items);
+        discoverUriSchemeHandlers(context, items);
 
         // Match existing user-enabled verbs to discovered garden items
         Set<String> matchedSavedTriggers = new HashSet<>();
@@ -857,6 +927,126 @@ public final class ActionGardenCatalog {
                     pkg,
                     R.drawable.setting_apps
             ));
+        }
+    }
+
+    private static void discoverCreateCaptureActions(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+
+        // Create / Capture intents to mine across installed apps
+        String[][] specs = new String[][]{
+                {Intent.ACTION_INSERT, "vnd.android.cursor.dir/event", "New Event in %s", "Create a calendar event in %s", "ev"},
+                {Intent.ACTION_INSERT, "vnd.android.cursor.dir/contact", "New Contact in %s", "Add a contact in %s", "nc"},
+                {Intent.ACTION_CREATE_DOCUMENT, "text/plain", "New Document in %s", "Create a new document in %s", "doc"},
+                {AlarmClock.ACTION_SET_ALARM, "", "Set Alarm in %s", "Create an alarm in %s", "al"},
+                {MediaStore.ACTION_IMAGE_CAPTURE, "", "Capture Photo (%s)", "Take a photo using %s", "pic"},
+                {MediaStore.ACTION_VIDEO_CAPTURE, "", "Record Video (%s)", "Record a video using %s", "vid"}
+        };
+
+        Set<String> seen = new HashSet<>();
+        for (String[] spec : specs) {
+            Intent query = new Intent(spec[0]);
+            if (!spec[1].isEmpty()) {
+                query.setType(spec[1]);
+            }
+            List<ResolveInfo> resolved = pm.queryIntentActivities(query, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo ri : resolved) {
+                if (ri.activityInfo == null || !ri.activityInfo.exported) {
+                    continue;
+                }
+                String pkg = ri.activityInfo.packageName;
+                if (selfPkg.equals(pkg)) {
+                    continue;
+                }
+                String key = spec[0] + "|" + spec[1] + "|" + pkg;
+                if (!seen.add(key)) {
+                    continue;
+                }
+                String appName = resolveAppName(pm, pkg);
+                String title = String.format(Locale.US, spec[2], appName);
+                String desc = String.format(Locale.US, spec[3], appName);
+                String suggested = suggestTrigger(appName + spec[4]);
+                CustomVerb verb = new CustomVerb(
+                        suggested,
+                        title,
+                        CustomVerb.Mode.CUSTOM_INTENT,
+                        "",
+                        pkg,
+                        ri.activityInfo.name,
+                        spec[0],
+                        spec[1],
+                        "",
+                        ""
+                );
+                out.add(new GardenItem(
+                        "create:" + key,
+                        Category.CREATE_CAPTURE,
+                        title,
+                        desc,
+                        suggested,
+                        verb,
+                        pkg,
+                        R.drawable.ic_smart_add
+                ));
+            }
+        }
+    }
+
+    private static void discoverUriSchemeHandlers(@NonNull Context context, @NonNull List<GardenItem> out) {
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+
+        String[][] schemes = new String[][]{
+                {"geo:0,0?q=test", "geo:0,0?q={q}", "Locate in %s", "Open a place or address in %s", "map"},
+                {"mailto:test@example.com", "mailto:{q}", "Email via %s", "Compose an email in %s", "mail"},
+                {"tel:123456", "tel:{q}", "Dial via %s", "Open phone number in %s", "tel"},
+                {"sms:123456", "sms:{q}", "Text via %s", "Start an SMS message in %s", "sms"}
+        };
+
+        Set<String> seen = new HashSet<>();
+        for (String[] scheme : schemes) {
+            Intent query = new Intent(Intent.ACTION_VIEW, Uri.parse(scheme[0]));
+            List<ResolveInfo> resolved = pm.queryIntentActivities(query, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo ri : resolved) {
+                if (ri.activityInfo == null || !ri.activityInfo.exported) {
+                    continue;
+                }
+                String pkg = ri.activityInfo.packageName;
+                if (selfPkg.equals(pkg)) {
+                    continue;
+                }
+                String key = scheme[1] + "|" + pkg;
+                if (!seen.add(key)) {
+                    continue;
+                }
+                String appName = resolveAppName(pm, pkg);
+                String title = String.format(Locale.US, scheme[2], appName);
+                String desc = String.format(Locale.US, scheme[3], appName);
+                String suggested = suggestTrigger(appName + scheme[4]);
+                CustomVerb verb = new CustomVerb(
+                        suggested,
+                        title,
+                        CustomVerb.Mode.URI_TEMPLATE,
+                        scheme[1],
+                        pkg,
+                        null,
+                        "",
+                        "",
+                        "",
+                        ""
+                );
+                out.add(new GardenItem(
+                        "uri:" + key,
+                        Category.URI_HANDLERS,
+                        title,
+                        desc,
+                        suggested,
+                        verb,
+                        pkg,
+                        R.drawable.ic_public
+                ));
+            }
         }
     }
 

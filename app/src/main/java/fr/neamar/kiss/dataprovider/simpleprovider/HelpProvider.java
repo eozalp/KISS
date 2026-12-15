@@ -150,6 +150,13 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
                     R.drawable.ic_phone
             ));
             items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/app_actions",
+                    ".a — " + context.getString(R.string.cmd_app_actions_title),
+                    context.getString(R.string.cmd_app_actions_desc),
+                    ".a.",
+                    R.drawable.ic_smart_bolt
+            ));
+            items.add(new CommandPojo(
                     CommandPojo.SCHEME + "help/device",
                     ".d — " + context.getString(R.string.cmd_device_title),
                     context.getString(R.string.cmd_device_desc),

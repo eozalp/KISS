@@ -136,6 +136,8 @@ public abstract class Result<T extends Pojo> {
             return new MessageResult((fr.neamar.kiss.pojo.MessagePojo) pojo);
         else if (pojo instanceof PackageControlPojo)
             return new PackageControlResult((PackageControlPojo) pojo);
+        else if (pojo instanceof AppActionPojo)
+            return new AppActionResult((AppActionPojo) pojo);
 
         throw new UnsupportedOperationException("Unable to create a result from POJO");
     }
@@ -175,6 +177,8 @@ public abstract class Result<T extends Pojo> {
             return 15;
         else if (result instanceof MessageResult)
             return 16;
+        else if (result instanceof AppActionResult)
+            return 17;
         else
             return -1;
     }

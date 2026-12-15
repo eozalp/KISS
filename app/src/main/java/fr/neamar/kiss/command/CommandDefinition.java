@@ -119,6 +119,12 @@ public final class CommandDefinition {
                     ProviderName.CONTACTS_CMD, "enable-contacts"
             ),
             new CommandDefinition(
+                    "a", "act",
+                    R.string.cmd_app_actions_title, R.string.cmd_app_actions_desc,
+                    ".a ", R.drawable.ic_smart_bolt,
+                    ProviderName.APP_ACTIONS, null
+            ),
+            new CommandDefinition(
                     "d", "device",
                     R.string.cmd_device_title, R.string.cmd_device_desc,
                     ".d.", R.drawable.ic_smart_bolt,
