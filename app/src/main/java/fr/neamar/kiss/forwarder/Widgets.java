@@ -740,6 +740,8 @@ class Widgets extends Forwarder {
         int initialDp = Math.max(DEFAULT_HEIGHT_DP, getLineSize(getMinHeight(appWidgetInfo)) * 50);
         addWidget(appWidgetId, initialDp);
         serializeState();
+        // Ensure host is actively listening when the very first widget is added
+        onStart();
 
         // Scroll the new widget into view.  When content fits the viewport
         // this is a no-op; when it overflows the scroll view shows the widget.
@@ -840,6 +842,9 @@ class Widgets extends Forwarder {
 
     public void onDestroy() {
         onStop();
+        if (mAppWidgetHost instanceof WidgetHost) {
+            ((WidgetHost) mAppWidgetHost).clearHostViews();
+        }
     }
 
     public void onConfigurationChanged(Configuration newConfig) {

@@ -39,16 +39,19 @@ public class WidgetHost extends AppWidgetHost {
 
     @Override
     public void stopListening() {
-        // If stopListening is called during onDestroy the workaround for https://github.com/Neamar/KISS/issues/744 is not needed any more.
-        // This was necessary because stopListening cleared remote views until https://android.googlesource.com/platform/frameworks/base/+/2857f1c783e69461735a51159f9abdb85378e210
-        // which is ok for calls during onDestroy()
         try {
             super.stopListening();
             Log.d(TAG, "Stop listening");
         } catch (NullPointerException e) {
-            // Ignore, happens on some shitty widget down the stack trace.
+            // Ignore, happens on some widgets down the stack trace.
             Log.w(TAG, "Stop listening failed", e);
         }
+        // NEVER call clearViews() here! stopListening() runs in onStop() whenever the user opens
+        // another app; clearing mViews detaches all live AppWidgetHostViews so they stop receiving
+        // updates when startListening() resumes in onStart().
+    }
+
+    public void clearHostViews() {
         clearViews();
     }
 
