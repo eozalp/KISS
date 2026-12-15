@@ -300,7 +300,10 @@ public final class CommandDocsSheet {
                         MainActivity activity = (MainActivity) context;
                         activity.searchEditText.setText(entry.tryQuery);
                         activity.searchEditText.setSelection(entry.tryQuery.length());
-                        activity.showKeyboard();
+                        activity.searchEditText.postDelayed(() -> {
+                            activity.searchEditText.requestFocus();
+                            activity.showKeyboard();
+                        }, 80L);
                     });
                 }
 

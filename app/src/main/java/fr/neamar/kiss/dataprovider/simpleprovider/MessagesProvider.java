@@ -38,7 +38,7 @@ import fr.neamar.kiss.utils.Log;
 public class MessagesProvider extends SimpleProvider<MessagePojo> implements PaginatedProvider {
     private static final String TAG = "MessagesProvider";
     private static final int MAX_MESSAGES = 5000;
-    private static final long CACHE_TTL_MS = 60_000L;
+    private static final long CACHE_TTL_MS = 5_000L;
 
     private final WeakReference<Context> contextRef;
     private final Map<String, String> senderNameCache = new ConcurrentHashMap<>();

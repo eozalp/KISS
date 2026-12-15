@@ -45,8 +45,25 @@ import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
  */
 public class AppActionResult extends Result<AppActionPojo> {
     private static final String TAG = AppActionResult.class.getSimpleName();
+    private static final android.util.LruCache<String, Drawable> SHARED_APP_ICON_CACHE =
+            new android.util.LruCache<>(96);
     @Nullable
     private volatile Drawable cachedIcon;
+
+    @Nullable
+    public static Drawable getCachedAppIcon(@NonNull Context context, @NonNull String packageName) {
+        Drawable cached = SHARED_APP_ICON_CACHE.get(packageName);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Drawable loaded = context.getPackageManager().getApplicationIcon(packageName);
+            SHARED_APP_ICON_CACHE.put(packageName, loaded);
+            return loaded;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return null;
+        }
+    }
 
     AppActionResult(@NonNull AppActionPojo pojo) {
         super(pojo);
@@ -90,11 +107,10 @@ public class AppActionResult extends Result<AppActionPojo> {
             return icon;
         }
         if (pojo.iconPackage != null) {
-            try {
-                icon = context.getPackageManager().getApplicationIcon(pojo.iconPackage);
+            icon = getCachedAppIcon(context, pojo.iconPackage);
+            if (icon != null) {
                 cachedIcon = icon;
                 return icon;
-            } catch (PackageManager.NameNotFoundException ignored) {
             }
         }
         Drawable fallback = ContextCompat.getDrawable(context, pojo.fallbackIconRes);

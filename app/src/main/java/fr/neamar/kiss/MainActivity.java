@@ -541,6 +541,19 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             }
             String currentText = v.getText().toString();
             String trimmedEnter = currentText.trim();
+            if (trimmedEnter.equalsIgnoreCase(".h.doc") || trimmedEnter.equalsIgnoreCase(".h.docs")) {
+                clearSearchText();
+                hideKeyboard();
+                fr.neamar.kiss.ui.CommandDocsSheet.show(MainActivity.this);
+                return true;
+            }
+            if (trimmedEnter.equalsIgnoreCase(".d.now")) {
+                clearSearchText();
+                hideKeyboard();
+                fr.neamar.kiss.command.SystemNerves.executeNerve(
+                        MainActivity.this, fr.neamar.kiss.command.SystemNerves.NERVE_LIVE_PULSE);
+                return true;
+            }
             if (trimmedEnter.equalsIgnoreCase(".drop")) {
                 clearSearchText();
                 hideKeyboard();
@@ -866,6 +879,24 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         } else if (isViewingAllApps()) {
             displayKissBar(false);
         } else if (!TextUtils.isEmpty(searchEditText.getText()) || isKissDefaultLauncher()) {
+            // Human-friendly folder navigation: Back inside ".f Download/Books/" steps UP one folder
+            String current = searchEditText.getText() != null ? searchEditText.getText().toString() : "";
+            String trimmed = current.trim();
+            if ((trimmed.startsWith(".f ") || trimmed.startsWith(".file ")) && trimmed.contains("/")) {
+                int sp = trimmed.indexOf(' ');
+                String prefix = trimmed.substring(0, sp + 1);
+                String pathPart = trimmed.substring(sp + 1).trim();
+                // Strip trailing slash to find parent folder
+                String withoutTrailing = pathPart.endsWith("/") && pathPart.length() > 1
+                        ? pathPart.substring(0, pathPart.length() - 1) : pathPart;
+                int lastSlash = withoutTrailing.lastIndexOf('/');
+                String nextQuery = lastSlash > 0
+                        ? (prefix + withoutTrailing.substring(0, lastSlash + 1))
+                        : prefix;
+                searchEditText.setText(nextQuery);
+                searchEditText.setSelection(nextQuery.length());
+                return;
+            }
             // If no kissmenu, empty the search bar
             // (this will trigger a new event if the search bar was already empty)
             // (which means pressing back in minimalistic mode with history displayed
@@ -1741,30 +1772,36 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             android.widget.LinearLayout row = findViewById(R.id.dotQuickStripContent);
             if (row != null) {
                 int[] icons = new int[]{
+                        R.drawable.ic_smart_bolt,
                         R.drawable.ic_file_folder,
                         R.drawable.ic_message,
                         R.drawable.ic_action_peek,
+                        R.drawable.ic_phone,
+                        R.drawable.setting_apps,
+                        R.drawable.setting_display,
                         R.drawable.ic_timer,
                         R.drawable.ic_smart_edit,
                         R.drawable.setting_volume,
                         R.drawable.ic_smart_copy,
                         R.drawable.ic_smart_beam,
                         R.drawable.ic_smart_qr,
-                        R.drawable.ic_shortcut_pin,
                         R.drawable.setting_info
                 };
                 String[][] chips = new String[][]{
+                        {".a.", "App Actions"},
                         {".f", "Files"},
                         {".s", "Messages"},
                         {".n", "Notifications"},
+                        {".k.", "Contacts"},
+                        {".p", "Apps"},
+                        {".d.", "Device Nerves"},
                         {".c", "Calendar"},
                         {".i", "Notes"},
                         {".m", "Media"},
                         {".v", "Clipboard"},
                         {".drop", "Wi-Fi Drop"},
                         {".qr", "QR Code"},
-                        {".pin", "Pin Thought"},
-                        {".h", "Help"}
+                        {".h.doc", "Command Guide"}
                 };
                 float density = getResources().getDisplayMetrics().density;
                 int tileSz = Math.round(34 * density);
@@ -1788,7 +1825,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     icon.setColorFilter(primary, android.graphics.PorterDuff.Mode.SRC_IN);
                     tile.addView(icon);
 
-                    final String prefix = pair[0] + " ";
+                    final String prefix = pair[0].endsWith(".") ? pair[0] : (pair[0] + " ");
                     fr.neamar.kiss.ui.KineticMotion.attachPressCompression(tile, prefs);
                     tile.setOnClickListener(v -> {
                         if (zenGlanceController != null) {
@@ -1798,6 +1835,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         if (".drop".equals(pair[0])) {
                             hideKeyboard();
                             fr.neamar.kiss.command.WiFiDropServer.showDropSheet(MainActivity.this);
+                            return;
+                        }
+                        if (".h.doc".equals(pair[0])) {
+                            hideKeyboard();
+                            fr.neamar.kiss.ui.CommandDocsSheet.show(MainActivity.this);
                             return;
                         }
                         searchEditText.setText(prefix);

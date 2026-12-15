@@ -90,7 +90,7 @@ public class NotesProvider extends SimpleProvider<NotePojo> implements Paginated
                     parsed.searchPart,
                     context.getString(R.string.notes_capture_subtitle)
             );
-            capture.relevance = 1000;
+            capture.relevance = 1500;
             if (!searcher.addResult(capture)) {
                 return;
             }

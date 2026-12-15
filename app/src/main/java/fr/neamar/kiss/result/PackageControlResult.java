@@ -71,12 +71,7 @@ public class PackageControlResult extends Result<PackageControlPojo> {
         });
 
         if (!isHideIcons(context)) {
-            Drawable icon = null;
-            try {
-                icon = context.getPackageManager().getApplicationIcon(pojo.packageName);
-            } catch (PackageManager.NameNotFoundException ignored) {
-                // fallback
-            }
+            Drawable icon = AppActionResult.getCachedAppIcon(context, pojo.packageName);
             if (icon == null) {
                 icon = ContextCompat.getDrawable(context, R.drawable.setting_apps);
                 if (icon != null) {
