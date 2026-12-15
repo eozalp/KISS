@@ -159,12 +159,36 @@ class Widgets extends Forwarder {
         // an id without provider breaks accessibility services on Android 10
         pendingAppWidgetId = mAppWidgetHost.allocateAppWidgetId();
         data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingAppWidgetId);
-        if (mAppWidgetManager.bindAppWidgetIdIfAllowed(pendingAppWidgetId, profile, provider, null)) {
+        Bundle bindOptions = buildInitialBindOptions();
+        if (mAppWidgetManager.bindAppWidgetIdIfAllowed(pendingAppWidgetId, profile, provider, bindOptions)) {
             addAppWidget(data);
         } else {
             Log.w(TAG, "Widget bind not allowed");
             requestBindWidget(data);
         }
+    }
+
+    @NonNull
+    private Bundle buildInitialBindOptions() {
+        int availableWidthPx = widgetArea.getWidth();
+        if (availableWidthPx <= 0) {
+            availableWidthPx = mainActivity.getResources().getDisplayMetrics().widthPixels
+                    - DrawableUtils.dpToPx(mainActivity, 32);
+        }
+        float density = mainActivity.getResources().getDisplayMetrics().density;
+        int widthDp = Math.max(96, Math.round(availableWidthPx / density));
+        int heightDp = DEFAULT_HEIGHT_DP;
+        Bundle opts = new Bundle();
+        opts.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp);
+        opts.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, widthDp);
+        opts.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heightDp);
+        opts.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, heightDp);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ArrayList<android.util.SizeF> sizes = new ArrayList<>(1);
+            sizes.add(new android.util.SizeF(widthDp, heightDp));
+            opts.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, sizes);
+        }
+        return opts;
     }
 
     private void appWidgetBound(ActivityResult result) {
@@ -768,11 +792,11 @@ class Widgets extends Forwarder {
             return;
         }
 
+        // Ensure host is actively listening BEFORE creating the view so the initial RemoteViews push is never missed
+        onStart();
         int initialDp = Math.max(DEFAULT_HEIGHT_DP, getLineSize(getMinHeight(appWidgetInfo)) * 50);
         addWidget(appWidgetId, initialDp);
         serializeState();
-        // Ensure host is actively listening when the very first widget is added
-        onStart();
 
         // Scroll the new widget into view.  When content fits the viewport
         // this is a no-op; when it overflows the scroll view shows the widget.
