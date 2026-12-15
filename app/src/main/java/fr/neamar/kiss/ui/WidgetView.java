@@ -58,9 +58,9 @@ public class WidgetView extends AppWidgetHostView {
                 }
             }
         });
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            setExecutor(THREAD_POOL_EXECUTOR);
-        }
+        // Keep synchronous main-thread RemoteViews inflation (AOSP default):
+        // async background-thread inflation breaks widgets that touch Looper/UI-thread resources
+        // on Android 12-16 / One UI, causing AppWidgetHostView to fall back to "Couldn't add widget."
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             setOnLightBackground(context.getResources().getConfiguration().uiMode);
         }
@@ -122,7 +122,7 @@ public class WidgetView extends AppWidgetHostView {
         int widthDips = Math.max(1, Math.round(contentW / density));
         int heightDips = Math.max(1, Math.round(contentH / density));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            updateAppWidgetSize(Bundle.EMPTY, Collections.singletonList(new SizeF(widthDips, heightDips)));
+            updateAppWidgetSize(new Bundle(), Collections.singletonList(new SizeF(widthDips, heightDips)));
         } else {
             updateAppWidgetSize(null, widthDips, heightDips, widthDips, heightDips);
         }

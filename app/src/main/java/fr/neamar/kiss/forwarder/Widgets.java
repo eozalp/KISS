@@ -116,6 +116,7 @@ class Widgets extends Forwarder {
         requestAppWidgetBound = mainActivity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::appWidgetBound);
 
         restoreWidgets();
+        ensureListening();
     }
 
     /**
@@ -774,6 +775,7 @@ class Widgets extends Forwarder {
             intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
             intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider);
             intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, profile);
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, buildInitialBindOptions());
             requestAppWidgetBound.launch(intent);
         }, 500);
     }
@@ -793,7 +795,7 @@ class Widgets extends Forwarder {
         }
 
         // Ensure host is actively listening BEFORE creating the view so the initial RemoteViews push is never missed
-        onStart();
+        ensureListening();
         int initialDp = Math.max(DEFAULT_HEIGHT_DP, getLineSize(getMinHeight(appWidgetInfo)) * 50);
         addWidget(appWidgetId, initialDp);
         serializeState();
@@ -873,8 +875,8 @@ class Widgets extends Forwarder {
         return WidgetUtils.getMinHeight(appWidgetInfo.minHeight, targetCellHeight, getLineHeight());
     }
 
-    public void onStart() {
-        if (mAppWidgetHost != null && widgetArea != null && widgetArea.getChildCount() > 0) {
+    private void ensureListening() {
+        if (mAppWidgetHost != null && listeningInstance.get() != this) {
             try {
                 mAppWidgetHost.startListening();
                 listeningInstance = new WeakReference<>(this);
@@ -884,7 +886,19 @@ class Widgets extends Forwarder {
         }
     }
 
+    public void onStart() {
+        ensureListening();
+    }
+
     public void onStop() {
+        // Intentionally do NOT call stopListening() in onStop()!
+        // Tearing down the AppWidgetHost Binder callback every time the user opens another app
+        // or the widget picker disconnects RemoteViewsService adapters (leaving collection widgets
+        // like Librera permanently stuck on "Loading..."). An idle listener uses 0% CPU/battery;
+        // stopListening() runs cleanly in onDestroy().
+    }
+
+    public void onDestroy() {
         if (listeningInstance.get() == this && mAppWidgetHost != null) {
             listeningInstance.clear();
             try {
@@ -893,10 +907,6 @@ class Widgets extends Forwarder {
                 Log.w(TAG, "Unable to stop widget host listening", e);
             }
         }
-    }
-
-    public void onDestroy() {
-        onStop();
         if (mAppWidgetHost instanceof WidgetHost) {
             ((WidgetHost) mAppWidgetHost).clearHostViews();
         }

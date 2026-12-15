@@ -181,12 +181,12 @@ public final class EpubBook implements Closeable {
     @NonNull
     public Spanned loadChapterSpanned(int chapterIndex) {
         if (chapterIndex < 0 || chapterIndex >= chapters.size()) {
-            return Html.fromHtml("", Html.FROM_HTML_MODE_COMPACT);
+            return new android.text.SpannableString("");
         }
         Chapter ch = chapters.get(chapterIndex);
         ZipEntry entry = zipFile.getEntry(ch.href);
         if (entry == null) {
-            return Html.fromHtml("", Html.FROM_HTML_MODE_COMPACT);
+            return new android.text.SpannableString("");
         }
         try (InputStream in = zipFile.getInputStream(entry)) {
             String raw = readStreamUtf8(in, 512 * 1024);
@@ -199,7 +199,7 @@ public final class EpubBook implements Closeable {
                     : Html.fromHtml(cleaned);
             return trimTrailingWhitespace(spanned);
         } catch (IOException | RuntimeException e) {
-            return Html.fromHtml("", Html.FROM_HTML_MODE_COMPACT);
+            return new android.text.SpannableString("");
         }
     }
 

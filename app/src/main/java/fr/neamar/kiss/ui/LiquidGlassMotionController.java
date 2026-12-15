@@ -104,10 +104,11 @@ public final class LiquidGlassMotionController implements SensorEventListener {
 
         Iterator<WeakReference<LiquidGlassDrawable>> it = surfaces.iterator();
         while (it.hasNext()) {
-            LiquidGlassDrawable d = it.next().get();
+            WeakReference<LiquidGlassDrawable> ref = it.next();
+            LiquidGlassDrawable d = ref.get();
             if (d == null) {
-                surfaces.removeIf(ref -> ref.get() == null);
-                break;
+                surfaces.remove(ref);
+                continue;
             }
             d.setLightDirection(smoothLx, smoothLy);
         }
