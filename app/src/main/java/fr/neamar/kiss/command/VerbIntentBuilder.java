@@ -140,6 +140,21 @@ public final class VerbIntentBuilder {
                 } else if (!verb.mimeType.isEmpty()) {
                     intent.setType(verb.mimeType);
                 }
+                if (!trimmed.isEmpty() && verb.extrasSpec.trim().isEmpty()) {
+                    if (Intent.ACTION_INSERT.equals(action)) {
+                        intent.putExtra(android.provider.CalendarContract.Events.TITLE, trimmed);
+                        intent.putExtra(android.provider.ContactsContract.Intents.Insert.NAME, trimmed);
+                        intent.putExtra(Intent.EXTRA_TITLE, trimmed);
+                        intent.putExtra(Intent.EXTRA_TEXT, trimmed);
+                    } else if (Intent.ACTION_CREATE_DOCUMENT.equals(action)) {
+                        intent.putExtra(Intent.EXTRA_TITLE, trimmed);
+                    } else if (android.provider.AlarmClock.ACTION_SET_ALARM.equals(action)) {
+                        intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, trimmed);
+                    } else {
+                        intent.putExtra(Intent.EXTRA_TEXT, trimmed);
+                        intent.putExtra(SearchManager.QUERY, trimmed);
+                    }
+                }
                 break;
             }
             case URI_TEMPLATE:

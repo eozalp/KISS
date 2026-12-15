@@ -49,7 +49,7 @@ public class ExperienceTweaks extends Forwarder {
      * we ignore whatever the IME thinks we should display.
      */
     private final static int INPUT_TYPE_STANDARD = InputType.TYPE_CLASS_TEXT
-            | InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
+            | InputType.TYPE_TEXT_VARIATION_FILTER
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
     /**
      * InputType that behaves as if the consuming IME is SwiftKey
@@ -57,8 +57,9 @@ public class ExperienceTweaks extends Forwarder {
      * *Visible Password* fields will break many non-Latin IMEs and may show
      * unexpected behaviour in numerous ways. (#454, #517)
      */
-    private final static int INPUT_TYPE_WORKAROUND = InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
+    private final static int INPUT_TYPE_WORKAROUND = InputType.TYPE_CLASS_TEXT
+            | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
     private static final String TAG = ExperienceTweaks.class.getSimpleName();
 
     private View mainEmptyView;
@@ -328,7 +329,8 @@ public class ExperienceTweaks extends Forwarder {
         int requiredInputType;
 
         if (isSuggestionsEnabled()) {
-            requiredInputType = InputType.TYPE_CLASS_TEXT;
+            // Keep suggestions without aggressive auto-cap or autocorrect ruining dot commands
+            requiredInputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_FILTER;
         } else {
             if (isNonCompliantKeyboard()) {
                 requiredInputType = INPUT_TYPE_WORKAROUND;

@@ -87,8 +87,11 @@ public class AppActionsProvider extends SimpleProvider<Pojo> implements Paginate
             restPayload = searchPart.substring(firstSpace + 1).trim();
         }
 
+        List<Pojo> targetedMatched = new ArrayList<>();
         List<Pojo> recentMatched = new ArrayList<>();
         List<Pojo> matched = new ArrayList<>();
+        List<Pojo> broadcastMatched = new ArrayList<>();
+
         for (GardenItem item : allCapabilities) {
             if (searcher.isCancelled()) {
                 return;
@@ -103,27 +106,37 @@ public class AppActionsProvider extends SimpleProvider<Pojo> implements Paginate
             }
 
             String payload = "";
+            boolean isTargeted = false;
+            boolean isBroadcast = false;
             if (!searchPart.isEmpty()) {
                 String raw = item.title + " " + item.description + " " + item.suggestedTrigger
                         + (item.iconPackage != null ? " " + item.iconPackage : "");
                 StringNormalizer.Result norm = StringNormalizer.normalizeWithResult(raw, false);
 
                 boolean fullMatch = filter.matchesText(raw, norm);
-                boolean payloadMatch = false;
+                boolean appTargetedMatch = false;
 
-                if (!fullMatch && !firstToken.isEmpty() && !restPayload.isEmpty() && acceptsPayload(item.category)) {
+                if (!firstToken.isEmpty() && !restPayload.isEmpty() && acceptsPayload(item.category)) {
                     String lowerTitle = item.title.toLowerCase(Locale.ROOT);
                     String lowerPkg = item.iconPackage != null ? item.iconPackage.toLowerCase(Locale.ROOT) : "";
                     if (lowerTitle.contains(firstToken)
                             || item.suggestedTrigger.equalsIgnoreCase(firstToken)
                             || lowerPkg.contains(firstToken)) {
-                        payloadMatch = true;
+                        appTargetedMatch = true;
                         payload = restPayload;
+                        isTargeted = true;
                     }
                 }
 
-                if (!fullMatch && !payloadMatch) {
-                    continue;
+                if (!appTargetedMatch && !fullMatch) {
+                    // When a capability filter is active (e.g. ".a.w blah blah", ".a.q jazz", ".a.t bonjour",
+                    // ".a.u istanbul", ".a.c dentist"), pass the full argument to EVERY app in that category!
+                    if (filter.hasFilters() && !recentOnly && acceptsPayload(item.category)) {
+                        payload = searchPart;
+                        isBroadcast = true;
+                    } else {
+                        continue;
+                    }
                 }
             }
 
@@ -143,7 +156,15 @@ public class AppActionsProvider extends SimpleProvider<Pojo> implements Paginate
                     item.iconPackage,
                     item.fallbackIconRes
             );
-            if (isRecent) {
+            if (isTargeted) {
+                targetedMatched.add(pojo);
+            } else if (isBroadcast) {
+                if (isRecent) {
+                    recentMatched.add(pojo);
+                } else {
+                    broadcastMatched.add(pojo);
+                }
+            } else if (isRecent) {
                 recentMatched.add(pojo);
             } else {
                 matched.add(pojo);
@@ -158,9 +179,12 @@ public class AppActionsProvider extends SimpleProvider<Pojo> implements Paginate
             });
         }
 
-        List<Pojo> finalList = new ArrayList<>(recentMatched.size() + matched.size());
+        List<Pojo> finalList = new ArrayList<>(
+                targetedMatched.size() + recentMatched.size() + matched.size() + broadcastMatched.size());
+        finalList.addAll(targetedMatched);
         finalList.addAll(recentMatched);
         finalList.addAll(matched);
+        finalList.addAll(broadcastMatched);
 
         if ("az".equals(filter.sortMode)) {
             Collections.sort(finalList, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
@@ -344,7 +368,8 @@ public class AppActionsProvider extends SimpleProvider<Pojo> implements Paginate
                 || cat == Category.SEARCH_IN_APP
                 || cat == Category.MEDIA_PLAY
                 || cat == Category.TEXT_TOOLS
-                || cat == Category.URI_HANDLERS;
+                || cat == Category.URI_HANDLERS
+                || cat == Category.CREATE_CAPTURE;
     }
 
     @NonNull
