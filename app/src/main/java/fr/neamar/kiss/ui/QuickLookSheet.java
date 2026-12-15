@@ -578,6 +578,10 @@ public final class QuickLookSheet {
             return;
         }
         String ext = FilesProvider.getExtension(file.getName());
+        if ("epub".equals(ext) || "application/epub+zip".equalsIgnoreCase(mimeType)) {
+            fr.neamar.kiss.epub.EpubReaderSheet.show(context, file);
+            return;
+        }
         if ("pdf".equals(ext)) {
             showPdfStream(context, file, mimeType, onOpen, onShare);
         } else if (mimeType.startsWith("video/") || ext.equals("mp4") || ext.equals("mkv") || ext.equals("webm")) {

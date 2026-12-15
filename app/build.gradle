@@ -21,8 +21,8 @@ android {
         targetSdk {
             version = release(36)
         }
-        versionCode 283
-        versionName "3.5.2-extended"
+        versionCode 284
+        versionName "3.6.0-extended"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

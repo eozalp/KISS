@@ -22,7 +22,8 @@ public enum ProviderName {
     CUSTOM_VERBS(false, "custom-verbs"),
     CONTACTS_CMD(false, "contacts-cmd"),
     DEVICE_NERVES(false, "device-nerves"),
-    APP_ACTIONS(false, "app-actions");
+    APP_ACTIONS(false, "app-actions"),
+    BOOKS(false, "books");
 
     final boolean isService;
     final String settingName;

@@ -1776,6 +1776,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             android.widget.LinearLayout row = findViewById(R.id.dotQuickStripContent);
             if (row != null) {
                 int[] icons = new int[]{
+                        R.drawable.ic_file_doc,
                         R.drawable.ic_smart_bolt,
                         R.drawable.ic_file_folder,
                         R.drawable.ic_message,
@@ -1792,6 +1793,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                         R.drawable.setting_info
                 };
                 String[][] chips = new String[][]{
+                        {".b", "Books"},
                         {".a.", "App Actions"},
                         {".f", "Files"},
                         {".s", "Messages"},

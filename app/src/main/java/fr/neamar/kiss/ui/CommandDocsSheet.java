@@ -71,7 +71,8 @@ public final class CommandDocsSheet {
                             ".. ")
             ),
             new DocSection(
-                    "ALL 13 DOMAINS",
+                    "ALL 14 DOMAINS",
+                    new DocEntry(".b  (Books & EPUB)", "Fullscreen EPUB bookshelf with auto-progress, bookmarks (.b.m) & reading themes", ".b"),
                     new DocEntry(".a  (App Actions)", "Live map of every installed app's shortcuts, search, send, create & deep screens", ".a."),
                     new DocEntry(".f  (Files)", "Browse storage, search by name/glob/regex, lazy-load all folders & files", ".f "),
                     new DocEntry(".s  (Messages)", "Read SMS, copy OTP codes in 1 tap, filter unread/links/threads", ".s "),
@@ -103,6 +104,13 @@ public final class CommandDocsSheet {
                     new DocEntry(".old", "Oldest first (works across .f, .s, .n, .c, .i, .p, .k)", ".s.old"),
                     new DocEntry(".az", "Alphabetical A-Z (works across .f, .s, .n, .c, .i, .p, .k, .d)", ".p.az"),
                     new DocEntry(".big", "Largest first (Files by size, Apps by APK size)", ".p.big")
+            ),
+            new DocSection(
+                    "BOOKSHELF & EPUB READER (.b)",
+                    new DocEntry(".b  /  .b <title>", "Browse all EPUB books on your device — currently reading books float to #1 with %", ".b"),
+                    new DocEntry(".b.r  /  .b.m", "Currently reading (.b.r) or all saved Bookmarks across every book (.b.m)", ".b.m"),
+                    new DocEntry(".b.az  /  .b.big", "Sort library alphabetically or by file size", ".b.az"),
+                    new DocEntry("Reader Controls", "Tap center for HUD (Bookmark, TOC, Aa Themes/Fonts, Minimize), edges or Volume keys to turn pages", "")
             ),
             new DocSection(
                     "APP CAPABILITY MAP (.a) — LIVE MINING",

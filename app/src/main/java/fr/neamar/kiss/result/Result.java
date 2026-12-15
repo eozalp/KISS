@@ -138,6 +138,8 @@ public abstract class Result<T extends Pojo> {
             return new PackageControlResult((PackageControlPojo) pojo);
         else if (pojo instanceof AppActionPojo)
             return new AppActionResult((AppActionPojo) pojo);
+        else if (pojo instanceof BookPojo)
+            return new BookResult((BookPojo) pojo);
 
         throw new UnsupportedOperationException("Unable to create a result from POJO");
     }
@@ -179,6 +181,8 @@ public abstract class Result<T extends Pojo> {
             return 16;
         else if (result instanceof AppActionResult)
             return 17;
+        else if (result instanceof BookResult)
+            return 18;
         else
             return -1;
     }

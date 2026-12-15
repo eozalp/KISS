@@ -1126,4 +1126,35 @@
     <!-- v3.4.0: Apple Liquid Glass Material Mode -->
     <string name="apple_glass_title">Apple Liquid Glass</string>
     <string name="apple_glass_summary">Translucent refractive glass with beveled specular rims &amp; wallpaper-adaptive frosting</string>
+
+    <!-- v3.6.0: .b Bookshelf & Fullscreen Modal EPUB Reader -->
+    <string name="cmd_books_title">Books &amp; EPUB</string>
+    <string name="cmd_books_desc">Your EPUB library, reading progress &amp; bookmarks</string>
+    <string name="books_permission_desc">Tap to grant storage access so KISS can find your EPUB books</string>
+    <string name="books_empty_title">No EPUB books found</string>
+    <string name="books_empty_desc">Place .epub files anywhere in storage (e.g. Books/ or Download/)</string>
+    <string name="books_bookmarks_hint">Tap the pin icon while reading any EPUB to save a bookmark</string>
+    <string name="filter_books_reading">Currently Reading</string>
+    <string name="filter_books_reading_desc">Books you have started, sorted by last read</string>
+    <string name="filter_books_bookmarks">Bookmarks</string>
+    <string name="filter_books_bookmarks_desc">Jump straight to any saved bookmark across all books</string>
+    <string name="filter_books_az">Library A–Z</string>
+    <string name="filter_books_az_desc">All EPUB books sorted alphabetically</string>
+    <string name="filter_books_big">Largest Books</string>
+    <string name="filter_books_big_desc">All EPUB books sorted by file size</string>
+    <string name="epub_read_now">Read</string>
+    <string name="epub_open_failed">Could not open this EPUB file</string>
+    <string name="epub_next_chapter">Next Chapter →</string>
+    <string name="epub_end_of_book">End of book</string>
+    <string name="epub_bookmark_add">Bookmark page</string>
+    <string name="epub_bookmarked_toast">Bookmarked Ch %1$d · %2$d%%</string>
+    <string name="epub_toc_title">Contents &amp; Bookmarks</string>
+    <string name="epub_toc_chapters">Table of Contents (%1$d chapters)</string>
+    <string name="epub_toc_bookmarks">Bookmarks (%1$d saved)</string>
+    <string name="epub_bookmarks_title">Bookmarks</string>
+    <string name="epub_no_bookmarks">No bookmarks saved yet</string>
+    <string name="epub_clear_bookmarks">Clear all</string>
+    <string name="epub_delete_bookmark">Delete bookmark</string>
+    <string name="epub_bookmarks_cleared">Bookmark removed</string>
+    <string name="epub_typography_title">Reading Appearance (Aa)</string>
 </resources>
