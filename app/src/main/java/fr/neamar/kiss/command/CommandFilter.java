@@ -39,6 +39,8 @@ public final class CommandFilter {
         public final String sortMode; // "", "old", "new", "az", "big"
         @NonNull
         public final String searchPart;
+        @NonNull
+        public final List<String> searchTokens;
         @Nullable
         public final Pattern regex;
         @Nullable
@@ -59,9 +61,18 @@ public final class CommandFilter {
             if (!searchPart.isEmpty()) {
                 this.regex = FilesProvider.compileSmartRegex(searchPart);
                 this.matcher = this.regex == null ? new MultiTokenMatcher(searchPart) : null;
+                List<String> toks = new ArrayList<>();
+                for (String part : searchPart.trim().split("\\s+")) {
+                    String folded = foldForSearch(part);
+                    if (!folded.isEmpty()) {
+                        toks.add(folded);
+                    }
+                }
+                this.searchTokens = Collections.unmodifiableList(toks);
             } else {
                 this.regex = null;
                 this.matcher = null;
+                this.searchTokens = Collections.emptyList();
             }
         }
 
@@ -97,13 +108,73 @@ public final class CommandFilter {
                 return true;
             }
             if (regex != null) {
-                return regex.matcher(rawCombined).find();
+                return regex.matcher(rawCombined).find() || regex.matcher(foldForSearch(rawCombined)).find();
             }
-            if (matcher != null && !matcher.isEmpty()) {
-                return matcher.matchAll(normalizedFields) > 0;
+            if (!searchTokens.isEmpty()) {
+                String haystack = foldForSearch(rawCombined);
+                for (String token : searchTokens) {
+                    if (!haystack.contains(token)) {
+                        return false;
+                    }
+                }
+                return true;
             }
-            return rawCombined.toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT));
+            return foldForSearch(rawCombined).contains(foldForSearch(searchPart));
         }
+    }
+
+    /**
+     * Fast case- & diacritic-insensitive folding (handles Turkish İ/ı/ş/ğ/ü/ö/ç and all Latin accents)
+     * so ".s ptt", ".n enpara", ".s istanbul", ".f odeme" match accurately with zero fuzzy-subsequence noise.
+     */
+    @NonNull
+    public static String foldForSearch(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            switch (c) {
+                case 'İ':
+                case 'I':
+                case 'ı':
+                    sb.append('i');
+                    break;
+                case 'Ş':
+                case 'ş':
+                    sb.append('s');
+                    break;
+                case 'Ğ':
+                case 'ğ':
+                    sb.append('g');
+                    break;
+                case 'Ü':
+                case 'ü':
+                    sb.append('u');
+                    break;
+                case 'Ö':
+                case 'ö':
+                    sb.append('o');
+                    break;
+                case 'Ç':
+                case 'ç':
+                    sb.append('c');
+                    break;
+                default:
+                    sb.append(Character.toLowerCase(c));
+                    break;
+            }
+        }
+        String nfd = java.text.Normalizer.normalize(sb.toString(), java.text.Normalizer.Form.NFD);
+        StringBuilder out = new StringBuilder(nfd.length());
+        for (int i = 0; i < nfd.length(); i++) {
+            char c = nfd.charAt(i);
+            if (Character.getType(c) != Character.NON_SPACING_MARK) {
+                out.append(c);
+            }
+        }
+        return out.toString();
     }
 
     private CommandFilter() {

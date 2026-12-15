@@ -114,7 +114,8 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> implements Pag
         }
 
         long now = System.currentTimeMillis();
-        List<MessagePojo> matched = new ArrayList<>();
+        List<MessagePojo> senderMatched = new ArrayList<>();
+        List<MessagePojo> bodyMatched = new ArrayList<>();
         for (MessagePojo pojo : messages) {
             if (searcher.isCancelled()) {
                 return;
@@ -123,13 +124,24 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> implements Pag
                 continue;
             }
             if (!parsed.searchPart.isEmpty()) {
-                String combined = pojo.getName() + " " + pojo.address + " " + pojo.body;
+                String senderStr = pojo.getName() + " " + pojo.address;
+                String combined = senderStr + " " + pojo.body;
                 if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedBody)) {
                     continue;
                 }
+                if (parsed.matchesText(senderStr, pojo.normalizedName)) {
+                    senderMatched.add(pojo);
+                } else {
+                    bodyMatched.add(pojo);
+                }
+            } else {
+                senderMatched.add(pojo);
             }
-            matched.add(pojo);
         }
+
+        List<MessagePojo> matched = new ArrayList<>(senderMatched.size() + bodyMatched.size());
+        matched.addAll(senderMatched);
+        matched.addAll(bodyMatched);
 
         if ("old".equals(parsed.sortMode)) {
             matched.sort((a, b) -> Long.compare(a.timestamp, b.timestamp));

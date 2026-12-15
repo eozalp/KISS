@@ -99,7 +99,7 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> impl
                 continue;
             }
             if (!parsed.searchPart.isEmpty()) {
-                String combined = pojo.appName + " " + pojo.getName() + " " + pojo.text;
+                String combined = pojo.appName + " " + pojo.packageName + " " + pojo.getName() + " " + pojo.text;
                 if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedAppName, pojo.normalizedText)) {
                     continue;
                 }
