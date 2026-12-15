@@ -344,6 +344,10 @@ public final class ZenGlanceController {
      * when selected by the user; leaves KISS's native theme untouched when set to "default".
      */
     public void applyArtisanPalette(@NonNull View root, @Nullable EditText searchEditText) {
+        if (LiquidGlassDrawable.isEnabled(prefs)) {
+            applyAppleLiquidGlass(root, searchEditText);
+            return;
+        }
         String palette = prefs.getString(PREF_PALETTE, "default");
         if (palette == null || "default".equals(palette)) {
             return;
@@ -392,6 +396,71 @@ public final class ZenGlanceController {
         }
         if (whisperBanner != null) {
             whisperBanner.setBackground(makeGlassDrawable(pillBg, hairline, dp(20)));
+            whisperBanner.setTextColor(ink);
+        }
+        if (searchEditText != null) {
+            searchEditText.setTextColor(ink);
+            searchEditText.setHintTextColor(hintInk);
+        }
+        TextView proactiveTitle = root.findViewById(R.id.proactiveTitle);
+        if (proactiveTitle != null) {
+            proactiveTitle.setTextColor(ink);
+        }
+        TextView proactiveAction = root.findViewById(R.id.proactiveAction);
+        if (proactiveAction != null) {
+            proactiveAction.setTextColor(accent);
+        }
+        TextView instantVal = root.findViewById(R.id.instantAnswerValue);
+        if (instantVal != null) {
+            instantVal.setTextColor(ink);
+        }
+        TextView instantAct = root.findViewById(R.id.instantAnswerAction);
+        if (instantAct != null) {
+            instantAct.setTextColor(accent);
+        }
+    }
+
+    /**
+     * Full Apple Liquid Glass (iOS 26 / visionOS) surface system:
+     * adapts automatically to wallpaper polarity (Crystal Clear vs Smoked Obsidian Glass)
+     * with directional 45° beveled specular rims and curved top-edge lens sheen.
+     */
+    private void applyAppleLiquidGlass(@NonNull View root, @Nullable EditText searchEditText) {
+        boolean lightGlass = isLightWallpaper();
+        int ink = LiquidGlassDrawable.getPrimaryInk(lightGlass);
+        int hintInk = LiquidGlassDrawable.getHintInk(lightGlass);
+        int accent = LiquidGlassDrawable.getAccentColor(lightGlass);
+
+        View vessel = root.findViewById(R.id.livingGlassVessel);
+        if (vessel != null) {
+            vessel.setBackground(new LiquidGlassDrawable(context, 28f, lightGlass, false));
+            vessel.setClipToOutline(true);
+            vessel.setElevation(dp(12));
+        }
+
+        View favBar = root.findViewById(R.id.externalFavoriteBar);
+        if (favBar == null) {
+            favBar = root.findViewById(R.id.embeddedFavoritesBar);
+        }
+        if (favBar != null) {
+            favBar.setBackground(new LiquidGlassDrawable(context, 24f, lightGlass, true));
+            favBar.setClipToOutline(true);
+            favBar.setElevation(dp(8));
+        }
+
+        View minDock = root.findViewById(R.id.minimizedPreviewDock);
+        if (minDock != null) {
+            minDock.setBackground(new LiquidGlassDrawable(context, 18f, lightGlass, true));
+            minDock.setClipToOutline(true);
+        }
+
+        View divider = root.findViewById(R.id.vesselDivider);
+        if (divider != null) {
+            divider.setBackgroundColor(lightGlass ? 0x26000000 : 0x2AFFFFFF);
+        }
+
+        if (whisperBanner != null) {
+            whisperBanner.setBackground(new LiquidGlassDrawable(context, 20f, lightGlass, true));
             whisperBanner.setTextColor(ink);
         }
         if (searchEditText != null) {

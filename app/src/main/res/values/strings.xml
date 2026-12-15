@@ -1122,4 +1122,8 @@
     <string name="ctx_link_qr_hint">Link on clipboard — tap .d.qr for offline QR</string>
     <string name="ctx_audio_active_hint">Audio playing — tap .a.q to search &amp; play in apps</string>
     <string name="route_via_kiss">Route via KISS</string>
+
+    <!-- v3.4.0: Apple Liquid Glass Material Mode -->
+    <string name="apple_glass_title">Apple Liquid Glass</string>
+    <string name="apple_glass_summary">Translucent refractive glass with beveled specular rims &amp; wallpaper-adaptive frosting</string>
 </resources>

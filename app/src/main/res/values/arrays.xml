@@ -319,6 +319,7 @@
     </string-array>
     <string-array name="mindfulPaletteEntries">
         <item>@string/mindful_palette_default</item>
+        <item>@string/apple_glass_title</item>
         <item>@string/mindful_palette_warm_paper</item>
         <item>@string/mindful_palette_obsidian</item>
         <item>@string/mindful_palette_dusk_sand</item>
@@ -326,6 +327,7 @@
     </string-array>
     <string-array name="mindfulPaletteValues" translatable="false">
         <item>default</item>
+        <item>apple-glass</item>
         <item>warm-paper</item>
         <item>obsidian-glass</item>
         <item>dusk-sand</item>

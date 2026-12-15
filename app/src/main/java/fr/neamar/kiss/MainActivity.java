@@ -1811,7 +1811,11 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 for (int i = 0; i < chips.length; i++) {
                     final String[] pair = chips[i];
                     android.widget.FrameLayout tile = new android.widget.FrameLayout(this);
-                    tile.setBackgroundResource(R.drawable.bg_dot_chip);
+                    if (fr.neamar.kiss.ui.LiquidGlassDrawable.isEnabled(prefs)) {
+                        tile.setBackground(new fr.neamar.kiss.ui.LiquidGlassDrawable(this, 12f, false, true));
+                    } else {
+                        tile.setBackgroundResource(R.drawable.bg_dot_chip);
+                    }
                     androidx.appcompat.widget.TooltipCompat.setTooltipText(tile, pair[0] + " " + pair[1]);
                     android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(tileSz, tileSz);
                     lp.setMarginEnd(gap);

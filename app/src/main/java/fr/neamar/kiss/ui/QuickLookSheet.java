@@ -226,6 +226,13 @@ public final class QuickLookSheet {
             dialog.setContentView(wrapper);
             dialog.setCanceledOnTouchOutside(true);
 
+            boolean appleGlass = LiquidGlassDrawable.isEnabled(prefs);
+            if (appleGlass) {
+                wrapper.setBackground(new LiquidGlassDrawable(context, 28f, false, false));
+                wrapper.setClipToOutline(true);
+                wrapper.setElevation(dp(context, 18));
+            }
+
             boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
             if (topAnchor) {
                 ViewGroup.LayoutParams rlp = wrapper.getLayoutParams();
@@ -239,10 +246,10 @@ public final class QuickLookSheet {
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 window.setGravity(topAnchor ? Gravity.TOP : Gravity.BOTTOM);
                 window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
-                window.setDimAmount(0.55f);
+                window.setDimAmount(appleGlass ? 0.38f : 0.55f);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                    window.setBackgroundBlurRadius(36);
+                    window.setBackgroundBlurRadius(appleGlass ? LiquidGlassDrawable.getBlurRadiusPx() : 36);
                 }
             }
         }
@@ -448,8 +455,12 @@ public final class QuickLookSheet {
                 btn.setBackground(bg);
                 btn.setColorFilter(0xF5FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
             } else {
-                btn.setBackgroundResource(R.drawable.bg_glass_action_pill);
-                btn.setColorFilter(0xE0FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+                if (LiquidGlassDrawable.isEnabled(prefs)) {
+                    btn.setBackground(new LiquidGlassDrawable(context, 20f, false, true));
+                } else {
+                    btn.setBackgroundResource(R.drawable.bg_glass_action_pill);
+                }
+                btn.setColorFilter(0xE8FFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
             }
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
