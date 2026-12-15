@@ -287,6 +287,9 @@ public final class ZenGlanceController {
         }
         this.isSearchActive = active;
 
+        // Real Android 12+ SurfaceFlinger GPU blur behind the launcher window while searching in Apple Liquid Glass mode
+        applyHardwareWindowBlur(active && LiquidGlassDrawable.isEnabled(prefs));
+
         // Softly drift & dissolve Zen Glance when searching; restore gently when idle
         if (container != null && prefs.getBoolean(PREF_ZEN_GLANCE, true)) {
             container.animate().cancel();
@@ -534,7 +537,36 @@ public final class ZenGlanceController {
         glassMotionController.onResume();
     }
 
+    private void applyHardwareWindowBlur(boolean blurOn) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        if (!(context instanceof android.app.Activity)) {
+            return;
+        }
+        android.view.Window window = ((android.app.Activity) context).getWindow();
+        if (window == null) {
+            return;
+        }
+        try {
+            int radius = blurOn ? LiquidGlassDrawable.getBlurRadiusPx() : 0;
+            if (blurOn) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            }
+            window.setBackgroundBlurRadius(radius);
+            android.view.WindowManager.LayoutParams attrs = window.getAttributes();
+            if (attrs != null) {
+                attrs.setBlurBehindRadius(radius);
+                window.setAttributes(attrs);
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     public void onPause() {
+        applyHardwareWindowBlur(false);
         glassMotionController.onPause();
     }
 

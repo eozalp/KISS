@@ -196,15 +196,24 @@ public final class LiquidGlassDrawable extends Drawable {
             "    float ny = sdRoundRect(p + float2(0.0, eps), halfSize, r) - sdRoundRect(p - float2(0.0, eps), halfSize, r);\n" +
             "    float2 n2 = float2(nx, ny) / max(length(float2(nx, ny)), 0.0001);\n" +
             "    float edgeDist = max(-d, 0.0);\n" +
-            "    float bevel = smoothstep(20.0, 0.0, edgeDist);\n" +
-            "    float rimSharp = smoothstep(3.4, 0.4, edgeDist);\n" +
+            "    float bevel = smoothstep(26.0, 0.0, edgeDist);\n" +
+            "    float rimSharp = smoothstep(3.2, 0.35, edgeDist);\n" +
+            "    float fresnel = pow(bevel, 2.0);\n" +
             "    float2 lDir = normalize(uLightDir);\n" +
-            "    float primarySpec = pow(max(dot(-n2, lDir), 0.0), 2.2) * rimSharp;\n" +
-            "    float secondarySpec = pow(max(dot(n2, lDir), 0.0), 2.8) * rimSharp * 0.45;\n" +
+            "    float specAlign = max(dot(-n2, lDir), 0.0);\n" +
+            "    float counterAlign = max(dot(n2, lDir), 0.0);\n" +
+            "    float primarySpec = pow(specAlign, 2.0) * rimSharp;\n" +
+            "    float secondarySpec = pow(counterAlign, 2.6) * rimSharp * 0.55;\n" +
+            "    float vNorm = clamp(fragCoord.y / max(uSize.y, 1.0), 0.0, 1.0);\n" +
+            "    float domeSheen = smoothstep(0.32, 0.0, vNorm) * (uLightMode > 0.5 ? 0.28 : 0.16);\n" +
+            "    float3 prism = float3(0.88 + 0.22 * n2.x, 0.96 + 0.10 * n2.y, 1.0 - 0.18 * n2.x);\n" +
             "    float touchDist = length(fragCoord - uTouchPos);\n" +
-            "    float touchBloom = smoothstep(max(min(uSize.x, uSize.y) * 0.85, 90.0), 0.0, touchDist) * uTouchGlow;\n" +
-            "    float3 rgb = mix(uBaseColor.rgb, uTintColor.rgb, 0.22) + float3(1.0) * (primarySpec * 0.72 + secondarySpec * 0.35 + touchBloom * 0.25);\n" +
-            "    float alpha = clamp(uBaseColor.a * (uClearMode > 0.5 ? 0.74 : 1.0) + bevel * bevel * 0.16 + primarySpec * 0.36, 0.0, 0.94) * aa;\n" +
+            "    float touchBloom = smoothstep(max(min(uSize.x, uSize.y) * 0.85, 95.0), 0.0, touchDist) * uTouchGlow;\n" +
+            "    float3 rgb = mix(uBaseColor.rgb, uTintColor.rgb, 0.26) + float3(domeSheen);\n" +
+            "    rgb = mix(rgb, prism, fresnel * (0.20 + 0.22 * specAlign));\n" +
+            "    rgb += float3(1.0) * (primarySpec * 0.96 + secondarySpec * 0.52 + touchBloom * 0.32);\n" +
+            "    float baseAlpha = uBaseColor.a * (uClearMode > 0.5 ? 0.68 : 1.0);\n" +
+            "    float alpha = clamp(baseAlpha + fresnel * 0.22 + primarySpec * 0.58 + secondarySpec * 0.30 + touchBloom * 0.16, 0.0, 0.96) * aa;\n" +
             "    return half4(half3(clamp(rgb, 0.0, 1.0)) * half(alpha), half(alpha));\n" +
             "}\n";
 
@@ -475,9 +484,9 @@ public final class LiquidGlassDrawable extends Drawable {
         shader.setFloatUniform("uTouchPos", touchX, touchY);
         shader.setFloatUniform("uTouchGlow", touchGlow);
         if (lightGlass) {
-            shader.setFloatUniform("uBaseColor", 0.95f, 0.97f, 1.0f, 0.62f);
+            shader.setFloatUniform("uBaseColor", 0.96f, 0.98f, 1.0f, 0.34f);
         } else {
-            shader.setFloatUniform("uBaseColor", 0.08f, 0.11f, 0.16f, 0.66f);
+            shader.setFloatUniform("uBaseColor", 0.14f, 0.18f, 0.26f, 0.30f);
         }
         shader.setFloatUniform("uTintColor",
                 Color.red(ambientTint) / 255f,
@@ -534,6 +543,6 @@ public final class LiquidGlassDrawable extends Drawable {
     }
 
     public static int getBlurRadiusPx() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? 64 : 0;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? 72 : 0;
     }
 }

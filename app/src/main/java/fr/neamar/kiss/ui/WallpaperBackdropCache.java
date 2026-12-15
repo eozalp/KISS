@@ -89,12 +89,13 @@ public final class WallpaperBackdropCache {
     @android.annotation.SuppressLint("MissingPermission")
     @Nullable
     private static Snapshot captureWallpaper(@NonNull Context context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ restricts WallpaperManager.getDrawable(); hardware Window.setBackgroundBlurRadius handles live blur natively.
+            return null;
+        }
         try {
             WallpaperManager wm = WallpaperManager.getInstance(context);
-            Drawable drawable = wm.getFastDrawable();
-            if (drawable == null) {
-                drawable = wm.getDrawable();
-            }
+            Drawable drawable = wm.getDrawable();
             if (drawable == null) {
                 return null;
             }
