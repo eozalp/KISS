@@ -330,6 +330,15 @@ class Widgets extends Forwarder {
         // Start listening for widget update
         mAppWidgetHost.startListening();
         listeningInstance = new WeakReference<>(this);
+
+        // Notify every restored widget of its exact dp bounds so Android 12+ Glance/responsive widgets inflate cleanly
+        for (int i = 0; i < widgetArea.getChildCount(); i++) {
+            View child = widgetArea.getChildAt(i);
+            if (child instanceof AppWidgetHostView) {
+                AppWidgetHostView hv = (AppWidgetHostView) child;
+                notifyWidgetSize(hv, getSpec(hv));
+            }
+        }
     }
 
     private void addWidget(int appWidgetId, int heightDp) {
@@ -392,6 +401,28 @@ class Widgets extends Forwarder {
         hostView.setScaleY(scale);
         hostView.requestLayout();
         updateCanvasHeight();
+        notifyWidgetSize(hostView, spec);
+    }
+
+    private void notifyWidgetSize(@NonNull AppWidgetHostView hostView, @NonNull WidgetLayoutSpec spec) {
+        try {
+            int availableWidthPx = widgetArea.getWidth();
+            if (availableWidthPx <= 0) {
+                availableWidthPx = mainActivity.getResources().getDisplayMetrics().widthPixels
+                        - DrawableUtils.dpToPx(mainActivity, 32);
+            }
+            float density = mainActivity.getResources().getDisplayMetrics().density;
+            int widthDp = Math.max(96, Math.round(((availableWidthPx * spec.widthPct) / 100f) / density));
+            int heightDp = Math.max(MIN_WIDGET_HEIGHT_DP, spec.heightDp);
+            android.os.Bundle opts = new android.os.Bundle();
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                hostView.updateAppWidgetSize(opts,
+                        java.util.Collections.singletonList(new android.util.SizeF(widthDp, heightDp)));
+            } else {
+                hostView.updateAppWidgetSize(opts, widthDp, heightDp, widthDp, heightDp);
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void updateCanvasHeight() {
