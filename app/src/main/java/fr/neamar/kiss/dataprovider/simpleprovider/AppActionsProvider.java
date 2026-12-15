@@ -33,12 +33,11 @@ import fr.neamar.kiss.searcher.Searcher;
  * - .a.no.go          -> exclude deep screens
  * - .a.az             -> alphabetical sort
  */
-public class AppActionsProvider extends SearchProvider implements PaginatedProvider {
+public class AppActionsProvider extends SimpleProvider<Pojo> implements PaginatedProvider {
     private final Context context;
     private final PageCursor<Pojo> pageCursor = new PageCursor<>();
 
     public AppActionsProvider(@NonNull Context context) {
-        super(context);
         this.context = context.getApplicationContext();
     }
 

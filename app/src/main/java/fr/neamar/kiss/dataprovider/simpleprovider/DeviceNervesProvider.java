@@ -25,7 +25,7 @@ import fr.neamar.kiss.searcher.Searcher;
  * parameterized control, privacy/hands-free reflex, accessibility action, and wireless tool
  * under one discoverable, searchable domain.
  */
-public class DeviceNervesProvider extends SearchProvider {
+public class DeviceNervesProvider extends SimpleProvider<CommandPojo> {
 
     public static final String TARGET_NERVE_PREFIX = "nerve:";
     public static final String TARGET_ACTION_DROP = "action:drop";
@@ -180,7 +180,6 @@ public class DeviceNervesProvider extends SearchProvider {
     private final Context context;
 
     public DeviceNervesProvider(@NonNull Context context) {
-        super(context);
         this.context = context.getApplicationContext();
     }
 

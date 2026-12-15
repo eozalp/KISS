@@ -134,39 +134,54 @@ public final class ActionGardenCatalog {
                 return current;
             }
             List<GardenItem> mined = new ArrayList<>();
-            discoverAppDeepShortcuts(context, mined);
+            runSafely(() -> discoverAppDeepShortcuts(context, mined));
 
-            Intent playIntent = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
-            discoverAppsForIntent(context, playIntent, Category.MEDIA_PLAY, CustomVerb.Mode.MEDIA_PLAY,
-                    "Play in %s", "Search & play music or audio directly in %s", mined);
+            runSafely(() -> {
+                Intent playIntent = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+                discoverAppsForIntent(context, playIntent, Category.MEDIA_PLAY, CustomVerb.Mode.MEDIA_PLAY,
+                        "Play in %s", "Search & play music or audio directly in %s", mined);
+            });
 
-            Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
-            discoverAppsForIntent(context, searchIntent, Category.SEARCH_IN_APP, CustomVerb.Mode.SEARCH,
-                    "Search in %s", "Jump directly into %s search", mined);
+            runSafely(() -> {
+                Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
+                discoverAppsForIntent(context, searchIntent, Category.SEARCH_IN_APP, CustomVerb.Mode.SEARCH,
+                        "Search in %s", "Jump directly into %s search", mined);
+            });
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                Intent processIntent = new Intent(Intent.ACTION_PROCESS_TEXT);
-                processIntent.setType("text/plain");
-                discoverAppsForIntent(context, processIntent, Category.TEXT_TOOLS, CustomVerb.Mode.PROCESS_TEXT,
-                        "Use %s on text", "Process words straight in %s", mined);
+                runSafely(() -> {
+                    Intent processIntent = new Intent(Intent.ACTION_PROCESS_TEXT);
+                    processIntent.setType("text/plain");
+                    discoverAppsForIntent(context, processIntent, Category.TEXT_TOOLS, CustomVerb.Mode.PROCESS_TEXT,
+                            "Use %s on text", "Process words straight in %s", mined);
+                });
             }
 
-            Intent sendIntent = new Intent(Intent.ACTION_SEND);
-            sendIntent.setType("text/plain");
-            discoverAppsForIntent(context, sendIntent, Category.SEND_TO_APP, CustomVerb.Mode.SEND_TEXT,
-                    "Send to %s", "Share or send text directly into %s", mined);
+            runSafely(() -> {
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType("text/plain");
+                discoverAppsForIntent(context, sendIntent, Category.SEND_TO_APP, CustomVerb.Mode.SEND_TEXT,
+                        "Send to %s", "Share or send text directly into %s", mined);
+            });
 
-            discoverCreateCaptureActions(context, mined);
-            discoverUriSchemeHandlers(context, mined);
-            discoverFileTypeHandlers(context, mined);
-            discoverQuickSettingsTiles(context, mined);
-            discoverTermuxShortcuts(context, mined);
-            discoverDeepAppScreens(context, mined);
-            discoverSpecializedAppNerves(context, mined);
+            runSafely(() -> discoverCreateCaptureActions(context, mined));
+            runSafely(() -> discoverUriSchemeHandlers(context, mined));
+            runSafely(() -> discoverFileTypeHandlers(context, mined));
+            runSafely(() -> discoverQuickSettingsTiles(context, mined));
+            runSafely(() -> discoverTermuxShortcuts(context, mined));
+            runSafely(() -> discoverDeepAppScreens(context, mined));
+            runSafely(() -> discoverSpecializedAppNerves(context, mined));
 
             cachedAppCapabilities = java.util.Collections.unmodifiableList(mined);
             cachedAtMs = System.currentTimeMillis();
             return cachedAppCapabilities;
+        }
+    }
+
+    private static void runSafely(@NonNull Runnable task) {
+        try {
+            task.run();
+        } catch (RuntimeException ignored) {
         }
     }
 

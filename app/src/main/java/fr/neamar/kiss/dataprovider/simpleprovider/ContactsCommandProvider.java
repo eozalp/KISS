@@ -43,7 +43,7 @@ import fr.neamar.kiss.utils.Permission;
  * - .k.p           -> contacts with phone numbers
  * - .k.az / .k.old -> alphabetical A-Z / Z-A or oldest calls first
  */
-public class ContactsCommandProvider extends SearchProvider implements PaginatedProvider {
+public class ContactsCommandProvider extends SimpleProvider<Pojo> implements PaginatedProvider {
     private static final String TAG = "ContactsCmdProvider";
     private static final int MAX_CALL_LOG_SCAN = 250;
 
@@ -51,7 +51,6 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
     private final PageCursor<Pojo> pageCursor = new PageCursor<>();
 
     public ContactsCommandProvider(@NonNull Context context) {
-        super(context);
         this.context = context.getApplicationContext();
     }
 
