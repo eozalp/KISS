@@ -38,7 +38,6 @@ import fr.neamar.kiss.utils.Permission;
 public class FilesProvider extends SimpleProvider<FilePojo> implements PaginatedProvider {
     private static final int MAX_INDEXED_FILES = 10_000;
     private static final int MAX_DEPTH = 8;
-    private static final int RECENT_LIMIT = 20;
     public static final int BROWSE_PAGE_SIZE = 40;
     private static final long CACHE_TTL_MS = 5L * 60L * 1000L; // 5 minutes for battery efficiency
     private static final long LARGE_FILE_BYTES = 10L * 1024L * 1024L;
@@ -200,32 +199,20 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             return;
         }
 
-        String trimmed = query == null ? "" : query.trim();
+        fr.neamar.kiss.command.CommandFilter.Parsed parsed = fr.neamar.kiss.command.CommandFilter.parse(query);
 
         // Dot-chained file filter discovery (".f.")
-        if (trimmed.equals(".")) {
+        if (parsed.isDiscover) {
+            clearPageSession();
             emitFileFilterHelp(context, searcher);
             return;
         }
 
-        // Parse optional dot-chained facet (".t", ".w", ".l", ".i", ".d")
-        String facet = "";
-        String searchPart = trimmed;
-        if (trimmed.startsWith(".") && trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(1))) {
-            int sp = trimmed.indexOf(' ');
-            if (sp < 0) {
-                facet = trimmed.substring(1).toLowerCase(Locale.ROOT);
-                searchPart = "";
-            } else {
-                facet = trimmed.substring(1, sp).toLowerCase(Locale.ROOT);
-                searchPart = trimmed.substring(sp + 1).trim();
-            }
-        }
-
+        String searchPart = parsed.searchPart;
         File root = Environment.getExternalStorageDirectory();
 
         // Path-browsing mode when query contains '/'
-        if (facet.isEmpty() && searchPart.contains("/")) {
+        if (!parsed.hasFilters() && parsed.sortMode.isEmpty() && searchPart.contains("/")) {
             vaultCursor.clear();
             handleBrowseQuery(root, searchPart, searcher);
             return;
@@ -246,116 +233,79 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
 
         long now = System.currentTimeMillis();
 
-        // Special smart vaults: .f.big (largest first), .f.dup (exact duplicates), .f.r (recent)
-        if ("big".equals(facet) || "b".equals(facet)) {
-            List<FilePojo> bySize = new ArrayList<>();
-            for (FilePojo pojo : cachedFiles) {
-                if (!pojo.isDirectory && pojo.sizeBytes >= 1024L * 1024L) {
-                    if (searchPart.isEmpty() || pojo.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
-                        bySize.add(pojo);
-                    }
-                }
-            }
-            bySize.sort((a, b) -> Long.compare(b.sizeBytes, a.sizeBytes));
-            vaultCursor.emitFirstPage(bySize, searcher, 1000);
-            return;
-        }
-        if ("dup".equals(facet) || "dups".equals(facet) || "duplicates".equals(facet)) {
+        // Special duplicate hunter vault: .f.dup
+        if (parsed.hasInclude("dup", "dups", "duplicates")) {
             emitDuplicates(cachedFiles, searchPart, searcher);
             return;
         }
-        if ("r".equals(facet) || "recent".equals(facet)) {
-            List<FilePojo> recent = new ArrayList<>();
-            for (FilePojo pojo : cachedFiles) {
-                if (searcher.isCancelled()) return;
-                if (pojo.isDirectory) continue;
-                if (!searchPart.isEmpty() && !pojo.getName().toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT))) {
-                    continue;
-                }
-                recent.add(pojo);
-            }
-            vaultCursor.emitFirstPage(recent, searcher, 1000);
-            return;
-        }
 
-        // Empty searchPart -> key traversable storage folders + recent files (so both are always visible!)
-        if (searchPart.isEmpty()) {
-            int relevance = 1000;
-            if (facet.isEmpty()) {
-                // 1-tap "Browse all storage (/)" entry + top 8 most useful root folders
-                File[] topDirs = root.listFiles();
-                if (topDirs != null) {
-                    List<File> folders = new ArrayList<>();
-                    for (File f : topDirs) {
-                        if (f.isDirectory() && !shouldExcludeDirectory(f.getName())) {
-                            folders.add(f);
-                        }
+        boolean isPlainEmpty = !parsed.hasFilters() && parsed.sortMode.isEmpty() && searchPart.isEmpty();
+        int relevance = 1000;
+        if (isPlainEmpty) {
+            // 1-tap traversable top 8 most useful root folders right on `.f `
+            File[] topDirs = root.listFiles();
+            if (topDirs != null) {
+                List<File> folders = new ArrayList<>();
+                for (File f : topDirs) {
+                    if (f.isDirectory() && !shouldExcludeDirectory(f.getName())) {
+                        folders.add(f);
                     }
-                    folders.sort((a, b) -> {
-                        int pa = folderPriority(a.getName());
-                        int pb = folderPriority(b.getName());
-                        if (pa != pb) return Integer.compare(pa, pb);
-                        return a.getName().compareToIgnoreCase(b.getName());
-                    });
-                    String rootPath = root.getAbsolutePath();
-                    int folderCap = Math.min(8, folders.size());
-                    for (int i = 0; i < folderCap; i++) {
-                        if (searcher.isCancelled()) {
-                            return;
-                        }
-                        FilePojo dirPojo = toFilePojo(folders.get(i), rootPath);
-                        dirPojo.relevance = relevance--;
-                        if (!searcher.addResult(dirPojo)) {
-                            return;
-                        }
+                }
+                folders.sort((a, b) -> {
+                    int pa = folderPriority(a.getName());
+                    int pb = folderPriority(b.getName());
+                    if (pa != pb) return Integer.compare(pa, pb);
+                    return a.getName().compareToIgnoreCase(b.getName());
+                });
+                String rootPath = root.getAbsolutePath();
+                int folderCap = Math.min(8, folders.size());
+                for (int i = 0; i < folderCap; i++) {
+                    if (searcher.isCancelled()) {
+                        return;
+                    }
+                    FilePojo dirPojo = toFilePojo(folders.get(i), rootPath);
+                    dirPojo.relevance = relevance--;
+                    if (!searcher.addResult(dirPojo)) {
+                        return;
                     }
                 }
             }
-            List<FilePojo> matchingVault = new ArrayList<>();
-            for (FilePojo pojo : cachedFiles) {
-                if (searcher.isCancelled()) {
-                    return;
-                }
-                if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
-                    continue;
-                }
-                matchingVault.add(pojo);
-            }
-            vaultCursor.emitFirstPage(matchingVault, searcher, relevance);
-            return;
         }
 
-        // Smart Regex / Glob OR order-independent multi-word AND fuzzy search across indexed files
-        Pattern regexPattern = compileSmartRegex(searchPart);
-        MultiTokenMatcher matcher = regexPattern == null ? new MultiTokenMatcher(searchPart) : null;
-        if (regexPattern == null && matcher.isEmpty()) {
-            return;
-        }
-
+        // Unified multi-filter chaining (.f.t.i, .f.dl.big, .f.big.no.v) + universal sort (.old, .az, .big) + regex/glob
+        List<FilePojo> matched = new ArrayList<>();
         for (FilePojo pojo : cachedFiles) {
             if (searcher.isCancelled()) {
                 return;
             }
-            if (!facet.isEmpty() && !matchesFacet(pojo, facet, now)) {
+            if (pojo.isDirectory) {
                 continue;
             }
-            if (regexPattern != null) {
-                if (regexPattern.matcher(pojo.getName()).find() || regexPattern.matcher(pojo.relativePath).find()) {
-                    pojo.relevance = 850;
-                    if (!searcher.addResult(pojo)) {
-                        return;
-                    }
-                }
-            } else {
-                int score = matcher.matchAll(pojo.normalizedName, pojo.normalizedParent);
-                if (score > 0) {
-                    pojo.relevance = score;
-                    if (!searcher.addResult(pojo)) {
-                        return;
-                    }
+            if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(pojo, f, now))) {
+                continue;
+            }
+            if ("big".equals(parsed.sortMode) && pojo.sizeBytes < 1024L * 1024L && !parsed.hasFilters()) {
+                continue;
+            }
+            if (!searchPart.isEmpty()) {
+                String combined = pojo.getName() + " " + pojo.relativePath;
+                if (!parsed.matchesText(combined, pojo.normalizedName, pojo.normalizedParent)) {
+                    continue;
                 }
             }
+            matched.add(pojo);
         }
+
+        if ("big".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(b.sizeBytes, a.sizeBytes));
+        } else if ("old".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(a.lastModified, b.lastModified));
+        } else if ("az".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        }
+
+        vaultCursor.emitFirstPage(matched, searcher, relevance);
+        return;
     }
 
     private void emitDuplicates(@NonNull List<FilePojo> files, @NonNull String searchPart, @NonNull Searcher searcher) {

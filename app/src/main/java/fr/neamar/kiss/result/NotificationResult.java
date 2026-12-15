@@ -256,6 +256,8 @@ public class NotificationResult extends Result<NotificationPojo> {
                         context, pojo.appName.isEmpty() ? pojo.getName() : pojo.appName, fullText, () -> openApp(context))));
         actions.add(new QuickAction('o', R.drawable.ic_smart_open, context.getString(R.string.files_peek_open),
                 () -> openApp(context)));
+        actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title),
+                () -> fr.neamar.kiss.ui.QuickLookTools.showActionPipeDialog(context, fullText)));
         actions.add(new QuickAction('c', R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), () -> {
             ClipboardUtils.setClipboard(context, fullText);
             Toast.makeText(context, R.string.files_peek_copied, Toast.LENGTH_SHORT).show();

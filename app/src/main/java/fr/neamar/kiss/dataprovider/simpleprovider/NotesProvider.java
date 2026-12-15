@@ -103,7 +103,7 @@ public class NotesProvider extends SimpleProvider<NotePojo> implements Paginated
             if (searcher.isCancelled()) {
                 return;
             }
-            if (!parsed.facet.isEmpty() && !matchesFacet(entry, parsed.facet, todayPrefix, now)) {
+            if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(entry, f, todayPrefix, now))) {
                 continue;
             }
             NotePojo pojo = toPojo(entry);
@@ -114,6 +114,12 @@ public class NotesProvider extends SimpleProvider<NotePojo> implements Paginated
                 }
             }
             matched.add(pojo);
+        }
+
+        if ("old".equals(parsed.sortMode)) {
+            java.util.Collections.reverse(matched);
+        } else if ("az".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         }
 
         pageCursor.emitFirstPage(matched, searcher, 900);

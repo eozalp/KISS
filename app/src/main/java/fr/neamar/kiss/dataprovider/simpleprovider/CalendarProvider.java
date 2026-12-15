@@ -95,7 +95,7 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> implements Pa
 
         long now = System.currentTimeMillis();
         List<CalendarPojo> allEvents = queryEventsCached(context);
-        boolean wantPast = "p".equals(parsed.facet) || "past".equals(parsed.facet);
+        boolean wantPast = parsed.hasInclude("p", "past");
 
         List<CalendarPojo> matched = new ArrayList<>();
         for (CalendarPojo pojo : allEvents) {
@@ -106,7 +106,7 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> implements Pa
                 if (pojo.endMillis >= now) continue;
             } else {
                 if (pojo.endMillis < now) continue;
-                if (!parsed.facet.isEmpty() && !matchesUpcomingFacet(pojo, parsed.facet, now)) {
+                if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesUpcomingFacet(pojo, f, now))) {
                     continue;
                 }
             }
@@ -119,8 +119,11 @@ public class CalendarProvider extends SimpleProvider<CalendarPojo> implements Pa
             matched.add(pojo);
         }
 
-        if (wantPast) {
-            // Most recently ended first
+        if ("old".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(a.beginMillis, b.beginMillis));
+        } else if ("az".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        } else if (wantPast) {
             matched.sort((a, b) -> Long.compare(b.beginMillis, a.beginMillis));
         }
 

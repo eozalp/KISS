@@ -38,7 +38,33 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         List<CommandPojo> items = new ArrayList<>();
 
-        if (filter.isEmpty()) {
+        if (".doc".equals(filter) || ".docs".equals(filter) || ".guide".equals(filter) || ".".equals(filter)) {
+            CommandPojo docPojo = new CommandPojo(
+                    CommandPojo.SCHEME + "help/doc",
+                    ".h.doc — " + context.getString(R.string.docs_sheet_title),
+                    context.getString(R.string.docs_sheet_subtitle),
+                    ".h.doc",
+                    R.drawable.setting_info,
+                    DeviceNervesProvider.TARGET_ACTION_DOC
+            );
+            docPojo.relevance = 2000;
+            searcher.addResult(docPojo);
+            if (!".".equals(filter)) {
+                return;
+            }
+        }
+
+        if (filter.isEmpty() || ".".equals(filter)) {
+            if (filter.isEmpty()) {
+                items.add(new CommandPojo(
+                        CommandPojo.SCHEME + "help/doc",
+                        ".h.doc — " + context.getString(R.string.docs_sheet_title),
+                        context.getString(R.string.docs_sheet_subtitle),
+                        ".h.doc",
+                        R.drawable.setting_info,
+                        DeviceNervesProvider.TARGET_ACTION_DOC
+                ));
+            }
             items.add(new CommandPojo(
                     CommandPojo.SCHEME + "help/intro",
                     context.getString(R.string.help_intro_title),
@@ -117,6 +143,20 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
                     R.drawable.setting_apps
             ));
             items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/contacts",
+                    ".k — " + context.getString(R.string.cmd_contacts_title),
+                    context.getString(R.string.cmd_contacts_desc),
+                    ".k.",
+                    R.drawable.ic_phone
+            ));
+            items.add(new CommandPojo(
+                    CommandPojo.SCHEME + "help/device",
+                    ".d — " + context.getString(R.string.cmd_device_title),
+                    context.getString(R.string.cmd_device_desc),
+                    ".d.",
+                    R.drawable.ic_smart_bolt
+            ));
+            items.add(new CommandPojo(
                     CommandPojo.SCHEME + "help/custom_verbs",
                     context.getString(R.string.help_verbs_title),
                     context.getString(R.string.help_verbs_subtitle),
@@ -136,6 +176,16 @@ public class HelpProvider extends SimpleProvider<CommandPojo> {
             }
         } else {
             // Filtered interactive help
+            if (matchesTopic(filter, "doc", "docs", "guide", "manual", "reference", "grammar", "cheatsheet")) {
+                items.add(new CommandPojo(
+                        CommandPojo.SCHEME + "help/topic/doc",
+                        ".h.doc — " + context.getString(R.string.docs_sheet_title),
+                        context.getString(R.string.docs_sheet_subtitle),
+                        ".h.doc",
+                        R.drawable.setting_info,
+                        DeviceNervesProvider.TARGET_ACTION_DOC
+                ));
+            }
             for (CommandDefinition def : CommandDefinition.BUILT_IN_COMMANDS) {
                 if (!def.isEnabled(prefs)) {
                     continue;

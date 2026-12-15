@@ -3,19 +3,25 @@ package fr.neamar.kiss.command;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider;
 import fr.neamar.kiss.normalizer.StringNormalizer;
 
 /**
- * Shared filter parser & regex/token matcher across ALL dot commands (.f, .s, .n, .c, .i, .p).
- * Guarantees one consistent grammar:
- *   .<cmd>.          -> discover filters for <cmd>
- *   .<cmd>.<facet>   -> apply filter (shared letters: .t today, .w week, .u unread/user, .o codes, .l links)
- *   .<cmd>.<facet> q -> filter + multi-token or regex/glob search
+ * Shared filter parser & regex/token matcher across ALL dot commands (.f, .s, .n, .c, .i, .p, .k, .d).
+ * Supports:
+ * - Filter discovery:        .<cmd>.
+ * - Multi-filter chaining:   .<cmd>.t.i   .<cmd>.u.o   .<cmd>.dl.big
+ * - Exclusion:               .<cmd>.no.o  .<cmd>.big.no.v
+ * - Universal sort modifiers: .old, .new, .az, .big
+ * - Multi-token + Regex/Glob search
  */
 public final class CommandFilter {
     public static final long DAY_MS = TimeUnit.DAYS.toMillis(1);
@@ -24,7 +30,13 @@ public final class CommandFilter {
     public static final class Parsed {
         public final boolean isDiscover;
         @NonNull
-        public final String facet;
+        public final String facet; // Primary facet (first include facet, or "")
+        @NonNull
+        public final List<String> includeFacets;
+        @NonNull
+        public final List<String> excludeFacets;
+        @NonNull
+        public final String sortMode; // "", "old", "new", "az", "big"
         @NonNull
         public final String searchPart;
         @Nullable
@@ -32,9 +44,17 @@ public final class CommandFilter {
         @Nullable
         public final MultiTokenMatcher matcher;
 
-        private Parsed(boolean isDiscover, @NonNull String facet, @NonNull String searchPart) {
+        private Parsed(
+                boolean isDiscover,
+                @NonNull List<String> includeFacets,
+                @NonNull List<String> excludeFacets,
+                @NonNull String sortMode,
+                @NonNull String searchPart) {
             this.isDiscover = isDiscover;
-            this.facet = facet;
+            this.includeFacets = Collections.unmodifiableList(includeFacets);
+            this.excludeFacets = Collections.unmodifiableList(excludeFacets);
+            this.facet = includeFacets.isEmpty() ? "" : includeFacets.get(0);
+            this.sortMode = sortMode;
             this.searchPart = searchPart;
             if (!searchPart.isEmpty()) {
                 this.regex = FilesProvider.compileSmartRegex(searchPart);
@@ -43,6 +63,33 @@ public final class CommandFilter {
                 this.regex = null;
                 this.matcher = null;
             }
+        }
+
+        public boolean hasFilters() {
+            return !includeFacets.isEmpty() || !excludeFacets.isEmpty();
+        }
+
+        public boolean hasInclude(@NonNull String... aliases) {
+            for (String f : includeFacets) {
+                for (String a : aliases) {
+                    if (a.equals(f)) return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean matchesAllFacets(@NonNull Predicate<String> facetMatcher) {
+            for (String f : includeFacets) {
+                if (!facetMatcher.test(f)) {
+                    return false;
+                }
+            }
+            for (String ex : excludeFacets) {
+                if (facetMatcher.test(ex)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         public boolean matchesText(@NonNull String rawCombined, @NonNull StringNormalizer.Result... normalizedFields) {
@@ -57,19 +104,6 @@ public final class CommandFilter {
             }
             return rawCombined.toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT));
         }
-
-        public int matchScore(@NonNull String rawCombined, @NonNull StringNormalizer.Result... normalizedFields) {
-            if (searchPart.isEmpty()) {
-                return 1000;
-            }
-            if (regex != null) {
-                return regex.matcher(rawCombined).find() ? 850 : 0;
-            }
-            if (matcher != null && !matcher.isEmpty()) {
-                return matcher.matchAll(normalizedFields);
-            }
-            return rawCombined.toLowerCase(Locale.ROOT).contains(searchPart.toLowerCase(Locale.ROOT)) ? 700 : 0;
-        }
     }
 
     private CommandFilter() {
@@ -79,21 +113,49 @@ public final class CommandFilter {
     public static Parsed parse(@Nullable String query) {
         String trimmed = query == null ? "" : query.trim();
         if (".".equals(trimmed)) {
-            return new Parsed(true, "", "");
+            return new Parsed(true, Collections.emptyList(), Collections.emptyList(), "", "");
         }
-        String facet = "";
+        List<String> includes = new ArrayList<>();
+        List<String> excludes = new ArrayList<>();
+        String sortMode = "";
         String searchPart = trimmed;
+
         if (trimmed.startsWith(".") && trimmed.length() >= 2 && Character.isLetter(trimmed.charAt(1))) {
             int sp = trimmed.indexOf(' ');
+            String chain;
             if (sp < 0) {
-                facet = trimmed.substring(1).toLowerCase(Locale.ROOT);
+                chain = trimmed.substring(1).toLowerCase(Locale.ROOT);
                 searchPart = "";
             } else {
-                facet = trimmed.substring(1, sp).toLowerCase(Locale.ROOT);
+                chain = trimmed.substring(1, sp).toLowerCase(Locale.ROOT);
                 searchPart = trimmed.substring(sp + 1).trim();
             }
+            String[] parts = chain.split("\\.");
+            boolean nextNegated = false;
+            for (String rawPart : parts) {
+                String p = rawPart.trim();
+                if (p.isEmpty()) continue;
+                if ("no".equals(p) || "not".equals(p)) {
+                    nextNegated = true;
+                    continue;
+                }
+                if (!nextNegated && ("old".equals(p) || "oldest".equals(p))) {
+                    sortMode = "old";
+                } else if (!nextNegated && ("new".equals(p) || "newest".equals(p))) {
+                    sortMode = "new";
+                } else if (!nextNegated && ("az".equals(p))) {
+                    sortMode = "az";
+                } else if (!nextNegated && ("big".equals(p) || "largest".equals(p))) {
+                    sortMode = "big";
+                } else if (nextNegated) {
+                    excludes.add(p);
+                    nextNegated = false;
+                } else {
+                    includes.add(p);
+                }
+            }
         }
-        return new Parsed(false, facet, searchPart);
+        return new Parsed(false, includes, excludes, sortMode, searchPart);
     }
 
     public static boolean hasLink(@Nullable String text) {

@@ -198,6 +198,10 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
                 return new PackageControlProvider(context);
             case CUSTOM_VERBS:
                 return new CustomVerbsProvider(context);
+            case CONTACTS_CMD:
+                return new ContactsCommandProvider(context);
+            case DEVICE_NERVES:
+                return new DeviceNervesProvider(context);
             default:
                 throw new UnsupportedOperationException("Provider for " + providerName + " is not implemented.");
         }
@@ -421,6 +425,8 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
             case NOTES:
             case APP_CONTROL:
             case CUSTOM_VERBS:
+            case CONTACTS_CMD:
+            case DEVICE_NERVES:
                 return true;
             default:
                 return false;

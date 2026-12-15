@@ -77,7 +77,8 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> i
             String version = pkgInfo.versionName != null ? pkgInfo.versionName : "";
             boolean isUser = (appInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
             String src = appInfo.sourceDir != null ? appInfo.sourceDir : "";
-            all.add(new PackageControlPojo(label, pkgInfo.packageName, version, pkgInfo.firstInstallTime, src, isUser));
+            long apkSize = src.isEmpty() ? 0L : new java.io.File(src).length();
+            all.add(new PackageControlPojo(label, pkgInfo.packageName, version, pkgInfo.firstInstallTime, apkSize, src, isUser));
         }
         // User-installed apps newest first (instant bloat cleanup!), then system apps alphabetically
         all.sort((a, b) -> {
@@ -120,7 +121,7 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> i
             if (searcher.isCancelled()) {
                 return;
             }
-            if (!parsed.facet.isEmpty() && !matchesFacet(pojo, parsed.facet)) {
+            if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(pojo, f))) {
                 continue;
             }
             if (!parsed.searchPart.isEmpty()) {
@@ -132,9 +133,13 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> i
             matched.add(pojo);
         }
 
-        if ("a".equals(parsed.facet) || "az".equals(parsed.facet)) {
+        if ("az".equals(parsed.sortMode) || parsed.hasInclude("a")) {
             matched.sort((a, b) -> a.getName().toLowerCase(Locale.ROOT).compareTo(b.getName().toLowerCase(Locale.ROOT)));
-        } else if ("n".equals(parsed.facet) || "new".equals(parsed.facet) || "newest".equals(parsed.facet)) {
+        } else if ("big".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(b.apkSizeBytes, a.apkSizeBytes));
+        } else if ("old".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(a.firstInstallTime, b.firstInstallTime));
+        } else if ("new".equals(parsed.sortMode) || parsed.hasInclude("n")) {
             matched.sort((a, b) -> Long.compare(b.firstInstallTime, a.firstInstallTime));
         }
 
@@ -163,8 +168,10 @@ public class PackageControlProvider extends SimpleProvider<PackageControlPojo> i
                         context.getString(R.string.filter_pkg_system_desc), ".p.s ", R.drawable.setting_apps),
                 new CommandPojo(CommandPojo.SCHEME + "p/n", ".p.n — " + context.getString(R.string.filter_pkg_newest),
                         context.getString(R.string.filter_pkg_newest_desc), ".p.n ", R.drawable.ic_timer),
-                new CommandPojo(CommandPojo.SCHEME + "p/a", ".p.a — " + context.getString(R.string.filter_pkg_az),
-                        context.getString(R.string.filter_pkg_az_desc), ".p.a ", R.drawable.setting_apps)
+                new CommandPojo(CommandPojo.SCHEME + "p/big", ".p.big — " + context.getString(R.string.filter_pkg_big),
+                        context.getString(R.string.filter_pkg_big_desc), ".p.big ", R.drawable.setting_storage),
+                new CommandPojo(CommandPojo.SCHEME + "p/az", ".p.az — " + context.getString(R.string.filter_pkg_az),
+                        context.getString(R.string.filter_pkg_az_desc), ".p.az ", R.drawable.setting_apps)
         };
         int rel = 1000;
         for (CommandPojo p : filters) {

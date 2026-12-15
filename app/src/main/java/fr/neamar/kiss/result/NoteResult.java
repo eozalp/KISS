@@ -181,6 +181,33 @@ public class NoteResult extends Result<NotePojo> {
         return super.popupMenuClickHandler(context, parent, stringId, parentView);
     }
 
+    @NonNull
+    @Override
+    public java.util.List<QuickAction> getQuickActions(@NonNull Context context, @androidx.annotation.Nullable View anchorView) {
+        if (pojo.isCaptureAction || pojo.isEmptyNotice) {
+            return super.getQuickActions(context, anchorView);
+        }
+        java.util.List<QuickAction> actions = new java.util.ArrayList<>();
+        actions.add(new QuickAction('p', R.drawable.ic_action_peek, context.getString(R.string.files_menu_peek),
+                () -> fr.neamar.kiss.ui.QuickLookSheet.showTextPeek(
+                        context, pojo.timestamp.isEmpty() ? "Note" : pojo.timestamp, pojo.noteText, null)));
+        actions.add(new QuickAction('c', R.drawable.ic_smart_copy, context.getString(R.string.files_peek_copy), () -> {
+            ClipboardUtils.setClipboard(context, pojo.noteText);
+            Toast.makeText(context, R.string.notes_copied_toast, Toast.LENGTH_SHORT).show();
+        }));
+        actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title),
+                () -> fr.neamar.kiss.ui.QuickLookTools.showActionPipeDialog(context, pojo.noteText)));
+        actions.add(new QuickAction('s', R.drawable.ic_action_share, context.getString(R.string.files_menu_share), () -> {
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT, pojo.noteText);
+            Intent chooser = Intent.createChooser(share, context.getString(R.string.files_menu_share));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(chooser);
+        }));
+        return actions;
+    }
+
     @Override
     protected boolean isAllowedAsFavorite() {
         return false;

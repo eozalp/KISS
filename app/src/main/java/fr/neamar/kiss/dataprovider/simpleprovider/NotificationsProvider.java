@@ -95,7 +95,7 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> impl
             }
             String appName = resolveAppName(pm, item.packageName);
             NotificationPojo pojo = toPojo(item, appName);
-            if (!parsed.facet.isEmpty() && !matchesFacet(pojo, parsed.facet, now)) {
+            if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(pojo, f, now))) {
                 continue;
             }
             if (!parsed.searchPart.isEmpty()) {
@@ -105,6 +105,12 @@ public class NotificationsProvider extends SimpleProvider<NotificationPojo> impl
                 }
             }
             matched.add(pojo);
+        }
+
+        if ("old".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(a.postTime, b.postTime));
+        } else if ("az".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         }
 
         if (matched.isEmpty()) {

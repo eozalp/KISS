@@ -24,13 +24,15 @@ public class Permission {
     public static final int PERMISSION_READ_PHONE_STATE = 2;
     public static final int PERMISSION_READ_EXTERNAL_STORAGE = 3;
     public static final int PERMISSION_READ_CALENDAR = 4;
+    public static final int PERMISSION_READ_CALL_LOG = 5;
 
     private static final String[] permissions = {
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_EXTERNAL_STORAGE,
-            Manifest.permission.READ_CALENDAR
+            Manifest.permission.READ_CALENDAR,
+            Manifest.permission.READ_CALL_LOG
     };
 
     // Static weak reference to the linked activity, this is sadly required

@@ -19,7 +19,9 @@ public enum ProviderName {
     NOTES(false, "notes"),
     MESSAGES(false, "messages"),
     APP_CONTROL(false, "app-control"),
-    CUSTOM_VERBS(false, "custom-verbs");
+    CUSTOM_VERBS(false, "custom-verbs"),
+    CONTACTS_CMD(false, "contacts-cmd"),
+    DEVICE_NERVES(false, "device-nerves");
 
     final boolean isService;
     final String settingName;

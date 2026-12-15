@@ -119,7 +119,7 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> implements Pag
             if (searcher.isCancelled()) {
                 return;
             }
-            if (!parsed.facet.isEmpty() && !matchesFacet(pojo, parsed.facet, now)) {
+            if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(pojo, f, now))) {
                 continue;
             }
             if (!parsed.searchPart.isEmpty()) {
@@ -129,6 +129,12 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> implements Pag
                 }
             }
             matched.add(pojo);
+        }
+
+        if ("old".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> Long.compare(a.timestamp, b.timestamp));
+        } else if ("az".equals(parsed.sortMode)) {
+            matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         }
 
         if (matched.isEmpty()) {
@@ -185,7 +191,11 @@ public class MessagesProvider extends SimpleProvider<MessagePojo> implements Pag
                 new CommandPojo(CommandPojo.SCHEME + "s/w", ".s.w — " + context.getString(R.string.file_filter_week),
                         context.getString(R.string.filter_sms_week_desc), ".s.w ", R.drawable.ic_timer),
                 new CommandPojo(CommandPojo.SCHEME + "s/s", ".s.s — " + context.getString(R.string.filter_sent),
-                        context.getString(R.string.filter_sms_sent_desc), ".s.s ", R.drawable.ic_message)
+                        context.getString(R.string.filter_sms_sent_desc), ".s.s ", R.drawable.ic_message),
+                new CommandPojo(CommandPojo.SCHEME + "s/noo", ".s.no.o — " + context.getString(R.string.filter_sms_human),
+                        context.getString(R.string.filter_sms_human_desc), ".s.no.o ", R.drawable.ic_contact),
+                new CommandPojo(CommandPojo.SCHEME + "s/old", ".s.old — " + context.getString(R.string.filter_sort_old),
+                        context.getString(R.string.filter_sort_old_desc), ".s.old ", R.drawable.ic_history)
         };
         int rel = 1000;
         for (CommandPojo p : filters) {

@@ -220,6 +220,8 @@ public class MessageResult extends Result<MessagePojo> {
                 }));
         actions.add(new QuickAction('r', R.drawable.ic_message, context.getString(R.string.messages_menu_reply),
                 () -> openReply(context)));
+        actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title),
+                () -> fr.neamar.kiss.ui.QuickLookTools.showActionPipeDialog(context, pojo.body)));
         if (context instanceof fr.neamar.kiss.MainActivity) {
             actions.add(new QuickAction('f', R.drawable.ic_search, pojo.getName(), () -> {
                 fr.neamar.kiss.MainActivity act = (fr.neamar.kiss.MainActivity) context;

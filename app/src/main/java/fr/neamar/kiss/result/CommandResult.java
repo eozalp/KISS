@@ -87,12 +87,63 @@ public class CommandResult extends Result<CommandPojo> {
     @Override
     protected void doLaunch(Context context, View v) {
         if (pojo.settingsTarget != null) {
+            String target = pojo.settingsTarget;
+            if (target.startsWith(fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX)) {
+                String nerveId = target.substring(
+                        fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX.length());
+                fr.neamar.kiss.command.SystemNerves.executeNerve(context, nerveId);
+                return;
+            }
+            if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_ACTION_DOC.equals(target)) {
+                fr.neamar.kiss.ui.CommandDocsSheet.show(context);
+                return;
+            }
+            if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_ACTION_DROP.equals(target)) {
+                fr.neamar.kiss.command.WiFiDropServer.showDropSheet(context);
+                return;
+            }
+            if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_ACTION_QR.equals(target)) {
+                String clip = fr.neamar.kiss.utils.ClipboardUtils.getClipboardText(context);
+                if (clip == null || clip.trim().isEmpty()) {
+                    android.widget.Toast.makeText(context, R.string.qr_empty_clipboard, android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    fr.neamar.kiss.utils.QrCodeEncoder.showQrSheet(context, context.getString(R.string.qr_sheet_title), clip.trim());
+                }
+                return;
+            }
+            if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_PERM_CONTACTS.equals(target)) {
+                fr.neamar.kiss.utils.Permission.askPermission(
+                        fr.neamar.kiss.utils.Permission.PERMISSION_READ_CONTACTS,
+                        new fr.neamar.kiss.utils.Permission.PermissionResultListener() {
+                            @Override
+                            public void onGranted() {
+                                if (context instanceof MainActivity) {
+                                    ((MainActivity) context).updateSearchRecords();
+                                }
+                            }
+                        });
+                return;
+            }
+            if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_PERM_CALL_LOG.equals(target)) {
+                fr.neamar.kiss.utils.Permission.askPermission(
+                        fr.neamar.kiss.utils.Permission.PERMISSION_READ_CALL_LOG,
+                        new fr.neamar.kiss.utils.Permission.PermissionResultListener() {
+                            @Override
+                            public void onGranted() {
+                                if (context instanceof MainActivity) {
+                                    ((MainActivity) context).updateSearchRecords();
+                                }
+                            }
+                        });
+                return;
+            }
+
             Intent intent;
-            if (fr.neamar.kiss.dataprovider.simpleprovider.HelpProvider.SETTINGS_CUSTOM_VERBS.equals(pojo.settingsTarget)) {
+            if (fr.neamar.kiss.dataprovider.simpleprovider.HelpProvider.SETTINGS_CUSTOM_VERBS.equals(target)) {
                 intent = new Intent(context, fr.neamar.kiss.settings.ActionGardenActivity.class);
             } else {
                 intent = new Intent(context, SettingsActivity.class);
-                intent.putExtra("open_section", pojo.settingsTarget);
+                intent.putExtra("open_section", target);
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);

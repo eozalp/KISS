@@ -157,7 +157,7 @@ public final class QuickLookSheet {
         private int compactContentHeightPx;
         private boolean liveMinimizeEnabled = false;
 
-        private GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
+        GlassSheet(@NonNull Context context, @NonNull String title, @NonNull String subtitle) {
             this.context = context;
             this.prefs = PreferenceManager.getDefaultSharedPreferences(context);
             this.dialog = new Dialog(context) {

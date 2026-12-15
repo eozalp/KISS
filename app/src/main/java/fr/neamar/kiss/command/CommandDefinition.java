@@ -113,6 +113,18 @@ public final class CommandDefinition {
                     ProviderName.APP_CONTROL, "enable-app-control"
             ),
             new CommandDefinition(
+                    "k", "contact",
+                    R.string.cmd_contacts_title, R.string.cmd_contacts_desc,
+                    ".k ", R.drawable.ic_phone,
+                    ProviderName.CONTACTS_CMD, "enable-contacts"
+            ),
+            new CommandDefinition(
+                    "d", "device",
+                    R.string.cmd_device_title, R.string.cmd_device_desc,
+                    ".d.", R.drawable.ic_smart_bolt,
+                    ProviderName.DEVICE_NERVES, null
+            ),
+            new CommandDefinition(
                     "h", "help",
                     R.string.cmd_help_title, R.string.cmd_help_desc,
                     ".h", R.drawable.setting_info,

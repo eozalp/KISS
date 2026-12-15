@@ -732,6 +732,8 @@ public class FileResult extends Result<FilePojo> {
                 () -> shareFile(context)));
         actions.add(new QuickAction('b', R.drawable.ic_smart_beam, context.getString(R.string.files_menu_beam),
                 () -> fr.neamar.kiss.command.FileBeamServer.showBeamDialog(context, new File(pojo.path), pojo.mimeType)));
+        actions.add(new QuickAction('a', R.drawable.ic_smart_bolt, context.getString(R.string.peek_pipe_title),
+                () -> fr.neamar.kiss.ui.QuickLookTools.showActionPipeDialog(context, pojo.path)));
         actions.add(new QuickAction('r', R.drawable.ic_smart_edit, context.getString(R.string.files_menu_rename),
                 () -> showRenameDialog(context)));
         if (context instanceof MainActivity) {
