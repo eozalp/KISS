@@ -423,6 +423,7 @@ public class DataHandler implements SharedPreferences.OnSharedPreferenceChangeLi
             case CLIPBOARD:
             case MEDIA:
             case NOTES:
+            case MESSAGES:
             case APP_CONTROL:
             case CUSTOM_VERBS:
             case CONTACTS_CMD:

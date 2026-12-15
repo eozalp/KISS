@@ -1,7 +1,10 @@
 package fr.neamar.kiss.command;
 
+import android.app.ActivityManager;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -17,10 +20,16 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Process;
 import android.os.StatFs;
+import android.os.SystemClock;
+import android.provider.AlarmClock;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import java.net.Inet4Address;
@@ -30,16 +39,19 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 import fr.neamar.kiss.R;
 import fr.neamar.kiss.dataprovider.simpleprovider.FilesProvider;
 import fr.neamar.kiss.dataprovider.simpleprovider.MediaProvider;
+import fr.neamar.kiss.ui.QuickLookSheet;
 import fr.neamar.kiss.utils.ClipboardUtils;
 import fr.neamar.kiss.utils.LockAccessibilityService;
 import fr.neamar.kiss.utils.Log;
 
 /**
  * Executes direct Android system nerves (flashlight, ringer, DND, auto-rotate, media mute/volume,
+ * floating system panels, live telemetry, parameterized brightness/volume/timers, TTS, clipboard wipe,
  * accessibility global actions, and deep LauncherApps app shortcuts).
  */
 public final class SystemNerves {
@@ -73,15 +85,42 @@ public final class SystemNerves {
     public static final String NERVE_MEDIA_STOP = "MEDIA_STOP";
     public static final String NERVE_COPY_TIMESTAMP = "COPY_TIMESTAMP";
 
+    // v3.1.0 Expanded Device Nerves
+    public static final String NERVE_WIFI_PANEL = "WIFI_PANEL";
+    public static final String NERVE_VOL_PANEL = "VOL_PANEL";
+    public static final String NERVE_BT_SETTINGS = "BT_SETTINGS";
+    public static final String NERVE_NFC_PANEL = "NFC_PANEL";
+    public static final String NERVE_HOTSPOT = "HOTSPOT";
+    public static final String NERVE_VPN = "VPN";
+    public static final String NERVE_CAST = "CAST";
+    public static final String NERVE_AIRPLANE = "AIRPLANE";
+    public static final String NERVE_NIGHT_LIGHT = "NIGHT_LIGHT";
+    public static final String NERVE_RAM_INFO = "RAM_INFO";
+    public static final String NERVE_DEVICE_VITALS = "DEVICE_VITALS";
+    public static final String NERVE_BRIGHT_PCT = "BRIGHT_PCT";
+    public static final String NERVE_VOL_PCT = "VOL_PCT";
+    public static final String NERVE_QUICK_TIMER = "QUICK_TIMER";
+    public static final String NERVE_CLEAR_CLIPBOARD = "CLEAR_CLIPBOARD";
+    public static final String NERVE_READ_CLIPBOARD = "READ_CLIPBOARD";
+    public static final String NERVE_CAMERA = "CAMERA";
+    public static final String NERVE_VIDEO_CAM = "VIDEO_CAM";
+
     private static volatile boolean torchOn = false;
+    @Nullable
+    private static TextToSpeech activeTts;
 
     private SystemNerves() {
     }
 
     public static boolean executeNerve(@NonNull Context context, @NonNull String nerveId) {
+        return executeNerve(context, nerveId, null);
+    }
+
+    public static boolean executeNerve(@NonNull Context context, @NonNull String nerveId, @Nullable String arg) {
+        String cleanArg = arg == null ? "" : arg.trim();
         switch (nerveId) {
             case NERVE_TORCH:
-                return toggleTorch(context);
+                return toggleTorch(context, cleanArg);
             case NERVE_SILENT:
                 return setRingerMode(context, AudioManager.RINGER_MODE_SILENT);
             case NERVE_VIBRATE:
@@ -124,6 +163,8 @@ public final class SystemNerves {
                 return setBrightness(context, 255, false);
             case NERVE_BRIGHT_AUTO:
                 return setBrightness(context, 128, true);
+            case NERVE_BRIGHT_PCT:
+                return setBrightnessPercent(context, cleanArg);
             case NERVE_AWAKE_TOGGLE:
                 return toggleScreenAwakeTimeout(context);
             case NERVE_MEDIA_NEXT:
@@ -134,6 +175,49 @@ public final class SystemNerves {
                 return sendMediaTransport(context, 0);
             case NERVE_COPY_TIMESTAMP:
                 return copyCurrentTimestamp(context);
+            case NERVE_WIFI_PANEL:
+                return openSettingsPanel(context,
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? Settings.Panel.ACTION_INTERNET_CONNECTIVITY : null,
+                        Settings.ACTION_WIFI_SETTINGS);
+            case NERVE_VOL_PANEL:
+                return openSettingsPanel(context,
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? Settings.Panel.ACTION_VOLUME : null,
+                        Settings.ACTION_SOUND_SETTINGS);
+            case NERVE_BT_SETTINGS:
+                return openSettingsAction(context, Settings.ACTION_BLUETOOTH_SETTINGS);
+            case NERVE_NFC_PANEL:
+                return openSettingsPanel(context,
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? Settings.Panel.ACTION_NFC : null,
+                        Settings.ACTION_NFC_SETTINGS);
+            case NERVE_HOTSPOT:
+                return openHotspotSettings(context);
+            case NERVE_VPN:
+                return openSettingsAction(context, Settings.ACTION_VPN_SETTINGS);
+            case NERVE_CAST:
+                return openSettingsAction(context, Settings.ACTION_CAST_SETTINGS);
+            case NERVE_AIRPLANE:
+                return openSettingsAction(context, Settings.ACTION_AIRPLANE_MODE_SETTINGS);
+            case NERVE_NIGHT_LIGHT:
+                return openSettingsAction(context,
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                                ? Settings.ACTION_NIGHT_DISPLAY_SETTINGS
+                                : Settings.ACTION_DISPLAY_SETTINGS);
+            case NERVE_RAM_INFO:
+                return showRamTelemetry(context);
+            case NERVE_DEVICE_VITALS:
+                return showDeviceVitalsSheet(context);
+            case NERVE_VOL_PCT:
+                return setMediaVolumePercent(context, cleanArg);
+            case NERVE_QUICK_TIMER:
+                return startQuickTimer(context, cleanArg);
+            case NERVE_CLEAR_CLIPBOARD:
+                return clearClipboard(context);
+            case NERVE_READ_CLIPBOARD:
+                return readClipboardAloud(context);
+            case NERVE_CAMERA:
+                return openCamera(context, false);
+            case NERVE_VIDEO_CAM:
+                return openCamera(context, true);
             default:
                 return false;
         }
@@ -157,7 +241,7 @@ public final class SystemNerves {
         }
     }
 
-    private static boolean toggleTorch(@NonNull Context context) {
+    private static boolean toggleTorch(@NonNull Context context, @NonNull String arg) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             return false;
         }
@@ -165,12 +249,30 @@ public final class SystemNerves {
         if (cm == null) {
             return false;
         }
+        Integer requestedLevel = parseIntOrNull(arg);
         try {
             for (String cameraId : cm.getCameraIdList()) {
                 CameraCharacteristics chars = cm.getCameraCharacteristics(cameraId);
                 Boolean hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
                 Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
                 if (Boolean.TRUE.equals(hasFlash) && facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    if (requestedLevel != null && requestedLevel <= 0) {
+                        torchOn = false;
+                        cm.setTorchMode(cameraId, false);
+                        Toast.makeText(context, R.string.nerve_torch_off, Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
+                    if (requestedLevel != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Integer maxLevel = chars.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                        if (maxLevel != null && maxLevel > 1) {
+                            int clamped = Math.max(1, Math.min(5, requestedLevel));
+                            int scaled = Math.max(1, Math.min(maxLevel, Math.round((clamped / 5f) * maxLevel)));
+                            cm.turnOnTorchWithStrengthLevel(cameraId, scaled);
+                            torchOn = true;
+                            Toast.makeText(context, context.getString(R.string.nerve_torch_level_toast, clamped), Toast.LENGTH_SHORT).show();
+                            return true;
+                        }
+                    }
                     torchOn = !torchOn;
                     cm.setTorchMode(cameraId, torchOn);
                     Toast.makeText(context, torchOn ? R.string.nerve_torch_on : R.string.nerve_torch_off, Toast.LENGTH_SHORT).show();
@@ -244,14 +346,7 @@ public final class SystemNerves {
 
     private static boolean toggleAutoRotate(@NonNull Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) {
-            Intent perm = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS);
-            perm.setData(Uri.parse("package:" + context.getPackageName()));
-            perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try {
-                context.startActivity(perm);
-                Toast.makeText(context, R.string.nerve_write_settings_prompt, Toast.LENGTH_LONG).show();
-            } catch (ActivityNotFoundException ignored) {
-            }
+            requestWriteSettings(context);
             return false;
         }
         try {
@@ -288,6 +383,66 @@ public final class SystemNerves {
         return true;
     }
 
+    private static boolean setMediaVolumePercent(@NonNull Context context, @NonNull String arg) {
+        Integer pct = parseIntOrNull(arg);
+        if (pct == null) {
+            return openSettingsPanel(context,
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? Settings.Panel.ACTION_VOLUME : null,
+                    Settings.ACTION_SOUND_SETTINGS);
+        }
+        AudioManager am = ContextCompat.getSystemService(context, AudioManager.class);
+        if (am == null) {
+            return false;
+        }
+        int clamped = Math.max(0, Math.min(100, pct));
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int target = Math.round((clamped / 100f) * max);
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI);
+        Toast.makeText(context, context.getString(R.string.nerve_vol_pct_toast, clamped), Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private static boolean setBrightnessPercent(@NonNull Context context, @NonNull String arg) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) {
+            requestWriteSettings(context);
+            return false;
+        }
+        Integer parsed = parseIntOrNull(arg);
+        int pct = parsed == null ? 50 : Math.max(1, Math.min(100, parsed));
+        int raw = Math.max(2, Math.min(255, Math.round((pct / 100f) * 255f)));
+        try {
+            Settings.System.putInt(context.getContentResolver(),
+                    Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            Settings.System.putInt(context.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, raw);
+            Toast.makeText(context, context.getString(R.string.nerve_bright_pct_toast, pct), Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to set brightness percent", e);
+            return false;
+        }
+    }
+
+    private static boolean startQuickTimer(@NonNull Context context, @NonNull String arg) {
+        Integer mins = parseIntOrNull(arg);
+        Intent intent = new Intent(AlarmClock.ACTION_SET_TIMER);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (mins != null && mins > 0) {
+            intent.putExtra(AlarmClock.EXTRA_LENGTH, mins * 60);
+            intent.putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+            intent.putExtra(AlarmClock.EXTRA_MESSAGE, context.getString(R.string.nerve_timer_label, mins));
+        }
+        try {
+            context.startActivity(intent);
+            if (mins != null && mins > 0) {
+                Toast.makeText(context, context.getString(R.string.nerve_timer_started, mins), Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(context, R.string.application_not_found, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
     private static boolean runAccessibilityAction(@NonNull Context context, @NonNull String action) {
         if (!LockAccessibilityService.isRunning()) {
             Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
@@ -303,6 +458,129 @@ public final class SystemNerves {
         intent.setAction(action);
         context.startService(intent);
         return true;
+    }
+
+    private static boolean openSettingsPanel(@NonNull Context context, @Nullable String panelAction, @NonNull String fallbackAction) {
+        if (panelAction != null) {
+            Intent panel = new Intent(panelAction);
+            panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(panel);
+                return true;
+            } catch (ActivityNotFoundException ignored) {
+            }
+        }
+        return openSettingsAction(context, fallbackAction);
+    }
+
+    private static boolean openSettingsAction(@NonNull Context context, @NonNull String action) {
+        Intent intent = new Intent(action);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(context, R.string.application_not_found, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    private static boolean openHotspotSettings(@NonNull Context context) {
+        Intent tether = new Intent(Intent.ACTION_MAIN);
+        tether.setClassName("com.android.settings", "com.android.settings.TetherSettings");
+        tether.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(tether);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+        }
+        return openSettingsAction(context, Settings.ACTION_WIRELESS_SETTINGS);
+    }
+
+    private static boolean openCamera(@NonNull Context context, boolean video) {
+        Intent intent = new Intent(video
+                ? MediaStore.INTENT_ACTION_VIDEO_CAMERA
+                : MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(context, R.string.application_not_found, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    private static boolean clearClipboard(@NonNull Context context) {
+        ClipboardManager cm = ContextCompat.getSystemService(context, ClipboardManager.class);
+        if (cm == null) {
+            return false;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                cm.clearPrimaryClip();
+            } else {
+                cm.setPrimaryClip(ClipData.newPlainText("", ""));
+            }
+            Toast.makeText(context, R.string.nerve_clipboard_cleared, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to clear clipboard", e);
+            return false;
+        }
+    }
+
+    private static boolean readClipboardAloud(@NonNull Context context) {
+        String text = ClipboardUtils.getClipboardText(context);
+        if (text == null || text.trim().isEmpty()) {
+            Toast.makeText(context, R.string.qr_empty_clipboard, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        final String toSpeak = text.trim().length() > 1200 ? text.trim().substring(0, 1200) : text.trim();
+        shutdownActiveTts();
+        Context appCtx = context.getApplicationContext();
+        final TextToSpeech[] holder = new TextToSpeech[1];
+        holder[0] = new TextToSpeech(appCtx, status -> {
+            TextToSpeech tts = holder[0];
+            if (tts == null) {
+                return;
+            }
+            if (status == TextToSpeech.SUCCESS) {
+                tts.setLanguage(Locale.getDefault());
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        shutdownActiveTts();
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        shutdownActiveTts();
+                    }
+                });
+                tts.speak(toSpeak, TextToSpeech.QUEUE_FLUSH, null, "kiss_clip_read");
+            } else {
+                shutdownActiveTts();
+            }
+        });
+        activeTts = holder[0];
+        Toast.makeText(context, R.string.nerve_reading_clipboard, Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private static synchronized void shutdownActiveTts() {
+        if (activeTts != null) {
+            try {
+                activeTts.stop();
+                activeTts.shutdown();
+            } catch (RuntimeException ignored) {
+            }
+            activeTts = null;
+        }
     }
 
     private static boolean showBatteryTelemetry(@NonNull Context context) {
@@ -336,6 +614,84 @@ public final class SystemNerves {
             Log.w(TAG, "Unable to read storage stats", e);
             return false;
         }
+    }
+
+    private static boolean showRamTelemetry(@NonNull Context context) {
+        ActivityManager am = ContextCompat.getSystemService(context, ActivityManager.class);
+        if (am == null) {
+            return false;
+        }
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        String uptime = formatUptime(SystemClock.elapsedRealtime());
+        Toast.makeText(context, context.getString(
+                R.string.nerve_ram_toast,
+                FilesProvider.formatFileSize(mi.availMem),
+                FilesProvider.formatFileSize(mi.totalMem),
+                uptime), Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    private static boolean showDeviceVitalsSheet(@NonNull Context context) {
+        StringBuilder sb = new StringBuilder();
+        Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int pct = scale > 0 ? Math.round((level * 100f) / scale) : level;
+            double tempC = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0;
+            int mv = battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+            int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+            String state = context.getString(charging ? R.string.nerve_battery_charging : R.string.nerve_battery_discharging);
+            sb.append("Battery: ").append(pct).append("% (").append(state).append(")\n");
+            sb.append("Thermal: ").append(String.format(Locale.US, "%.1f°C · %.2fV", tempC, mv / 1000.0)).append("\n\n");
+        }
+
+        ActivityManager am = ContextCompat.getSystemService(context, ActivityManager.class);
+        if (am != null) {
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            sb.append("Memory (RAM): ")
+                    .append(FilesProvider.formatFileSize(mi.availMem))
+                    .append(" free / ")
+                    .append(FilesProvider.formatFileSize(mi.totalMem))
+                    .append("\n");
+        }
+
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+            sb.append("Storage: ")
+                    .append(FilesProvider.formatFileSize(stat.getAvailableBytes()))
+                    .append(" free / ")
+                    .append(FilesProvider.formatFileSize(stat.getTotalBytes()))
+                    .append("\n\n");
+        } catch (RuntimeException ignored) {
+        }
+
+        String ip = findLocalIpv4();
+        sb.append("Local IP: ").append(ip != null ? ip : "Offline").append("\n");
+        sb.append("Uptime: ").append(formatUptime(SystemClock.elapsedRealtime())).append("\n");
+        sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+        sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")");
+
+        QuickLookSheet.showTextPeek(
+                context,
+                context.getString(R.string.nerve_vitals),
+                sb.toString(),
+                null);
+        return true;
+    }
+
+    @NonNull
+    private static String formatUptime(long elapsedMs) {
+        long days = TimeUnit.MILLISECONDS.toDays(elapsedMs);
+        long hours = TimeUnit.MILLISECONDS.toHours(elapsedMs) % 24;
+        long mins = TimeUnit.MILLISECONDS.toMinutes(elapsedMs) % 60;
+        if (days > 0) {
+            return String.format(Locale.US, "%dd %dh %dm", days, hours, mins);
+        }
+        return String.format(Locale.US, "%dh %dm", hours, mins);
     }
 
     private static boolean showAndCopyLocalIp(@NonNull Context context) {
@@ -446,5 +802,21 @@ public final class SystemNerves {
         ClipboardUtils.setClipboard(context, ts);
         Toast.makeText(context, context.getString(R.string.nerve_timestamp_copied, ts), Toast.LENGTH_SHORT).show();
         return true;
+    }
+
+    @Nullable
+    private static Integer parseIntOrNull(@NonNull String raw) {
+        if (raw.isEmpty()) {
+            return null;
+        }
+        String digits = raw.replaceAll("[^0-9-]", "");
+        if (digits.isEmpty() || "-".equals(digits)) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

@@ -105,12 +105,15 @@ public final class CommandDocsSheet {
             ),
             new DocSection(
                     "DEVICE NERVES (.d) & WIRELESS",
-                    new DocEntry(".d.b  /  .d.s  /  .d.ip", "Check Battery health, Storage summary, or Local Wi-Fi IP", ".d.b"),
-                    new DocEntry(".d.torch", "Toggle Flashlight instantly", ".d.torch"),
-                    new DocEntry(".d.dim / .d.max / .d.auto", "Screen brightness presets & Stay Awake (.d.awake)", ".d.dim"),
-                    new DocEntry(".d.silent / .d.vibe / .d.ring", "Sound profile switches, Do Not Disturb (.d.dnd), Mute (.d.mute)", ".d.silent"),
-                    new DocEntry(".d.drop  (or .drop)", "Two-Way Wi-Fi Drop: send & receive files/text from any browser on LAN", ".d.drop"),
-                    new DocEntry(".d.qr  (or .qr)", "Turn clipboard text or links into an instant offline QR code", ".d.qr")
+                    new DocEntry(".d.info  /  .d.ram  /  .d.b  /  .d.s", "Frosted Device Vitals card, RAM & uptime, Battery, or Storage", ".d.info"),
+                    new DocEntry(".d.br 40  /  .d.v 60  /  .d.t 10", "Exact brightness %, media volume %, or quick countdown timer (mins)", ".d.br 40"),
+                    new DocEntry(".d.torch  /  .d.torch 3", "Toggle Flashlight or set strength 1–5 (Android 13+)", ".d.torch"),
+                    new DocEntry(".d.wifi  /  .d.vol  /  .d.bt  /  .d.nfc", "Floating Internet & Volume panels, Bluetooth, NFC, Hotspot (.d.hot), VPN (.d.vpn)", ".d.wifi"),
+                    new DocEntry(".d.clean  /  .d.read  /  .d.ts", "Wipe clipboard securely, Read clipboard aloud (TTS), or Copy timestamp", ".d.clean"),
+                    new DocEntry(".d.cam  /  .d.rec  /  .d.night", "Instant Camera, Video recorder, or Night Light", ".d.cam"),
+                    new DocEntry(".d.silent / .d.vibe / .d.ring / .d.dnd", "Sound profiles, Do Not Disturb, Mute (.d.mute), Auto-Rotate (.d.rot)", ".d.silent"),
+                    new DocEntry(".d.lock / .d.shot / .d.shade / .d.split", "Lock, Screenshot, Notification Shade, Quick Settings (.d.qs), Split Screen", ".d.shade"),
+                    new DocEntry(".d.drop  /  .d.qr", "Two-Way Wi-Fi Drop or instant offline QR code from clipboard", ".d.drop")
             ),
             new DocSection(
                     "KEYBOARD ACTION MODE (HANDS ON KEYBOARD)",

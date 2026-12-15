@@ -89,9 +89,12 @@ public class CommandResult extends Result<CommandPojo> {
         if (pojo.settingsTarget != null) {
             String target = pojo.settingsTarget;
             if (target.startsWith(fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX)) {
-                String nerveId = target.substring(
+                String payload = target.substring(
                         fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_NERVE_PREFIX.length());
-                fr.neamar.kiss.command.SystemNerves.executeNerve(context, nerveId);
+                int sep = payload.indexOf('|');
+                String nerveId = sep >= 0 ? payload.substring(0, sep) : payload;
+                String arg = sep >= 0 ? payload.substring(sep + 1) : null;
+                fr.neamar.kiss.command.SystemNerves.executeNerve(context, nerveId, arg);
                 return;
             }
             if (fr.neamar.kiss.dataprovider.simpleprovider.DeviceNervesProvider.TARGET_ACTION_DOC.equals(target)) {
