@@ -207,8 +207,11 @@ public class ContactsCommandProvider extends SearchProvider implements Paginated
                 .getDataHandler().getContactsProvider();
         if (contactsProvider != null) {
             for (ContactsPojo c : contactsProvider.getPojos()) {
-                if (c.normalizedPhone != null && !c.normalizedPhone.isEmpty()) {
-                    phoneToContact.put(c.normalizedPhone.toString(), c);
+                if (c.normalizedPhone != null) {
+                    String normPhone = c.normalizedPhone.toString();
+                    if (!normPhone.isEmpty()) {
+                        phoneToContact.put(normPhone, c);
+                    }
                 }
             }
         }
