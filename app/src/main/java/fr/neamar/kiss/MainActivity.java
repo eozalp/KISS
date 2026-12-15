@@ -708,6 +708,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             zenGlanceController.applyTypographyAndRhythm(root, searchEditText, favoritesBar);
             zenGlanceController.applyArtisanPalette(root, searchEditText);
             zenGlanceController.refresh();
+            zenGlanceController.onResume();
         }
 
         // System-wide Intent Router: handle incoming Share (ACTION_SEND) & Select-Text (ACTION_PROCESS_TEXT)
@@ -749,6 +750,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     @Override
     protected void onPause() {
         super.onPause();
+        if (zenGlanceController != null) {
+            zenGlanceController.onPause();
+        }
         forwarderManager.onPause();
     }
 
@@ -1812,7 +1816,10 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     final String[] pair = chips[i];
                     android.widget.FrameLayout tile = new android.widget.FrameLayout(this);
                     if (fr.neamar.kiss.ui.LiquidGlassDrawable.isEnabled(prefs)) {
-                        tile.setBackground(new fr.neamar.kiss.ui.LiquidGlassDrawable(this, 12f, false, true));
+                        fr.neamar.kiss.ui.LiquidGlassDrawable tileGlass =
+                                new fr.neamar.kiss.ui.LiquidGlassDrawable(this, 12f, false, true);
+                        tile.setBackground(tileGlass);
+                        fr.neamar.kiss.ui.LiquidGlassDrawable.attachInteractiveTouch(tile, tileGlass);
                     } else {
                         tile.setBackgroundResource(R.drawable.bg_dot_chip);
                     }

@@ -84,6 +84,7 @@ public final class ZenGlanceController {
 
     private boolean isSearchActive = false;
     private Paint calmDockPaint;
+    private final LiquidGlassMotionController glassMotionController;
 
     public ZenGlanceController(@NonNull View root, @NonNull SharedPreferences prefs) {
         this.context = root.getContext();
@@ -97,6 +98,7 @@ public final class ZenGlanceController {
         this.scrimBottom = root.findViewById(R.id.scrimBottom);
         this.focusVeil = root.findViewById(R.id.focusVeil);
         this.whisperBanner = root.findViewById(R.id.whisperBanner);
+        this.glassMotionController = new LiquidGlassMotionController(this.context, prefs);
 
         this.hideWhisperRunnable = () -> {
             if (whisperBanner != null && whisperBanner.getVisibility() == View.VISIBLE) {
@@ -427,15 +429,22 @@ public final class ZenGlanceController {
      */
     private void applyAppleLiquidGlass(@NonNull View root, @Nullable EditText searchEditText) {
         boolean lightGlass = isLightWallpaper();
+        int ambientTint = getWallpaperAmbientTint(lightGlass);
         int ink = LiquidGlassDrawable.getPrimaryInk(lightGlass);
         int hintInk = LiquidGlassDrawable.getHintInk(lightGlass);
         int accent = LiquidGlassDrawable.getAccentColor(lightGlass);
 
+        glassMotionController.clearSurfaces();
+
         View vessel = root.findViewById(R.id.livingGlassVessel);
         if (vessel != null) {
-            vessel.setBackground(new LiquidGlassDrawable(context, 28f, lightGlass, false));
+            LiquidGlassDrawable vesselGlass = new LiquidGlassDrawable(
+                    context, 28f, lightGlass, LiquidGlassDrawable.Variant.REGULAR, ambientTint);
+            vessel.setBackground(vesselGlass);
             vessel.setClipToOutline(true);
             vessel.setElevation(dp(12));
+            glassMotionController.registerSurface(vesselGlass);
+            LiquidGlassDrawable.attachInteractiveTouch(vessel, vesselGlass);
         }
 
         View favBar = root.findViewById(R.id.externalFavoriteBar);
@@ -443,25 +452,35 @@ public final class ZenGlanceController {
             favBar = root.findViewById(R.id.embeddedFavoritesBar);
         }
         if (favBar != null) {
-            favBar.setBackground(new LiquidGlassDrawable(context, 24f, lightGlass, true));
+            LiquidGlassDrawable favGlass = new LiquidGlassDrawable(
+                    context, 24f, lightGlass, LiquidGlassDrawable.Variant.CLEAR, ambientTint);
+            favBar.setBackground(favGlass);
             favBar.setClipToOutline(true);
             favBar.setElevation(dp(8));
+            glassMotionController.registerSurface(favGlass);
+            LiquidGlassDrawable.attachInteractiveTouch(favBar, favGlass);
         }
 
         View minDock = root.findViewById(R.id.minimizedPreviewDock);
         if (minDock != null) {
-            minDock.setBackground(new LiquidGlassDrawable(context, 18f, lightGlass, true));
+            LiquidGlassDrawable minGlass = new LiquidGlassDrawable(
+                    context, 18f, lightGlass, LiquidGlassDrawable.Variant.CLEAR, ambientTint);
+            minDock.setBackground(minGlass);
             minDock.setClipToOutline(true);
+            glassMotionController.registerSurface(minGlass);
         }
 
         View divider = root.findViewById(R.id.vesselDivider);
         if (divider != null) {
-            divider.setBackgroundColor(lightGlass ? 0x26000000 : 0x2AFFFFFF);
+            divider.setBackgroundColor(lightGlass ? 0x22000000 : 0x26FFFFFF);
         }
 
         if (whisperBanner != null) {
-            whisperBanner.setBackground(new LiquidGlassDrawable(context, 20f, lightGlass, true));
+            LiquidGlassDrawable whisperGlass = new LiquidGlassDrawable(
+                    context, 20f, lightGlass, LiquidGlassDrawable.Variant.CLEAR, ambientTint);
+            whisperBanner.setBackground(whisperGlass);
             whisperBanner.setTextColor(ink);
+            glassMotionController.registerSurface(whisperGlass);
         }
         if (searchEditText != null) {
             searchEditText.setTextColor(ink);
@@ -483,6 +502,28 @@ public final class ZenGlanceController {
         if (instantAct != null) {
             instantAct.setTextColor(accent);
         }
+    }
+
+    private int getWallpaperAmbientTint(boolean lightGlass) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            try {
+                WallpaperManager wm = WallpaperManager.getInstance(context);
+                WallpaperColors colors = wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
+                if (colors != null) {
+                    return colors.getPrimaryColor().toArgb();
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return lightGlass ? 0xFFEAF2FF : 0xFF2B3A55;
+    }
+
+    public void onResume() {
+        glassMotionController.onResume();
+    }
+
+    public void onPause() {
+        glassMotionController.onPause();
     }
 
     @NonNull
@@ -531,6 +572,8 @@ public final class ZenGlanceController {
     }
 
     public void destroy() {
+        glassMotionController.onPause();
+        glassMotionController.clearSurfaces();
         handler.removeCallbacksAndMessages(null);
     }
 

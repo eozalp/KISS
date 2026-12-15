@@ -228,9 +228,11 @@ public final class QuickLookSheet {
 
             boolean appleGlass = LiquidGlassDrawable.isEnabled(prefs);
             if (appleGlass) {
-                wrapper.setBackground(new LiquidGlassDrawable(context, 28f, false, false));
+                LiquidGlassDrawable sheetGlass = new LiquidGlassDrawable(context, 28f, false, false);
+                wrapper.setBackground(sheetGlass);
                 wrapper.setClipToOutline(true);
                 wrapper.setElevation(dp(context, 18));
+                LiquidGlassDrawable.attachInteractiveTouch(wrapper, sheetGlass);
             }
 
             boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
