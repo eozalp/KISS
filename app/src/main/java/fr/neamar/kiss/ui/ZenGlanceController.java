@@ -467,6 +467,7 @@ public final class ZenGlanceController {
                     context, 18f, lightGlass, LiquidGlassDrawable.Variant.CLEAR, ambientTint);
             minDock.setBackground(minGlass);
             minDock.setClipToOutline(true);
+            minGlass.bindToView(minDock);
             glassMotionController.registerSurface(minGlass);
         }
 
@@ -480,8 +481,19 @@ public final class ZenGlanceController {
                     context, 20f, lightGlass, LiquidGlassDrawable.Variant.CLEAR, ambientTint);
             whisperBanner.setBackground(whisperGlass);
             whisperBanner.setTextColor(ink);
+            whisperGlass.bindToView(whisperBanner);
             glassMotionController.registerSurface(whisperGlass);
         }
+
+        final View finalVessel = vessel;
+        final View finalFav = favBar;
+        final View finalMin = minDock;
+        WallpaperBackdropCache.ensureLoaded(context, () -> {
+            if (finalVessel != null) finalVessel.invalidate();
+            if (finalFav != null) finalFav.invalidate();
+            if (finalMin != null) finalMin.invalidate();
+            if (whisperBanner != null) whisperBanner.invalidate();
+        });
         if (searchEditText != null) {
             searchEditText.setTextColor(ink);
             searchEditText.setHintTextColor(hintInk);

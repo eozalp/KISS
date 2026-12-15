@@ -233,6 +233,7 @@ public final class QuickLookSheet {
                 wrapper.setClipToOutline(true);
                 wrapper.setElevation(dp(context, 18));
                 LiquidGlassDrawable.attachInteractiveTouch(wrapper, sheetGlass);
+                WallpaperBackdropCache.ensureLoaded(context, wrapper::invalidate);
             }
 
             boolean topAnchor = "top".equals(prefs.getString(PREF_PREVIEW_POSITION, "bottom"));
