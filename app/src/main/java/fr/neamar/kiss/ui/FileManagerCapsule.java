@@ -1085,11 +1085,7 @@ public final class FileManagerCapsule {
     }
 
     private int getAccentColor() {
-        TypedValue tv = new TypedValue();
-        if (activity.getTheme().resolveAttribute(R.attr.colorPrimary, tv, true)) {
-            return tv.data;
-        }
-        return 0xFF4CAF50;
+        return fr.neamar.kiss.UIColors.getPrimaryColor(activity);
     }
 
     private int getPrimaryTextColor() {
