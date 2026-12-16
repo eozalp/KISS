@@ -3,7 +3,6 @@ package fr.neamar.kiss.ui;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.GradientDrawable;
@@ -41,7 +40,6 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
@@ -938,7 +936,9 @@ public final class FileManagerCapsule {
                     if (ok) {
                         refreshFilesIndex();
                         if (isNoteFile) {
-                            QuickLookSheet.showFilePeek(activity, target, "text/plain", null, null);
+                            QuickLookSheet.showFilePeek(activity, target, "text/plain", () -> {
+                            }, () -> {
+                            });
                         }
                     } else {
                         Toast.makeText(activity, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
@@ -965,10 +965,8 @@ public final class FileManagerCapsule {
     }
 
     private void refreshFilesIndex() {
-        FilesProvider fp = getFilesProvider();
-        if (fp != null) {
-            fp.reload(fr.neamar.kiss.dataprovider.ReloadFilter.ALL);
-        }
+        KissApplication.getApplication(activity).getDataHandler()
+                .reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
         activity.updateSearchRecords();
     }
 
