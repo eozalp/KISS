@@ -204,6 +204,7 @@ public class PickAppWidgetActivity extends AppCompatActivity {
         return false;
     }
 
+    @android.annotation.SuppressLint("WrongThreadInterprocedural")
     @WorkerThread
     protected static Drawable getWidgetPreview(@NonNull Context context, @NonNull AppWidgetProviderInfo info) {
         final int density = context.getResources().getDisplayMetrics().densityDpi;

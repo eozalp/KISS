@@ -1,7 +1,6 @@
 package fr.neamar.kiss.ui;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -124,19 +123,13 @@ public final class FileManagerCapsule {
             selectedPaths.add(path);
         }
         filterPickerOpen = false;
-        refresh(lastQuery);
-        if (activity.adapter != null) {
-            activity.adapter.notifyDataSetChanged();
-        }
+        updateSelectionAndKeepScroll();
     }
 
     public void addToSelection(@NonNull String path) {
         if (selectedPaths.add(path)) {
             filterPickerOpen = false;
-            refresh(lastQuery);
-            if (activity.adapter != null) {
-                activity.adapter.notifyDataSetChanged();
-            }
+            updateSelectionAndKeepScroll();
         }
     }
 
@@ -146,7 +139,7 @@ public final class FileManagerCapsule {
         clipboardFiles.add(file);
         clipboardIsCut = false;
         filterPickerOpen = false;
-        refresh(lastQuery);
+        updateSelectionAndKeepScroll();
         Toast.makeText(activity, R.string.files_clipboard_copied, Toast.LENGTH_SHORT).show();
     }
 
@@ -161,9 +154,29 @@ public final class FileManagerCapsule {
             return;
         }
         selectedPaths.clear();
+        updateSelectionAndKeepScroll();
+    }
+
+    /**
+     * Updates the capsule and adapter while keeping the ListView pinned to its exact
+     * scroll position (prevents TRANSCRIPT_MODE_ALWAYS_SCROLL from snapping back to bottom
+     * when selecting items scrolled near the top).
+     */
+    private void updateSelectionAndKeepScroll() {
+        int firstPos = -1;
+        int topOffset = 0;
+        if (activity.list != null) {
+            firstPos = activity.list.getFirstVisiblePosition();
+            View firstChild = activity.list.getChildAt(0);
+            topOffset = firstChild != null ? firstChild.getTop() : 0;
+            activity.temporarilyDisableTranscriptMode();
+        }
         refresh(lastQuery);
         if (activity.adapter != null) {
             activity.adapter.notifyDataSetChanged();
+        }
+        if (activity.list != null && firstPos >= 0) {
+            activity.list.setSelectionFromTop(firstPos, topOffset);
         }
     }
 
@@ -822,8 +835,7 @@ public final class FileManagerCapsule {
         } else {
             selectedPaths.addAll(visibleFilePaths);
         }
-        refresh(lastQuery);
-        activity.adapter.notifyDataSetChanged();
+        updateSelectionAndKeepScroll();
     }
 
     private void stageSelectionToClipboard(boolean isCut) {
@@ -835,10 +847,7 @@ public final class FileManagerCapsule {
         clipboardFiles.addAll(files);
         clipboardIsCut = isCut;
         selectedPaths.clear();
-        refresh(lastQuery);
-        if (activity.adapter != null) {
-            activity.adapter.notifyDataSetChanged();
-        }
+        updateSelectionAndKeepScroll();
         Toast.makeText(activity,
                 isCut ? R.string.files_clipboard_cut : R.string.files_clipboard_copied,
                 Toast.LENGTH_SHORT).show();
@@ -1030,44 +1039,6 @@ public final class FileManagerCapsule {
                         Toast.LENGTH_SHORT).show();
             });
         });
-    }
-
-    private void showCreateDialog(@NonNull File targetDir, boolean isNoteFile) {
-        EditText input = new EditText(activity);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setHint(isNoteFile ? "note.md" : activity.getString(R.string.files_new_folder_hint));
-        int pad = dp(18);
-        FrameLayout box = new FrameLayout(activity);
-        box.setPadding(pad, dp(8), pad, 0);
-        box.addView(input);
-
-        new AlertDialog.Builder(activity)
-                .setTitle(isNoteFile ? R.string.files_new_note_title : R.string.files_new_folder_title)
-                .setView(box)
-                .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        return;
-                    }
-                    File target = new File(targetDir, name);
-                    boolean ok = false;
-                    try {
-                        ok = isNoteFile ? target.createNewFile() : target.mkdirs();
-                    } catch (IOException ignored) {
-                    }
-                    if (ok) {
-                        refreshFilesIndex();
-                        if (isNoteFile) {
-                            QuickLookSheet.showFilePeek(activity, target, "text/plain", () -> {
-                            }, () -> {
-                            });
-                        }
-                    } else {
-                        Toast.makeText(activity, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
     }
 
     // =========================================================================

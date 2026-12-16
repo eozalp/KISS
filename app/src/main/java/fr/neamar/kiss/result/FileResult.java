@@ -36,6 +36,7 @@ import fr.neamar.kiss.utils.fuzzy.FuzzyScore;
 
 public class FileResult extends Result<FilePojo> {
     private static final String TAG = FileResult.class.getSimpleName();
+    private boolean lastLaunchWasSelectionToggle = false;
 
     FileResult(@NonNull FilePojo pojo) {
         super(pojo);
@@ -382,12 +383,12 @@ public class FileResult extends Result<FilePojo> {
 
     @Override
     protected boolean shouldNotifyLaunchOccurred() {
-        return !pojo.isDirectory && !pojo.isPermissionPrompt;
+        return !lastLaunchWasSelectionToggle && !pojo.isDirectory && !pojo.isPermissionPrompt;
     }
 
     @Override
     protected boolean canAddToHistory() {
-        return !pojo.isDirectory && !pojo.isPermissionPrompt;
+        return !lastLaunchWasSelectionToggle && !pojo.isDirectory && !pojo.isPermissionPrompt;
     }
 
     @Override
@@ -397,6 +398,7 @@ public class FileResult extends Result<FilePojo> {
 
     @Override
     protected void doLaunch(Context context, View v) {
+        lastLaunchWasSelectionToggle = false;
         if (pojo.isPermissionPrompt) {
             Permission.requestStorageAccess(context, new Permission.PermissionResultListener() {
                 @Override
@@ -408,6 +410,7 @@ public class FileResult extends Result<FilePojo> {
         }
 
         if (context instanceof MainActivity && ((MainActivity) context).hasSelectedFiles()) {
+            lastLaunchWasSelectionToggle = true;
             ((MainActivity) context).toggleFileSelection(pojo.path);
             return;
         }
