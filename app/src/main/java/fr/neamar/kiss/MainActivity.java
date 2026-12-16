@@ -203,9 +203,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
     private View minimizedPreviewDock;
     private android.widget.LinearLayout minimizedPreviewStrip;
     private final List<Runnable> minimizedDismissCleanups = new ArrayList<>();
-    private final java.util.LinkedHashSet<String> selectedFilePaths = new java.util.LinkedHashSet<>();
-    private View fileBatchBar;
-    private TextView fileBatchCount;
+    private fr.neamar.kiss.ui.FileManagerCapsule fileManagerCapsule;
     private View actionHintBar;
     private android.widget.LinearLayout actionHintContent;
     private boolean actionModeActive = false;
@@ -792,6 +790,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (zenGlanceController != null) {
             zenGlanceController.destroy();
         }
+        if (fileManagerCapsule != null) {
+            fileManagerCapsule.onDestroy();
+        }
         for (Runnable cleanup : new ArrayList<>(minimizedDismissCleanups)) {
             cleanup.run();
         }
@@ -876,8 +877,8 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
             mPopup.dismiss();
         } else if (actionModeActive) {
             exitActionMode(true);
-        } else if (hasSelectedFiles()) {
-            clearFileSelection();
+        } else if (fileManagerCapsule != null && fileManagerCapsule.handleBackPress()) {
+            updateVesselDivider();
         } else if (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE) {
             hideDotQuickStrip();
         } else if (isViewingAllApps()) {
@@ -1254,10 +1255,12 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                     && !prefs.getBoolean("favorites-hide", false)) {
                 setFavoritesBarVisible(true);
             }
+            refreshFileManagerCapsule("");
         } else {
             hideProactiveBar();
             hideDotQuickStrip();
             updateInstantAnswer(query);
+            refreshFileManagerCapsule(query);
             if (adapter != null) {
                 adapter.setSpotlightTopRow(true);
             }
@@ -1279,7 +1282,7 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 || (favoritesBar != null && favoritesBar.getVisibility() == View.VISIBLE)
                 || (proactiveContextBar != null && proactiveContextBar.getVisibility() == View.VISIBLE)
                 || (dotQuickStrip != null && dotQuickStrip.getVisibility() == View.VISIBLE)
-                || (fileBatchBar != null && fileBatchBar.getVisibility() == View.VISIBLE)
+                || (fileManagerCapsule != null && fileManagerCapsule.isVisible())
                 || (actionHintBar != null && actionHintBar.getVisibility() == View.VISIBLE)
                 || (instantAnswerRow != null && instantAnswerRow.getVisibility() == View.VISIBLE);
         vesselDivider.setVisibility(expanded ? View.VISIBLE : View.GONE);
@@ -1540,173 +1543,66 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
                 .start();
     }
 
+    @Nullable
+    private fr.neamar.kiss.ui.FileManagerCapsule ensureFileManagerCapsule() {
+        if (fileManagerCapsule == null) {
+            android.widget.FrameLayout slot = findViewById(R.id.fileManagerCapsule);
+            if (slot != null) {
+                fileManagerCapsule = new fr.neamar.kiss.ui.FileManagerCapsule(this, slot);
+            }
+        }
+        return fileManagerCapsule;
+    }
+
+    private void refreshFileManagerCapsule(@NonNull String query) {
+        fr.neamar.kiss.ui.FileManagerCapsule capsule = ensureFileManagerCapsule();
+        if (capsule == null) return;
+        boolean wasVisible = capsule.isVisible();
+        capsule.refresh(query);
+        if (wasVisible != capsule.isVisible()) {
+            fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            if (listContainer != null) listContainer.requestLayout();
+            updateVesselDivider();
+        }
+    }
+
     public boolean isFileSelected(@NonNull String path) {
-        return selectedFilePaths.contains(path);
+        return fileManagerCapsule != null && fileManagerCapsule.isSelected(path);
     }
 
     public boolean hasSelectedFiles() {
-        return !selectedFilePaths.isEmpty();
+        return fileManagerCapsule != null && fileManagerCapsule.hasSelection();
     }
 
     public void toggleFileSelection(@NonNull String path) {
-        if (!selectedFilePaths.remove(path)) {
-            selectedFilePaths.add(path);
+        fr.neamar.kiss.ui.FileManagerCapsule capsule = ensureFileManagerCapsule();
+        if (capsule != null) {
+            capsule.toggleSelection(path);
+            updateVesselDivider();
         }
-        updateFileBatchBar();
-        if (adapter != null) {
-            adapter.notifyDataSetChanged();
+    }
+
+    public void stageSingleFileCopy(@NonNull java.io.File file) {
+        fr.neamar.kiss.ui.FileManagerCapsule capsule = ensureFileManagerCapsule();
+        if (capsule != null) {
+            capsule.stageSingleCopy(file);
+            updateVesselDivider();
+        }
+    }
+
+    public void softDeleteSingleFile(@NonNull java.io.File file) {
+        fr.neamar.kiss.ui.FileManagerCapsule capsule = ensureFileManagerCapsule();
+        if (capsule != null) {
+            capsule.softDeleteSingle(file);
+            updateVesselDivider();
         }
     }
 
     public void clearFileSelection() {
-        if (selectedFilePaths.isEmpty()) return;
-        selectedFilePaths.clear();
-        updateFileBatchBar();
-        if (adapter != null) {
-            adapter.notifyDataSetChanged();
+        if (fileManagerCapsule != null) {
+            fileManagerCapsule.clearSelection();
+            updateVesselDivider();
         }
-    }
-
-    private void updateFileBatchBar() {
-        if (fileBatchBar == null) {
-            fileBatchBar = findViewById(R.id.fileBatchBar);
-            fileBatchCount = findViewById(R.id.fileBatchCount);
-            if (fileBatchBar != null) {
-                View shareBtn = findViewById(R.id.fileBatchShare);
-                View zipBtn = findViewById(R.id.fileBatchZip);
-                View moveBtn = findViewById(R.id.fileBatchMove);
-                View delBtn = findViewById(R.id.fileBatchDelete);
-                View clearBtn = findViewById(R.id.fileBatchClear);
-                if (shareBtn != null) shareBtn.setOnClickListener(v -> batchShareFiles());
-                if (zipBtn != null) zipBtn.setOnClickListener(v -> batchZipFiles());
-                if (moveBtn != null) moveBtn.setOnClickListener(v -> batchMoveFiles());
-                if (delBtn != null) delBtn.setOnClickListener(v -> batchDeleteFiles());
-                if (clearBtn != null) clearBtn.setOnClickListener(v -> clearFileSelection());
-            }
-        }
-        if (fileBatchBar == null) return;
-        fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
-        if (selectedFilePaths.isEmpty()) {
-            fileBatchBar.setVisibility(View.GONE);
-        } else {
-            if (fileBatchCount != null) {
-                fileBatchCount.setText(getString(R.string.files_batch_selected, selectedFilePaths.size()));
-            }
-            fileBatchBar.setVisibility(View.VISIBLE);
-        }
-        if (listContainer != null) listContainer.requestLayout();
-        updateVesselDivider();
-    }
-
-    private void batchShareFiles() {
-        java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<>();
-        for (String p : selectedFilePaths) {
-            java.io.File f = new java.io.File(p);
-            if (f.exists() && f.isFile()) {
-                try {
-                    uris.add(androidx.core.content.FileProvider.getUriForFile(
-                            this, getPackageName() + ".fileprovider", f));
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
-        if (uris.isEmpty()) return;
-        Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-        intent.setType("*/*");
-        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(Intent.createChooser(intent, getString(R.string.files_menu_share)));
-        } catch (android.content.ActivityNotFoundException e) {
-            android.widget.Toast.makeText(this, R.string.files_no_app, android.widget.Toast.LENGTH_SHORT).show();
-        }
-        clearFileSelection();
-    }
-
-    private void batchZipFiles() {
-        java.util.List<java.io.File> files = new ArrayList<>();
-        for (String p : selectedFilePaths) {
-            java.io.File f = new java.io.File(p);
-            if (f.exists() && f.isFile()) files.add(f);
-        }
-        if (files.isEmpty()) return;
-        java.io.File outDir = files.get(0).getParentFile();
-        if (outDir == null) return;
-        final java.io.File zipFile = new java.io.File(outDir, "archive_" + System.currentTimeMillis() + ".zip");
-        clearFileSelection();
-        new Thread(() -> {
-            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
-                    new java.io.BufferedOutputStream(new java.io.FileOutputStream(zipFile)))) {
-                byte[] buf = new byte[16 * 1024];
-                for (java.io.File f : files) {
-                    zos.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
-                    try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(f))) {
-                        int n;
-                        while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
-                    }
-                    zos.closeEntry();
-                }
-                runOnUiThread(() -> {
-                    KissApplication.getApplication(MainActivity.this).getDataHandler().reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
-                    android.widget.Toast.makeText(MainActivity.this, getString(R.string.files_zipped_toast, zipFile.getName()), android.widget.Toast.LENGTH_SHORT).show();
-                });
-            } catch (java.io.IOException e) {
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, R.string.files_transfer_failed, android.widget.Toast.LENGTH_SHORT).show());
-            }
-        }, "kiss-batch-zip").start();
-    }
-
-    private void batchMoveFiles() {
-        java.io.File root = android.os.Environment.getExternalStorageDirectory();
-        String[] common = new String[]{"Download", "Documents", "Pictures", "Music", "Movies", "DCIM"};
-        java.util.List<java.io.File> targets = new ArrayList<>();
-        for (String name : common) {
-            java.io.File d = new java.io.File(root, name);
-            if (d.isDirectory()) targets.add(d);
-        }
-        if (targets.isEmpty()) return;
-        String[] labels = new String[targets.size()];
-        for (int i = 0; i < targets.size(); i++) labels[i] = targets.get(i).getName();
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.files_menu_move)
-                .setItems(labels, (d, which) -> {
-                    java.io.File dstDir = targets.get(which);
-                    int moved = 0;
-                    for (String p : new ArrayList<>(selectedFilePaths)) {
-                        java.io.File src = new java.io.File(p);
-                        if (!src.exists()) continue;
-                        java.io.File dst = new java.io.File(dstDir, src.getName());
-                        if (dst.exists() && !src.equals(dst)) {
-                            dst = new java.io.File(dstDir, System.currentTimeMillis() + "_" + src.getName());
-                        }
-                        if (!src.equals(dst) && src.renameTo(dst)) {
-                            moved++;
-                        }
-                    }
-                    KissApplication.getApplication(this).getDataHandler().reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
-                    android.widget.Toast.makeText(this, getString(R.string.files_batch_moved_toast, moved), android.widget.Toast.LENGTH_SHORT).show();
-                    clearFileSelection();
-                })
-                .show();
-    }
-
-    private void batchDeleteFiles() {
-        int count = selectedFilePaths.size();
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.files_delete_title)
-                .setMessage(getString(R.string.files_batch_delete_confirm, count))
-                .setPositiveButton(R.string.files_menu_delete, (d, w) -> {
-                    int deleted = 0;
-                    for (String p : new ArrayList<>(selectedFilePaths)) {
-                        java.io.File f = new java.io.File(p);
-                        if (f.exists() && f.delete()) deleted++;
-                    }
-                    KissApplication.getApplication(this).getDataHandler().reload(fr.neamar.kiss.dataprovider.ProviderName.FILES);
-                    android.widget.Toast.makeText(this, getString(R.string.files_batch_deleted_toast, deleted), android.widget.Toast.LENGTH_SHORT).show();
-                    clearFileSelection();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
     }
 
     private void updateInstantAnswer(@NonNull String query) {

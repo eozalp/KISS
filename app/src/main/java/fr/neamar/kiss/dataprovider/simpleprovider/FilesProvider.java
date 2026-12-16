@@ -51,6 +51,9 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
     private static final Set<String> VIDEO_EXTENSIONS = new HashSet<>(Arrays.asList(
             "mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v"
     ));
+    private static final Set<String> AUDIO_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "mp3", "m4a", "flac", "wav", "ogg", "opus", "aac", "wma"
+    ));
     private static final Set<String> ARCHIVE_EXTENSIONS = new HashSet<>(Arrays.asList(
             "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz"
     ));
@@ -77,6 +80,83 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
     private String activeBrowseRootPath = "";
     private int activeBrowseOffset = 0;
     private final PageCursor<FilePojo> vaultCursor = new PageCursor<>();
+
+    // Interactive File Manager Capsule state (Sort / Type Filter / Hidden / Soft-Delete Undo)
+    private volatile String interactiveSortMode = "new"; // "new", "big", "az", "old"
+    private volatile String interactiveTypeFilter = "";  // "", "i", "v", "au", "d", "z", "apk", "l"
+    private volatile boolean interactiveShowHidden = false;
+    private final Set<String> pendingDeletePaths = Collections.synchronizedSet(new HashSet<>());
+
+    @NonNull
+    public String getInteractiveSortMode() {
+        return interactiveSortMode;
+    }
+
+    public void setInteractiveSortMode(@NonNull String mode) {
+        this.interactiveSortMode = mode;
+    }
+
+    @NonNull
+    public String cycleInteractiveSortMode() {
+        switch (interactiveSortMode) {
+            case "new":
+                interactiveSortMode = "big";
+                break;
+            case "big":
+                interactiveSortMode = "az";
+                break;
+            case "az":
+                interactiveSortMode = "old";
+                break;
+            default:
+                interactiveSortMode = "new";
+                break;
+        }
+        return interactiveSortMode;
+    }
+
+    @NonNull
+    public String getInteractiveTypeFilter() {
+        return interactiveTypeFilter;
+    }
+
+    public void setInteractiveTypeFilter(@NonNull String facet) {
+        this.interactiveTypeFilter = facet;
+    }
+
+    public boolean isInteractiveShowHidden() {
+        return interactiveShowHidden;
+    }
+
+    public void setInteractiveShowHidden(boolean showHidden) {
+        this.interactiveShowHidden = showHidden;
+    }
+
+    public void addPendingDeletePaths(@NonNull java.util.Collection<String> paths) {
+        pendingDeletePaths.addAll(paths);
+    }
+
+    public void removePendingDeletePaths(@NonNull java.util.Collection<String> paths) {
+        pendingDeletePaths.removeAll(paths);
+    }
+
+    @NonNull
+    public static File resolveBrowseDir(@NonNull String rawQuery) {
+        File root = Environment.getExternalStorageDirectory();
+        fr.neamar.kiss.command.CommandFilter.Parsed parsed = fr.neamar.kiss.command.CommandFilter.parse(rawQuery);
+        String sp = parsed.searchPart;
+        if (!sp.contains("/")) {
+            return root;
+        }
+        String clean = sp.startsWith("/") ? sp.substring(1) : sp;
+        int lastSlash = clean.lastIndexOf('/');
+        String dirPart = lastSlash >= 0 ? clean.substring(0, lastSlash).trim() : "";
+        if (dirPart.isEmpty()) {
+            return root;
+        }
+        File candidate = new File(root, dirPart);
+        return (candidate.exists() && candidate.isDirectory()) ? candidate : root;
+    }
 
     public FilesProvider(@NonNull Context context) {
         this.contextReference = new WeakReference<>(context.getApplicationContext());
@@ -219,6 +299,10 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
         }
         clearBrowseSession();
 
+        // Merge interactive File Manager Capsule sort & type filter cleanly with CLI syntax
+        String effectiveSort = !parsed.sortMode.isEmpty() ? parsed.sortMode : interactiveSortMode;
+        String effectiveTypeFilter = parsed.hasFilters() ? "" : interactiveTypeFilter;
+
         // Ensure index is populated (synchronously on first run since Searcher runs on a background thread)
         if (cachedFiles.isEmpty() || (System.currentTimeMillis() - lastIndexedAt) > CACHE_TTL_MS) {
             if (cachedFiles.isEmpty()) {
@@ -239,7 +323,8 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             return;
         }
 
-        boolean isPlainEmpty = !parsed.hasFilters() && parsed.sortMode.isEmpty() && searchPart.isEmpty();
+        boolean isPlainEmpty = !parsed.hasFilters() && effectiveTypeFilter.isEmpty()
+                && parsed.sortMode.isEmpty() && searchPart.isEmpty();
         int relevance = 1000;
         if (isPlainEmpty) {
             // 1-tap traversable top 8 most useful root folders right on `.f `
@@ -281,10 +366,16 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             if (pojo.isDirectory) {
                 continue;
             }
+            if (!pendingDeletePaths.isEmpty() && pendingDeletePaths.contains(pojo.path)) {
+                continue;
+            }
             if (parsed.hasFilters() && !parsed.matchesAllFacets(f -> matchesFacet(pojo, f, now))) {
                 continue;
             }
-            if ("big".equals(parsed.sortMode) && pojo.sizeBytes < 1024L * 1024L && !parsed.hasFilters()) {
+            if (!effectiveTypeFilter.isEmpty() && !matchesFacet(pojo, effectiveTypeFilter, now)) {
+                continue;
+            }
+            if ("big".equals(effectiveSort) && pojo.sizeBytes < 1024L * 1024L && !parsed.hasFilters() && effectiveTypeFilter.isEmpty() && !parsed.sortMode.isEmpty()) {
                 continue;
             }
             if (!searchPart.isEmpty()) {
@@ -296,11 +387,11 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             matched.add(pojo);
         }
 
-        if ("big".equals(parsed.sortMode)) {
+        if ("big".equals(effectiveSort)) {
             matched.sort((a, b) -> Long.compare(b.sizeBytes, a.sizeBytes));
-        } else if ("old".equals(parsed.sortMode)) {
+        } else if ("old".equals(effectiveSort)) {
             matched.sort((a, b) -> Long.compare(a.lastModified, b.lastModified));
-        } else if ("az".equals(parsed.sortMode)) {
+        } else if ("az".equals(effectiveSort)) {
             matched.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         }
 
@@ -490,10 +581,45 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             case "img":
             case "images":
                 return IMAGE_EXTENSIONS.contains(pojo.extension) || pojo.mimeType.startsWith("image/");
+            case "au":
+            case "audio":
+            case "music":
+                return AUDIO_EXTENSIONS.contains(pojo.extension) || pojo.mimeType.startsWith("audio/");
             case "d":
             case "doc":
             case "docs":
                 return DOC_EXTENSIONS.contains(pojo.extension);
+            default:
+                return true;
+        }
+    }
+
+    private static boolean matchesRawFileFacet(@NonNull File file, @NonNull String facet) {
+        if (facet.isEmpty()) {
+            return true;
+        }
+        if (file.isDirectory()) {
+            return false;
+        }
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        String ext = (dot > 0 && dot < name.length() - 1) ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+        switch (facet) {
+            case "i":
+                return IMAGE_EXTENSIONS.contains(ext);
+            case "v":
+                return VIDEO_EXTENSIONS.contains(ext);
+            case "au":
+                return AUDIO_EXTENSIONS.contains(ext);
+            case "d":
+                return DOC_EXTENSIONS.contains(ext);
+            case "z":
+                return ARCHIVE_EXTENSIONS.contains(ext);
+            case "apk":
+            case "a":
+                return APK_EXTENSIONS.contains(ext);
+            case "l":
+                return file.length() >= LARGE_FILE_BYTES;
             default:
                 return true;
         }
@@ -512,7 +638,9 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
             return;
         }
 
-        boolean showHidden = nameFilter.startsWith(".");
+        boolean showHidden = interactiveShowHidden || nameFilter.startsWith(".");
+        String activeFilter = interactiveTypeFilter;
+        String activeSort = interactiveSortMode;
         Pattern regexPattern = compileSmartRegex(nameFilter);
         MultiTokenMatcher tokenMatcher = (regexPattern == null && !nameFilter.isEmpty())
                 ? new MultiTokenMatcher(nameFilter) : null;
@@ -531,19 +659,34 @@ public class FilesProvider extends SimpleProvider<FilePojo> implements Paginated
                 if (!showHidden && childName.startsWith(".")) {
                     continue;
                 }
+                if (!pendingDeletePaths.isEmpty() && pendingDeletePaths.contains(child.getAbsolutePath())) {
+                    continue;
+                }
+                if (!activeFilter.isEmpty() && !matchesRawFileFacet(child, activeFilter)) {
+                    continue;
+                }
                 if (matchesFileFilter(childName, nameFilter, regexPattern, tokenMatcher)) {
                     filtered.add(child);
                 }
             }
         }
 
-        // Files first (newest first, closest to thumb), then folders alphabetically
+        // Apply active interactive sort (files first closest to thumb, folders cleanly grouped)
         filtered.sort((a, b) -> {
             if (a.isDirectory() != b.isDirectory()) {
                 return a.isDirectory() ? 1 : -1;
             }
             if (!a.isDirectory()) {
-                return Long.compare(b.lastModified(), a.lastModified());
+                switch (activeSort) {
+                    case "big":
+                        return Long.compare(b.length(), a.length());
+                    case "az":
+                        return a.getName().compareToIgnoreCase(b.getName());
+                    case "old":
+                        return Long.compare(a.lastModified(), b.lastModified());
+                    default:
+                        return Long.compare(b.lastModified(), a.lastModified());
+                }
             }
             return a.getName().compareToIgnoreCase(b.getName());
         });

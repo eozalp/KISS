@@ -54,17 +54,29 @@ public class FileResult extends Result<FilePojo> {
         ImageView quick1 = view.findViewById(R.id.item_file_quick_1);
         ImageView quick2 = view.findViewById(R.id.item_file_quick_2);
 
+        view.setTranslationX(0f);
+        view.setAlpha(1f);
+
+        boolean isSelected = !pojo.isPermissionPrompt && (context instanceof MainActivity)
+                && ((MainActivity) context).isFileSelected(pojo.path);
+
         if (pojo.isPermissionPrompt) {
             titleView.setText(pojo.getName());
             subtitleView.setText(pojo.parentFolder);
             subtitleView.setVisibility(View.VISIBLE);
             quick1.setVisibility(View.GONE);
             quick2.setVisibility(View.GONE);
+            iconView.setOnClickListener(null);
+            view.setOnTouchListener(null);
         } else {
             displayHighlighted(pojo.normalizedName, pojo.getName(), fuzzyScore, titleView, context);
             String subtitle = buildSubtitle(context);
             subtitleView.setText(subtitle);
             subtitleView.setVisibility(View.VISIBLE);
+
+            if (isSelected) {
+                view.setAlpha(0.84f);
+            }
 
             int iconTint = getThemeFillColor(context);
             if (pojo.isDirectory) {
@@ -79,13 +91,6 @@ public class FileResult extends Result<FilePojo> {
                 quick2.setOnClickListener(v -> fr.neamar.kiss.command.FileBeamServer.showFolderGalleryDialog(
                         context, new File(pojo.path)));
             } else {
-                boolean isSelected = (context instanceof MainActivity)
-                        && ((MainActivity) context).isFileSelected(pojo.path);
-                view.setAlpha(isSelected ? 0.72f : 1f);
-                if (isSelected) {
-                    titleView.setText("✓ " + pojo.getName());
-                }
-
                 quick1.setImageResource(R.drawable.ic_action_peek);
                 quick1.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
                 quick1.setVisibility(View.VISIBLE);
@@ -99,14 +104,26 @@ public class FileResult extends Result<FilePojo> {
                 quick2.setVisibility(View.VISIBLE);
                 quick2.setOnClickListener(v -> shareFile(context));
             }
+
+            // Zero-pixel left-icon multi-select (works for both files and folders)
+            iconView.setOnClickListener(v -> {
+                if (context instanceof MainActivity) {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    ((MainActivity) context).toggleFileSelection(pojo.path);
+                }
+            });
+
+            // Directional Micro-Swipe kinematics (Right = Select / Copy, Left = Peek / Soft-Delete Undo)
+            attachMicroSwipe(context, view);
         }
 
         if (!isHideIcons(context)) {
-            int iconRes = getIconRes();
+            int iconRes = isSelected ? R.drawable.ic_check : getIconRes();
             Drawable drawable = ContextCompat.getDrawable(context, iconRes);
             if (drawable != null) {
                 drawable = drawable.mutate();
-                drawable.setColorFilter(getIconTint(context), PorterDuff.Mode.SRC_IN);
+                int tint = isSelected ? getThemeFillColor(context) : getIconTint(context);
+                drawable.setColorFilter(tint, PorterDuff.Mode.SRC_IN);
                 iconView.setImageDrawable(drawable);
             }
             iconView.setVisibility(View.VISIBLE);
@@ -116,6 +133,92 @@ public class FileResult extends Result<FilePojo> {
         }
 
         return view;
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void attachMicroSwipe(@NonNull Context context, @NonNull View rowView) {
+        if (!(context instanceof MainActivity)) {
+            rowView.setOnTouchListener(null);
+            return;
+        }
+        final MainActivity activity = (MainActivity) context;
+        final float density = context.getResources().getDisplayMetrics().density;
+        final int touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        final float shortRightPx = 46f * density;
+        final float longRightPx = 115f * density;
+        final float shortLeftPx = -50f * density;
+        final float longLeftPx = -125f * density;
+
+        final float[] startXY = new float[2];
+        final boolean[] swiping = new boolean[1];
+        final boolean[] crossedLong = new boolean[1];
+
+        rowView.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    startXY[0] = ev.getRawX();
+                    startXY[1] = ev.getRawY();
+                    swiping[0] = false;
+                    crossedLong[0] = false;
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float dx = ev.getRawX() - startXY[0];
+                    float dy = ev.getRawY() - startXY[1];
+                    if (!swiping[0]) {
+                        if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                            swiping[0] = true;
+                            if (v.getParent() != null) {
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
+                            }
+                        } else {
+                            return false;
+                        }
+                    }
+                    float clamped = Math.max(-145f * density, Math.min(145f * density, dx * 0.6f));
+                    v.setTranslationX(clamped);
+                    if (!crossedLong[0] && (dx > longRightPx || dx < longLeftPx)) {
+                        crossedLong[0] = true;
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    }
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    if (!swiping[0]) {
+                        return false;
+                    }
+                    float dx = ev.getRawX() - startXY[0];
+                    v.animate().translationX(0f).setDuration(140L).start();
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                        if (dx >= longRightPx) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                            activity.stageSingleFileCopy(new File(pojo.path));
+                        } else if (dx >= shortRightPx) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                            activity.toggleFileSelection(pojo.path);
+                        } else if (dx <= longLeftPx) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            activity.softDeleteSingleFile(new File(pojo.path));
+                        } else if (dx <= shortLeftPx) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                            if (pojo.isDirectory) {
+                                fr.neamar.kiss.command.FileBeamServer.showFolderGalleryDialog(
+                                        context, new File(pojo.path));
+                            } else {
+                                fr.neamar.kiss.ui.QuickLookSheet.showFilePeek(
+                                        context, new File(pojo.path), pojo.mimeType,
+                                        () -> openFile(context, false),
+                                        () -> shareFile(context));
+                            }
+                        }
+                    }
+                    swiping[0] = false;
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        });
     }
 
     @NonNull
@@ -304,6 +407,11 @@ public class FileResult extends Result<FilePojo> {
             return;
         }
 
+        if (context instanceof MainActivity && ((MainActivity) context).hasSelectedFiles()) {
+            ((MainActivity) context).toggleFileSelection(pojo.path);
+            return;
+        }
+
         if (pojo.isDirectory) {
             if (context instanceof MainActivity) {
                 MainActivity activity = (MainActivity) context;
@@ -312,11 +420,6 @@ public class FileResult extends Result<FilePojo> {
                 activity.searchEditText.setSelection(nextQuery.length());
                 activity.showKeyboard();
             }
-            return;
-        }
-
-        if (!pojo.isDirectory && context instanceof MainActivity && ((MainActivity) context).hasSelectedFiles()) {
-            ((MainActivity) context).toggleFileSelection(pojo.path);
             return;
         }
 

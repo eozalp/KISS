@@ -1148,6 +1148,26 @@
     <string name="epub_end_of_book">End of book</string>
     <string name="epub_bookmark_add">Bookmark page</string>
     <string name="epub_bookmarked_toast">Bookmarked Ch %1$d · %2$d%%</string>
+
+    <!-- v3.7.0: 1-Slot Kinematic File Manager Capsule -->
+    <string name="files_capsule_sort">Sort</string>
+    <string name="files_capsule_filter">Filter</string>
+    <string name="files_capsule_create">Create folder or note</string>
+    <string name="files_capsule_hidden">Show hidden files</string>
+    <string name="files_capsule_select_all">Select all</string>
+    <string name="files_capsule_paste_count">Paste %1$d</string>
+    <string name="files_capsule_deleted_undo">Deleted %1$d item(s)</string>
+    <string name="files_capsule_undo">Undo</string>
+    <string name="files_clipboard_cut">Ready to move — browse to folder &amp; tap Paste</string>
+    <string name="files_clipboard_copied">Ready to copy — browse to folder &amp; tap Paste</string>
+    <string name="files_moved_count">Moved %1$d item(s)</string>
+    <string name="files_copied_count">Copied %1$d item(s)</string>
+    <string name="files_sort_new">Sorted: Newest first</string>
+    <string name="files_sort_size">Sorted: Largest first</string>
+    <string name="files_sort_az">Sorted: A–Z</string>
+    <string name="files_sort_old">Sorted: Oldest first</string>
+    <string name="files_new_folder_title">New folder</string>
+    <string name="files_new_note_title">New text note</string>
     <string name="epub_toc_title">Contents &amp; Bookmarks</string>
     <string name="epub_toc_chapters">Table of Contents (%1$d chapters)</string>
     <string name="epub_toc_bookmarks">Bookmarks (%1$d saved)</string>

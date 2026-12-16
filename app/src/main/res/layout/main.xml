@@ -400,86 +400,12 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <!-- Morph State 4b: Multi-Select File Batch Strip -->
-        <LinearLayout
-            android:id="@+id/fileBatchBar"
+        <!-- Morph State 4b: 1-Slot · 5-State Kinematic File Manager Capsule -->
+        <FrameLayout
+            android:id="@+id/fileManagerCapsule"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/fileBatchCount"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:textColor="?attr/searchColor"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                tools:text="3 selected" />
-
-            <ImageView
-                android:id="@+id/fileBatchShare"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_dot_chip"
-                android:contentDescription="@string/files_menu_share"
-                android:padding="7dp"
-                android:src="@drawable/ic_action_share"
-                app:tint="?attr/colorPrimary" />
-
-            <ImageView
-                android:id="@+id/fileBatchZip"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_dot_chip"
-                android:contentDescription="@string/files_batch_zip"
-                android:padding="7dp"
-                android:src="@drawable/ic_file_archive"
-                app:tint="?attr/colorPrimary" />
-
-            <ImageView
-                android:id="@+id/fileBatchMove"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_dot_chip"
-                android:contentDescription="@string/files_batch_move"
-                android:padding="7dp"
-                android:src="@drawable/ic_file_folder"
-                app:tint="?attr/colorPrimary" />
-
-            <ImageView
-                android:id="@+id/fileBatchDelete"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_dot_chip"
-                android:contentDescription="@string/files_menu_delete"
-                android:padding="7dp"
-                android:src="@drawable/ic_smart_delete"
-                app:tint="#E05A47" />
-
-            <ImageView
-                android:id="@+id/fileBatchClear"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/appSelectableItemBackground"
-                android:contentDescription="@string/main_clear"
-                android:padding="5dp"
-                android:src="@drawable/ic_close"
-                app:tint="?android:attr/textColorSecondary" />
-        </LinearLayout>
+            android:visibility="gone" />
 
         <!-- Morph State 4c: Keyboard Action Mode Hint Strip (Vimium-for-Thumbs) -->
         <HorizontalScrollView

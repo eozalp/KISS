@@ -445,6 +445,7 @@ public final class LiquidGlassDrawable extends Drawable {
         canvas.drawRoundRect(boundsF, r, r, outerPaint);
     }
 
+    @android.annotation.SuppressLint("WrongThread")
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private void drawRefractiveAgsl(@NonNull Canvas canvas, @NonNull WallpaperBackdropCache.Snapshot snap) {
         RuntimeShader shader = (RuntimeShader) refractShader;
@@ -453,7 +454,7 @@ public final class LiquidGlassDrawable extends Drawable {
         float originX = 0f;
         float originY = 0f;
         View host = boundViewRef != null ? boundViewRef.get() : null;
-        if (host != null) {
+        if (host != null && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             host.getLocationOnScreen(screenLoc);
             originX = screenLoc[0];
             originY = screenLoc[1];
