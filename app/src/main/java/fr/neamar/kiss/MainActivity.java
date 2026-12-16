@@ -1429,6 +1429,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
         if (actionHintBar != null && actionHintBar.getVisibility() == View.VISIBLE) {
             fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
             actionHintBar.setVisibility(View.GONE);
+            if (fileManagerCapsule != null) {
+                fileManagerCapsule.setSuppressedByActionMode(false);
+            }
             if (listContainer != null) listContainer.requestLayout();
             updateVesselDivider();
         }
@@ -1527,6 +1530,9 @@ public class MainActivity extends AppCompatActivity implements QueryInterface, K
 
         if (actionHintBar.getVisibility() != View.VISIBLE) {
             fr.neamar.kiss.ui.KineticMotion.beginGlassMorph(livingGlassVessel, prefs);
+            if (fileManagerCapsule != null) {
+                fileManagerCapsule.setSuppressedByActionMode(true);
+            }
             actionHintBar.setVisibility(View.VISIBLE);
             if (listContainer != null) listContainer.requestLayout();
             updateVesselDivider();

@@ -69,6 +69,7 @@ public final class FileManagerCapsule {
         HIDDEN,
         BROWSE,
         FILTER,
+        CREATE,
         SELECT,
         CLIPBOARD,
         UNDO
@@ -91,6 +92,9 @@ public final class FileManagerCapsule {
     private Runnable pendingDeleteCommitRunnable;
 
     private boolean filterPickerOpen = false;
+    private boolean createInlineOpen = false;
+    private boolean createInlineIsNote = false;
+    private boolean suppressedByActionMode = false;
     private String lastQuery = "";
     private State currentState = State.HIDDEN;
 
@@ -163,10 +167,22 @@ public final class FileManagerCapsule {
         }
     }
 
+    public void setSuppressedByActionMode(boolean suppressed) {
+        if (this.suppressedByActionMode != suppressed) {
+            this.suppressedByActionMode = suppressed;
+            refresh(lastQuery);
+        }
+    }
+
     /**
      * Handles Back button cleanly inside the single-slot capsule before exiting `.f`.
      */
     public boolean handleBackPress() {
+        if (createInlineOpen) {
+            createInlineOpen = false;
+            refresh(lastQuery);
+            return true;
+        }
         if (filterPickerOpen) {
             filterPickerOpen = false;
             refresh(lastQuery);
@@ -210,6 +226,9 @@ public final class FileManagerCapsule {
             case UNDO:
                 content = buildUndoState();
                 break;
+            case CREATE:
+                content = buildCreateInlineState();
+                break;
             case SELECT:
                 content = buildSelectState();
                 break;
@@ -241,14 +260,21 @@ public final class FileManagerCapsule {
     }
 
     private State resolveState(boolean inFilesQuery) {
+        if (suppressedByActionMode) {
+            return State.HIDDEN;
+        }
         if (!pendingUndoDelete.isEmpty()) {
             return State.UNDO;
+        }
+        if (createInlineOpen && inFilesQuery) {
+            return State.CREATE;
         }
         if (!selectedPaths.isEmpty()) {
             return State.SELECT;
         }
         if (!inFilesQuery && clipboardFiles.isEmpty()) {
             filterPickerOpen = false;
+            createInlineOpen = false;
             return State.HIDDEN;
         }
         if (filterPickerOpen) {
@@ -307,20 +333,109 @@ public final class FileManagerCapsule {
         });
         row.addView(filterBtn);
 
-        // 1-Tap Create (+): tap = New Folder, long-press = New Markdown/Text Note
-        ImageView addBtn = makeIconChip(R.drawable.ic_smart_add, getAccentColor(), false);
+        // 1-Tap Create (+): tap = inline New Folder, long-press = inline New Markdown/Text Note (zero popup!)
+        ImageView addBtn = makeIconChip(R.drawable.ic_smart_add, getPrimaryTextColor(), false);
         addBtn.setContentDescription(activity.getString(R.string.files_capsule_create));
         addBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            showCreateDialog(FilesProvider.resolveBrowseDir(lastQuery), false);
+            createInlineIsNote = false;
+            createInlineOpen = true;
+            filterPickerOpen = false;
+            refresh(lastQuery);
         });
         addBtn.setOnLongClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            showCreateDialog(FilesProvider.resolveBrowseDir(lastQuery), true);
+            createInlineIsNote = true;
+            createInlineOpen = true;
+            filterPickerOpen = false;
+            refresh(lastQuery);
             return true;
         });
         row.addView(addBtn);
 
+        return row;
+    }
+
+    // =========================================================================
+    // STATE A2: INLINE CREATE (Zero ugly popup dialog — morphs right inside slot!)
+    // =========================================================================
+
+    @NonNull
+    private View buildCreateInlineState() {
+        LinearLayout row = makeCapsuleRow(true);
+        final File targetDir = FilesProvider.resolveBrowseDir(lastQuery);
+
+        ImageView cancelBtn = makeIconChip(R.drawable.ic_close, getPrimaryTextColor(), false);
+        cancelBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            createInlineOpen = false;
+            refresh(lastQuery);
+        });
+        row.addView(cancelBtn);
+
+        ImageView typeIcon = new ImageView(activity);
+        typeIcon.setImageResource(createInlineIsNote ? R.drawable.ic_file_doc : R.drawable.ic_file_folder);
+        typeIcon.setColorFilter(getAccentColor(), PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        iconLp.setMarginStart(dp(8));
+        iconLp.setMarginEnd(dp(6));
+        row.addView(typeIcon, iconLp);
+
+        EditText input = new EditText(activity);
+        input.setBackground(null);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setTextColor(getPrimaryTextColor());
+        input.setHintTextColor(getSecondaryTextColor());
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        input.setHint(createInlineIsNote ? "note.md" : activity.getString(R.string.files_new_folder_hint));
+        input.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Runnable submit = () -> {
+            String name = input.getText().toString().trim();
+            if (name.isEmpty()) {
+                createInlineOpen = false;
+                refresh(lastQuery);
+                return;
+            }
+            File target = new File(targetDir, name);
+            boolean ok = false;
+            try {
+                ok = createInlineIsNote ? target.createNewFile() : target.mkdirs();
+            } catch (IOException ignored) {
+            }
+            createInlineOpen = false;
+            if (ok) {
+                refreshFilesIndex();
+                refresh(lastQuery);
+                if (createInlineIsNote) {
+                    QuickLookSheet.showFilePeek(activity, target, "text/plain", () -> {
+                    }, () -> {
+                    });
+                }
+            } else {
+                refresh(lastQuery);
+                Toast.makeText(activity, R.string.files_transfer_failed, Toast.LENGTH_SHORT).show();
+            }
+        };
+
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            submit.run();
+            return true;
+        });
+
+        ImageView confirmBtn = makeIconChip(R.drawable.ic_check, getAccentColor(), true);
+        confirmBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            submit.run();
+        });
+        row.addView(confirmBtn);
+
+        input.post(() -> {
+            input.requestFocus();
+            activity.showKeyboard();
+        });
         return row;
     }
 
@@ -336,7 +451,7 @@ public final class FileManagerCapsule {
         boolean hidden = fp != null && fp.isInteractiveShowHidden();
 
         // Close / Reset button
-        ImageView closeBtn = makeIconChip(R.drawable.ic_close, getSecondaryTextColor(), false);
+        ImageView closeBtn = makeIconChip(R.drawable.ic_close, getPrimaryTextColor(), false);
         closeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             if (fp != null && (!active.isEmpty() || hidden)) {
@@ -359,7 +474,7 @@ public final class FileManagerCapsule {
         strip.setGravity(Gravity.CENTER_VERTICAL);
 
         int accent = getAccentColor();
-        int muted = getSecondaryTextColor();
+        int muted = getPrimaryTextColor();
 
         addFilterChip(strip, R.drawable.ic_file_image, "i", active, accent, muted, fp);
         addFilterChip(strip, R.drawable.ic_file_video, "v", active, accent, muted, fp);
@@ -608,6 +723,13 @@ public final class FileManagerCapsule {
         int secondary = getSecondaryTextColor();
         int accent = getAccentColor();
 
+        ImageView rootIcon = new ImageView(activity);
+        rootIcon.setImageResource(R.drawable.ic_file_folder);
+        rootIcon.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams riLp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        riLp.setMarginEnd(dp(4));
+        strip.addView(rootIcon, riLp);
+
         for (int i = 0; i < labels.size(); i++) {
             final String cmd = commands.get(i);
             final boolean isLast = (i == labels.size() - 1);
@@ -615,14 +737,14 @@ public final class FileManagerCapsule {
                 TextView sep = new TextView(activity);
                 sep.setText("›");
                 sep.setTextColor(secondary);
-                sep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+                sep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
                 sep.setPadding(dp(2), 0, dp(2), 0);
                 strip.addView(sep);
             }
             TextView seg = new TextView(activity);
             seg.setText(labels.get(i));
-            seg.setTextColor(isLast ? accent : primary);
-            seg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            seg.setTextColor(isLast ? primary : secondary);
+            seg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             seg.setTypeface(null, isLast ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             seg.setSingleLine(true);
             seg.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -1006,11 +1128,11 @@ public final class FileManagerCapsule {
         ImageView iv = new ImageView(activity);
         iv.setImageResource(iconRes);
         iv.setColorFilter(tintColor, PorterDuff.Mode.SRC_IN);
-        int size = dp(30);
-        int pad = dp(6);
+        int size = dp(32);
+        int pad = dp(7);
         iv.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.setMarginStart(dp(4));
+        lp.setMarginStart(dp(5));
         iv.setLayoutParams(lp);
         iv.setBackground(makePillBg(activeBg));
         return iv;
@@ -1020,15 +1142,15 @@ public final class FileManagerCapsule {
     private TextView makeMicroTextChip(@NonNull String text, boolean activeBg) {
         TextView tv = new TextView(activity);
         tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         tv.setTypeface(null, android.graphics.Typeface.BOLD);
         tv.setTextColor(activeBg ? getAccentColor() : getPrimaryTextColor());
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
-        tv.setPadding(dp(9), dp(5), dp(9), dp(5));
+        tv.setPadding(dp(10), dp(5), dp(10), dp(5));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
-        lp.setMarginStart(dp(4));
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        lp.setMarginStart(dp(5));
         tv.setLayoutParams(lp);
         tv.setBackground(makePillBg(activeBg));
         return tv;
@@ -1037,28 +1159,37 @@ public final class FileManagerCapsule {
     @NonNull
     private GradientDrawable makePillBg(boolean active) {
         GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(15));
+        gd.setCornerRadius(dp(16));
         int accent = getAccentColor();
+        boolean darkUi = isDarkTextBackground();
         if (active) {
-            gd.setColor(Color.argb(46, Color.red(accent), Color.green(accent), Color.blue(accent)));
-            gd.setStroke(dp(1), Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent)));
+            gd.setColor(Color.argb(54, Color.red(accent), Color.green(accent), Color.blue(accent)));
+            gd.setStroke(dp(1), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent)));
         } else {
-            gd.setColor(0x1E888888);
+            gd.setColor(darkUi ? 0x20FFFFFF : 0x16000000);
+            gd.setStroke(dp(1), darkUi ? 0x26FFFFFF : 0x1E000000);
         }
         return gd;
+    }
+
+    private boolean isDarkTextBackground() {
+        int primary = getPrimaryTextColor();
+        // If primary text is bright (luminance > 0.5), surface is dark glass
+        double lum = (0.299 * Color.red(primary) + 0.587 * Color.green(primary) + 0.114 * Color.blue(primary)) / 255.0;
+        return lum > 0.5;
     }
 
     @NonNull
     private static String sortLabelFor(@NonNull String mode) {
         switch (mode) {
             case "big":
-                return "⇅ ⚖";
+                return "Size";
             case "az":
-                return "⇅ A";
+                return "A–Z";
             case "old":
-                return "⇅ ↑";
+                return "Old";
             default:
-                return "⇅ ↓";
+                return "New";
         }
     }
 
@@ -1091,17 +1222,19 @@ public final class FileManagerCapsule {
     private int getPrimaryTextColor() {
         TypedValue tv = new TypedValue();
         if (activity.getTheme().resolveAttribute(R.attr.searchColor, tv, true)) {
-            return tv.data;
+            if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                return tv.data;
+            }
+            if (tv.resourceId != 0) {
+                return androidx.core.content.ContextCompat.getColor(activity, tv.resourceId);
+            }
         }
         return Color.WHITE;
     }
 
     private int getSecondaryTextColor() {
-        TypedValue tv = new TypedValue();
-        if (activity.getTheme().resolveAttribute(android.R.attr.textColorSecondary, tv, true)) {
-            return tv.data;
-        }
-        return 0xAAFFFFFF;
+        int primary = getPrimaryTextColor();
+        return Color.argb(175, Color.red(primary), Color.green(primary), Color.blue(primary));
     }
 
     private int dp(int v) {
